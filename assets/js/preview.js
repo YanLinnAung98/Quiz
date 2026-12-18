@@ -49,7 +49,7 @@
     if (window.SQ_STAGE) setBg();
     else {
       const sc = document.createElement("script");
-      sc.src = "assets/js/stage.js?v=12"; sc.onload = setBg;
+      sc.src = "assets/js/stage.js?v=13"; sc.onload = setBg;
       document.head.appendChild(sc);
     }
     const hostImg = q(".pv8-host img");

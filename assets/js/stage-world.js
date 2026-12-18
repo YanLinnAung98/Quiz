@@ -24,7 +24,7 @@
     root.innerHTML = `<div class="w-world"></div><div class="w-grade"></div><div class="w-vig"></div>
       <div class="w-confetti"></div>
       <div class="w-topbar"><span class="w-live">LIVE</span><span class="w-title">ရှင်သန်ဉာဏ်စမ်း</span>
-        <span class="w-ver">v12</span><span class="w-pill" id="wWatching"></span><button class="w-pill w-btn" id="wMute">အသံ</button></div>
+        <span class="w-ver">v13</span><span class="w-pill" id="wWatching"></span><button class="w-pill w-btn" id="wMute">အသံ</button></div>
       <div class="w-question" id="wQuestion" style="display:none">
         <div class="w-qcat" id="wQCat"></div><div class="w-qtext" id="wQText"></div>
         <div class="w-qtimer"><i id="wQTimerFill"></i></div></div>
@@ -59,20 +59,29 @@
     countEl = scr.e.querySelector("#wLobbyCount");
     doorEl = add(`<div class="w-doorlight"></div>`, 905, 170, 150, 48, .87, 4, "lobby");
     add(`<div class="w-lobbytitle"><b>— ပြိုင်ပွဲဝင်များ —</b></div>`, 500, 1020, 700, 70, 1, 8, "lobby");
-    /* STUDIO scene — demo coords */
-    add(`<div class="w-backdrop studio"><img src="${S.studio || ""}" alt=""></div>`, 500, 1600, 2300, 1350, .88, 3, "studio");
-    add(`<div class="w-signtext"><b>ရွှေဉာဏ်စမ်း</b><span>LIVE SHOW</span></div>`, 500, 720, 620, 200, .86, 4, "studio");
-    add(`<div class="w-floorfg"></div>`, 500, 2050, 2400, 1300, .93, 5, "studio");
-    zoneA = add(`<div class="w-zone a"><b>က</b></div>`, 205, 1520, 340, 260, .96, 6, "studio");
-    zoneB = add(`<div class="w-zone b"><b>ခ</b></div>`, 795, 1520, 340, 260, .96, 6, "studio");
-    sigA = add(`<div class="w-signal"></div>`, 64, 1500, 26, 290, 1, 7, "studio");
-    sigB = add(`<div class="w-signal"></div>`, 936, 1500, 26, 290, 1, 7, "studio");
+    /* STUDIO scene v13 — Yan reference layout (portrait):
+       LED wall + ? sign top, host on round gold platform back-centre,
+       contestants on raised white platform mid-screen, two huge floor
+       zones (blue က / red ခ) filling the foreground bottom ~40%. */
+    add(`<div class="w-backdrop studio"><img src="${S.studio || ""}" alt=""></div>`, 500, 640, 2000, 900, .88, 3, "studio");
+    add(`<div class="w-signtext"><i>?</i><b>ရွှေဉာဏ်စမ်း</b><span>LIVE SHOW</span></div>`, 500, 438, 700, 330, .86, 4, "studio");
+    add(`<div class="w-studiofloor"></div>`, 500, 1980, 2400, 1500, .93, 5, "studio");
+    add(`<div class="w-hostplat"></div>`, 500, 782, 310, 118, .97, 6, "studio");
+    add(`<div class="w-whiteplat"></div>`, 500, 1225, 940, 440, .97, 7, "studio");
+    zoneA = add(`<div class="w-zone a"><span class="w-zarrow"></span><b>က</b></div>`, 252, 1870, 476, 640, .98, 8, "studio");
+    zoneB = add(`<div class="w-zone b"><span class="w-zarrow"></span><b>ခ</b></div>`, 748, 1870, 476, 640, .98, 8, "studio");
+    platSpots.forEach(sp => add(`<div class="w-spot"></div>`, sp.x, sp.y + 14, 150, 44, .98, 9, "studio"));
+    [0, 1].forEach(side => { for (let i = 0; i < 10; i++) {
+      const zs = zoneSpot(side, i, 10);
+      add(`<div class="w-zspot ${side ? "b" : "a"}"></div>`, zs.x, zs.y + 12, 96, 36, .99, 9, "studio");
+    }});
+    sigA = add(`<div class="w-signal" style="display:none"></div>`, 64, 1500, 26, 290, 1, 7, "studio");
+    sigB = add(`<div class="w-signal" style="display:none"></div>`, 936, 1500, 26, 290, 1, 7, "studio");
     beams = [[300, 14], [455, 5], [545, -5], [700, -14]].map(([x, r]) =>
-      add(`<div class="w-beam" style="transform:rotate(${r}deg);transform-origin:50% 0"></div>`, x, 1100, 220, 1100, .92, 13, "studio"));
-    hostEl = add(`<div class="w-host"><div class="w-glowpool"></div><div class="w-shadow"></div><div class="w-bubble"></div><img alt=""></div>`, 500, 1122, 272, 384, 1, 30, "studio");
+      add(`<div class="w-beam" style="transform:rotate(${r}deg);transform-origin:50% 0"></div>`, x, 900, 220, 900, .92, 13, "studio"));
+    hostEl = add(`<div class="w-host"><div class="w-glowpool"></div><div class="w-shadow"></div><div class="w-bubble"></div><img alt=""></div>`, 500, 748, 232, 330, 1, 30, "studio");
     bubbleEl = hostEl.e.querySelector(".w-bubble");
-    add(`<div class="w-audience"></div>`, 500, 1560, 1250, 230, 1.28, 44, "studio");
-    add(`<div class="w-fog"></div>`, 500, 1400, 1400, 150, 1.15, 40, "studio");
+    add(`<div class="w-fog"></div>`, 500, 1250, 1400, 130, 1.15, 40, "studio");
     root.querySelector("#wChatBtn").onclick = () => {
       const d = root.querySelector("#wDrawer");
       d.style.display = d.style.display === "none" ? "block" : "none";
@@ -120,18 +129,23 @@
     }
     render();
   }
-  const carpetSpots = [
-    { x: 270, y: 1310, w: 186, h: 278 }, { x: 730, y: 1310, w: 186, h: 278 },
-    { x: 215, y: 1415, w: 202, h: 302 }, { x: 370, y: 1430, w: 202, h: 302 },
-    { x: 630, y: 1430, w: 202, h: 302 }, { x: 785, y: 1415, w: 202, h: 302 },
-    { x: 200, y: 1520, w: 220, h: 330 }, { x: 390, y: 1535, w: 226, h: 338 },
-    { x: 610, y: 1535, w: 226, h: 338 }, { x: 800, y: 1520, w: 220, h: 330 }];
-  const zoneSizes = [[176, 268], [190, 290], [204, 312]];
+  /* white-platform spots: back row 5 (smaller), front row 5 (larger) */
+  const platSpots = [
+    { x: 150, y: 1052, w: 218, h: 328 }, { x: 325, y: 1042, w: 218, h: 328 },
+    { x: 500, y: 1036, w: 218, h: 328 }, { x: 675, y: 1042, w: 218, h: 328 },
+    { x: 850, y: 1052, w: 218, h: 328 },
+    { x: 150, y: 1188, w: 242, h: 364 }, { x: 325, y: 1198, w: 242, h: 364 },
+    { x: 500, y: 1204, w: 242, h: 364 }, { x: 675, y: 1198, w: 242, h: 364 },
+    { x: 850, y: 1188, w: 242, h: 364 }];
+  const carpetSpots = platSpots;
+  const zoneSizes = [[196, 294], [214, 322], [232, 348]];
+  /* zone spot circles: 3-4-3 grid inside each foreground zone */
   function zoneSpot(side, idx, total) {
-    const row = Math.floor(idx / 3), col = idx % 3;
-    const rowCount = Math.min(3, total - row * 3);
-    return { x: (side === 0 ? 205 : 795) + (col - (rowCount - 1) / 2) * 112,
-             y: 1390 + row * 118, row };
+    const rows = [[-126, 0, 126], [-156, -52, 52, 156], [-126, 0, 126]];
+    let i = idx, row = 0;
+    while (row < 2 && i >= rows[row].length) { i -= rows[row].length; row++; }
+    const cx = side === 0 ? 252 : 748;
+    return { x: cx + rows[row][i], y: 1418 + row * 172, row };
   }
   function setSize(o, w, h) {
     if (o.w === w && o.h === h) return;
@@ -163,11 +177,11 @@
   }
   const CAMS = {
     lobby: { fx: 500, fy: 760, zoom: 1.0 },
-    wide: { fx: 500, fy: 855, zoom: 1.08 },
-    host: { fx: 500, fy: 905, zoom: 1.75 },
+    wide: { fx: 500, fy: 805, zoom: 1.0 },
+    host: { fx: 500, fy: 640, zoom: 1.55 },
     arena: { fx: 500, fy: 805, zoom: 1.0 },
-    reveal: { fx: 500, fy: 810, zoom: 1.04 },
-    champ: { fx: 500, fy: 825, zoom: 1.32 }
+    reveal: { fx: 500, fy: 805, zoom: 1.0 },
+    champ: { fx: 500, fy: 760, zoom: 1.18 }
   };
   function update(V, helpers) {
     build();
@@ -185,7 +199,7 @@
       setCam(V.players.length > 6 ? CAMS.lobby : { ...CAMS.lobby, zoom: .92 });
       if (countEl) countEl.textContent = V.players.length >= 10 ? "လူ ၁၀/၁၀ ပြည့်ပြီ" : "လူ " + mm(V.players.length) + "/၁၀";
       doorEl.e.querySelector(".w-doorlight").classList.toggle("on", V.players.length >= 10 || V.phase === "lobby");
-      if (key !== lastKey) {
+      if (key !== lastKey || Object.keys(cards).length !== V.players.length) {
         for (const id in cards) { cards[id].e.remove(); els.splice(els.indexOf(cards[id]), 1); }
         cards = {};
         const n = Math.max(V.players.length, 6), cols = n > 6 ? 5 : 3;
@@ -206,18 +220,18 @@
       V.players.forEach(p => bySide[V.positions[p.id] == null ? "-1" : String(V.positions[p.id])].push(p));
       V.players.forEach((p, i) => {
         const o = ensureActor(p, helpers, i);
-        o.e.style.zIndex = 26 + i;
+        o.e.style.zIndex = 26 + (i >= 5 ? 6 : 0) + i;
         const side = V.positions[p.id], out = p.eliminated || !p.alive;
         let target;
         if (V.phase === "champion" && V.champion) {
-          target = p.id === V.champion.winnerId ? { x: 500, y: 1400 }
-            : out ? { x: -160, y: 1435 } : carpetSpots[i % carpetSpots.length];
+          target = p.id === V.champion.winnerId ? { x: 500, y: 1204 }
+            : out ? { x: -170, y: 1500 } : carpetSpots[i % carpetSpots.length];
           o.e.style.zIndex = p.id === V.champion.winnerId ? 34 : 26 + i;
-          if (p.id === V.champion.winnerId) setSize(o, 240, 360);
+          if (p.id === V.champion.winnerId) setSize(o, 268, 402);
           else { const sp = carpetSpots[i % carpetSpots.length]; setSize(o, sp.w, sp.h); }
         } else if (V.regroup && V.phase === "reveal" && V.reveal && !V.reveal.revive) {
           const alive = V.players.filter(x => x.alive && !x.eliminated);
-          target = out ? { x: side === 0 ? -140 : 1140, y: 1435 } : carpetSpots[alive.indexOf(p) % carpetSpots.length];
+          target = out ? { x: side === 0 ? -170 : 1170, y: 1500 } : carpetSpots[alive.indexOf(p) % carpetSpots.length];
           if (!out) { const sp = carpetSpots[alive.indexOf(p) % carpetSpots.length]; setSize(o, sp.w, sp.h); }
         } else if (side == null) {
           target = carpetSpots[i % carpetSpots.length];
@@ -239,15 +253,18 @@
         actors[id].e.remove(); els.splice(els.indexOf(actors[id]), 1); delete actors[id];
       }
       const revealed = !!(V.reveal && V.phase === "reveal" && !V.reveal.revive);
-      sigA.e.querySelector(".w-signal").className = "w-signal" + (revealed ? (V.reveal.correct === 0 ? " green" : " red") : "");
-      sigB.e.querySelector(".w-signal").className = "w-signal" + (revealed ? (V.reveal.correct === 1 ? " green" : " red") : "");
-      zoneA.e.style.opacity = zoneB.e.style.opacity = sigA.e.style.opacity = sigB.e.style.opacity = "1";
+      zoneA.e.firstElementChild.className = "w-zone a" + (revealed ? (V.reveal.correct === 0 ? " win" : " lose") : "");
+      zoneB.e.firstElementChild.className = "w-zone b" + (revealed ? (V.reveal.correct === 1 ? " win" : " lose") : "");
+      zoneA.e.style.opacity = zoneB.e.style.opacity = "1";
       beams.forEach(b => b.e.style.opacity = ".5");
       confEl.style.opacity = V.phase === "champion" ? "1" : "0";
       setCam(V.phase === "champion" ? CAMS.champ : V.phase === "reveal" ? CAMS.reveal
         : V.phase === "question" ? CAMS.arena : CAMS.wide);
       const pose = V.phase === "reveal" || V.phase === "champion" ? "celebrate" : "talk";
       setSeq(hostEl, "host", pose);
+      const himg = hostEl.e.querySelector("img");
+      if (himg && !himg.getAttribute("src") && !(window.SQMotion && SQMotion.available("host")))
+        himg.src = (window.SQ_IMG || {})["host-talk"] || "";
       const bub = V.phase === "reveal" && V.reveal ? (V.reveal.revive ? "အားလုံး မှားသွားပါတယ်!" : (V.reveal.correct === 0 ? "က" : "ခ") + " ဘက် အမှန်ပါ!")
         : V.phase === "champion" ? "ချန်ပီယံ ဖြစ်ပါပြီ!" : "";
       bubbleEl.textContent = bub; bubbleEl.style.opacity = bub ? "1" : "0";
@@ -312,11 +329,11 @@
       o.x = o.tx = o.fx = sp.x; o.y = o.ty = o.fy = sp.y; o.e.style.opacity = "1"; o.e.style.filter = "";
       setSeq(o, p.char || "taikpon", "idle");
     });
-    zoneA.e.style.opacity = zoneB.e.style.opacity = sigA.e.style.opacity = sigB.e.style.opacity = "1";
+    zoneA.e.style.opacity = zoneB.e.style.opacity = "1";
     const shots = [
       { cam: CAMS.wide, pose: "idle", bub: "", dur: 1800 },
       { cam: CAMS.host, pose: "wave", bub: "မင်္ဂလာပါ ရှင်!", dur: 2200, spot: 1 },
-      { cam: { fx: 500, fy: 840, zoom: 1.04 }, pose: "talk", bub: "ပြိုင်ပွဲဝင်များ အသင့်ပါ!", dur: 2000 }];
+      { cam: { fx: 500, fy: 805, zoom: 1.0 }, pose: "talk", bub: "ပြိုင်ပွဲဝင်များ အသင့်ပါ!", dur: 2000 }];
     preview = { shots, i: -1, start: performance.now(), done, helpers };
     root.querySelector("#wSkip").onclick = () => endPreview();
     nextShot();
@@ -329,6 +346,9 @@
     preview.start = performance.now();
     setCam(sh.cam, sh.dur * .72);
     setSeq(hostEl, "host", sh.pose);
+    const himg = hostEl.e.querySelector("img");
+    if (himg && !himg.getAttribute("src") && !(window.SQMotion && SQMotion.available("host")) && preview.helpers)
+      himg.src = (window.SQ_IMG || {})["host-talk"] || "";
     bubbleEl.textContent = sh.bub; bubbleEl.style.opacity = sh.bub ? "1" : "0";
     beams.forEach((b, j) => b.e.style.opacity = sh.spot ? (j === 1 || j === 2 ? "1" : ".1") : ".5");
   }

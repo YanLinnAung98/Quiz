@@ -1057,3 +1057,69 @@ h1.pg{font-size:21px;margin:2px 0 2px}.sub{font-size:12.5px;color:#c9c3f2;margin
   #s-livehome .introimg{aspect-ratio:3.1}
   #s-livehome .speech{display:none}
 }
+
+/* ---------- v13: arena layout = Yan reference (Quiz_Show_enlarged_A_B_zones)
+   LED wall + ? sign top, host round gold platform back-centre, contestants
+   on raised white platform, huge blue/red floor zones foreground with
+   answer plates as buttons at the very bottom. ---------- */
+.w-backdrop.studio img{object-fit:cover;object-position:50% 0}
+.w-signtext i{display:block;font-style:normal;font-size:150px;font-weight:900;line-height:.95;
+  color:#fff7d6;text-shadow:0 0 26px #fbbf24,0 0 70px #f59e0bcc,0 6px 0 #92400e}
+.w-signtext b{font-size:72px}
+.w-studiofloor{position:absolute;inset:0;
+  background:
+    radial-gradient(ellipse 70% 26% at 50% 8%,rgba(56,130,246,.35),transparent 70%),
+    repeating-linear-gradient(90deg,transparent 0 118px,rgba(245,197,81,.10) 118px 121px),
+    linear-gradient(180deg,#0b1e5e 0,#081238 30%,#050a2c 62%,#03061e 100%)}
+.w-hostplat{position:absolute;inset:0}
+.w-hostplat:before{content:"";position:absolute;left:0;right:0;top:0;height:62%;border-radius:50%;
+  background:radial-gradient(ellipse at 50% 42%,#fff3cf,#f5c451 55%,#b45309 88%);
+  box-shadow:0 0 44px #f59e0b88,inset 0 -8px 18px #92400e}
+.w-hostplat:after{content:"";position:absolute;left:4%;right:4%;top:34%;bottom:0;border-radius:0 0 50% 50%/0 0 90% 90%;
+  background:linear-gradient(180deg,#7c2d12,#451a03);border-bottom:10px solid #f5c451;
+  box-shadow:0 26px 34px rgba(0,0,0,.6)}
+.w-whiteplat{position:absolute;inset:0;
+  clip-path:polygon(7% 0,93% 0,100% 82%,97% 100%,3% 100%,0 82%);
+  background:linear-gradient(180deg,#fffdf4 0,#fdf3d8 55%,#e8d9ae 82%,#c9a44a 100%);
+  box-shadow:inset 0 0 0 6px #f5c451,inset 0 -26px 40px rgba(146,64,14,.35),0 30px 44px rgba(0,0,0,.55)}
+.w-spot{position:absolute;inset:0;border-radius:50%;
+  background:radial-gradient(ellipse,rgba(255,255,255,.95),rgba(245,197,81,.55) 58%,transparent 74%);
+  box-shadow:0 0 0 5px rgba(245,197,81,.85),0 0 26px rgba(245,197,81,.8)}
+.w-zspot{position:absolute;inset:0;border-radius:50%}
+.w-zspot.a{background:radial-gradient(ellipse,rgba(147,197,253,.5),rgba(37,99,235,.25) 60%,transparent 75%);
+  box-shadow:0 0 0 5px rgba(96,165,250,.9),0 0 24px rgba(59,130,246,.85)}
+.w-zspot.b{background:radial-gradient(ellipse,rgba(252,165,165,.5),rgba(220,38,38,.25) 60%,transparent 75%);
+  box-shadow:0 0 0 5px rgba(248,113,113,.9),0 0 24px rgba(239,68,68,.85)}
+.w-zone{transform:none;clip-path:polygon(4% 0,96% 0,100% 100%,0 100%);
+  border-radius:26px;transition:filter .45s,box-shadow .45s}
+.w-zone.a{background:linear-gradient(180deg,rgba(29,78,216,.88),rgba(30,64,175,.94) 55%,rgba(23,37,84,.97));
+  border:6px solid #60a5fa;box-shadow:inset 0 0 70px rgba(59,130,246,.55),0 0 34px rgba(59,130,246,.45)}
+.w-zone.b{background:linear-gradient(180deg,rgba(185,28,28,.88),rgba(153,27,27,.94) 55%,rgba(69,10,10,.97));
+  border:6px solid #f87171;box-shadow:inset 0 0 70px rgba(239,68,68,.55),0 0 34px rgba(239,68,68,.45)}
+.w-zone b{position:absolute;left:50%;bottom:30px;transform:translateX(-50%);
+  font-size:104px;line-height:1;color:#fff;margin:0;
+  text-shadow:0 0 22px currentColor,0 5px 0 rgba(0,0,0,.45)}
+.w-zone.a b{color:#dbeafe}.w-zone.b b{color:#fee2e2}
+.w-zarrow{position:absolute;top:6px;left:50%;width:74px;height:74px;transform:translateX(-50%);
+  border-right:17px solid currentColor;border-bottom:17px solid currentColor;
+  rotate:45deg;border-radius:8px;opacity:.95;filter:drop-shadow(0 0 14px currentColor)}
+.w-zone.a .w-zarrow{color:#93c5fd}.w-zone.b .w-zarrow{color:#fca5a5}
+.w-zone.win{filter:brightness(1.35) saturate(1.2);
+  box-shadow:inset 0 0 90px rgba(34,197,94,.75),0 0 60px rgba(34,197,94,.9);border-color:#4ade80}
+.w-zone.lose{filter:brightness(.55) saturate(.6)}
+/* question = top overlay below the sign, never covering the host */
+.w-question{top:calc(50px + env(safe-area-inset-top,0px));bottom:auto;max-height:15dvh}
+.w-reveal{top:calc(50px + env(safe-area-inset-top,0px));bottom:auto;max-height:15dvh}
+.w-drawer{bottom:auto;top:calc(150px + env(safe-area-inset-top,0px))}
+/* answer plates = the reference bottom blue/red plates */
+.w-answers{bottom:calc(24px + env(safe-area-inset-bottom,0px));height:62px;gap:10px}
+.w-ans{height:62px;border-radius:18px;font-size:15px;border-width:3px;
+  box-shadow:inset 0 2px 0 rgba(255,255,255,.35),0 12px 26px rgba(0,0,0,.55)}
+.w-ans.a{background:linear-gradient(180deg,#2563eb,#1e3a8a);border-color:#93c5fd}
+.w-ans.b{background:linear-gradient(180deg,#dc2626,#7f1d1d);border-color:#fca5a5}
+.w-ans.sel{box-shadow:0 0 0 3px #ffd982,0 0 30px #f59e0baa}
+.w-status{bottom:calc(3px + env(safe-area-inset-bottom,0px))}
+.w-champ{bottom:calc(24px + env(safe-area-inset-bottom,0px))}
+.w-bubble{left:50%}
+
+.w-chatbtn{top:calc(148px + env(safe-area-inset-top,0px))}
