@@ -1,5 +1,5 @@
 /* ရွှေဉာဏ်စမ်း service worker — shell cache only (motion/images lazy) */
-const CACHE = "shwequiz-v10";
+const CACHE = "shwequiz-v11";
 const SHELL = ["./", "index.html", "assets/css/app.css", "data/questions.js",
   "assets/js/images.js", "assets/js/motion.js", "assets/js/motion-player.js",
   "assets/js/preview.js", "assets/js/config.js", "assets/js/bgm.js",
