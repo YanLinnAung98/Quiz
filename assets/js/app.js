@@ -122,7 +122,7 @@ function beep(freq, dur) {
 }
 
 /* ---------- Screen လမ်းညွှန် ---------- */
-const NAV_SCREENS = { home: "home", live: "live", lobby: "live", friends: "friends", tour: "tour", profile: "profile" };
+const NAV_SCREENS = { home: "home", live: "live", livehome: "live", lobby: "live", friends: "friends", tour: "tour", profile: "profile" };
 let current = "login";
 function go(name) {
   current = name;
@@ -136,7 +136,7 @@ function go(name) {
 }
 document.addEventListener("click", e => {
   const g = e.target.closest("[data-go]"); if (g) go(g.dataset.go);
-  const n = e.target.closest("[data-nav]"); if (n) go(n.dataset.nav);
+  const n = e.target.closest("[data-nav]"); if (n) go(n.dataset.nav === "live" ? "livehome" : n.dataset.nav);
 });
 
 /* ---------- Render ---------- */
@@ -149,6 +149,7 @@ function renderAll() {
   $("#profileSub").textContent = "ID " + S.roomCode.replace("QZ", "QZ") + " · အဆင့် " + mm(level()) + " · " + tier();
   const coins = "◉ " + mmNum(S.coins);
   $("#homeCoins").textContent = coins; $("#shopCoins").textContent = coins; $("#profileCoins").textContent = coins;
+  const lh = $("#lhCoins"); if (lh) lh.textContent = coins;
   $("#roomCode").textContent = S.roomCode;
   $("#statGames").textContent = mmNum(S.games);
   $("#statAcc").textContent = mm(S.answeredTotal ? Math.round(S.correctTotal / S.answeredTotal * 100) : 0) + "%";
@@ -172,14 +173,20 @@ function mountMotion(el, charId, seq, opts) {
   const h = SQMotion.mount(el, charId, seq, opts);
   if (!h) { SQMotion.setChar(el, charId, seq); }
 }
+let introArtLoading = false;
+function loadIntroArt() {
+  const set = () => { ["#liveIntroImg", "#liveHomeIntroImg"].forEach(sel => {
+    const i = $(sel); if (i && window.SQ_INTRO_IMG) i.src = window.SQ_INTRO_IMG; }); };
+  if (window.SQ_INTRO_IMG) { set(); return; }
+  if (introArtLoading) return; introArtLoading = true;
+  const s = document.createElement("script"); s.src = "assets/js/intro.js?v=12";
+  s.onload = set; document.head.appendChild(s);
+}
 function applyMotion() {
   if (!window.SQMotion) return;
   if (current === "login") mountMotion($("#loginHost"), "host", "wave");
-  if (current === "home") {
-    /* live intro art lazy load */
-    (function(){var s=document.createElement("script");s.src="assets/js/intro.js?v=9";s.onload=function(){var i=$("#liveIntroImg");if(i&&window.SQ_INTRO_IMG)i.src=window.SQ_INTRO_IMG;};document.head.appendChild(s);})();
-    mountMotion($("#homeAvatar"), S.character, "idle");
-  }
+  if (current === "home" || current === "livehome") loadIntroArt();
+  if (current === "home") mountMotion($("#homeAvatar"), S.character, "idle");
   if (current === "profile") {
     mountMotion($("#profileAvatar"), S.character, "idle");
     SQMotion.syncContainer($("#charSelect"));
@@ -551,8 +558,29 @@ $("#friendSearchBtn").onclick = () => toast("သူငယ်ချင်း ရ�
 save(); renderAll();
 const startScreen = (location.hash || "").replace("#", "");
 window.SQ_START_SCREEN = startScreen;
-go(["home", "solo", "lobby", "live", "friends", "tour", "shop", "daily", "board", "profile", "login"].includes(startScreen) ? startScreen : "login");
+go(["home", "solo", "livehome", "lobby", "live", "friends", "tour", "shop", "daily", "board", "profile", "login"].includes(startScreen) ? startScreen : "login");
+/* v12 update flow: GitHub Pages caches index.html/sw.js for 600s, so bypass
+   the HTTP cache for the worker script, check for a new worker on load and
+   whenever the tab is shown again, and reload once when a new worker takes
+   control (only if this page was already controlled — never on first install). */
 if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
-  navigator.serviceWorker.register("sw.js").catch(() => {});
+  const hadController = !!navigator.serviceWorker.controller;
+  let reloading = false;
+  navigator.serviceWorker.addEventListener("controllerchange", () => {
+    if (!hadController || reloading) return;
+    try {
+      if (sessionStorage.getItem("sq-sw-reloaded")) return;
+      sessionStorage.setItem("sq-sw-reloaded", "1");
+    } catch (e) {}
+    reloading = true;
+    location.reload();
+  });
+  navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).then(reg => {
+    const check = () => { try { reg.update(); } catch (e) {} };
+    check();
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "visible") check();
+    });
+  }).catch(() => {});
 }
 window.SQ = { get state() { return S; }, go, startSolo, answer, save, toast, beep, mm, mmNum, myChar, CHARACTERS, renderAll, shuffle, POSES, POSE_FRAMES, POSE_BGS, poseCode, parsePoseCode };

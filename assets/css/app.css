@@ -979,3 +979,81 @@ h1.pg{font-size:21px;margin:2px 0 2px}.sub{font-size:12.5px;color:#c9c3f2;margin
 .w-chatbtn{position:absolute;right:14px;top:56px;z-index:73;background:rgba(10,15,40,.88);border:1.5px solid rgba(255,215,130,.6);color:#ffe9a8;border-radius:999px;padding:9px 15px;font-size:12.5px;font-weight:800;cursor:pointer;font-family:inherit}
 .w-drawer{position:absolute;left:10px;right:10px;bottom:160px;z-index:74;max-height:46%;overflow-y:auto;background:rgba(10,15,40,.95);border:1.5px solid rgba(255,215,130,.5);border-radius:18px;padding:12px;scrollbar-width:none}
 .w-skip{position:absolute;right:14px;bottom:52px;z-index:75;background:rgba(20,14,70,.85);color:#ffe9a8;border:1.5px solid rgba(255,217,130,.65);border-radius:999px;padding:10px 18px;font-weight:900;font-size:14px;cursor:pointer;font-family:inherit}
+
+/* ---------- v12: live layout matches design demo + cache build label ----------
+   Stage fills between a compact 44px top overlay and a lower-third stack
+   (question max 18dvh + 56px answers + one status line, safe-area aware).
+   Backdrop is oversized + cover-cropped and the floor gradient reaches
+   solid before the image edge, so no backdrop rectangle edge is ever seen. */
+#sqWorld{background:linear-gradient(180deg,#07051c,#120a38 40%,#0a0518 75%)}
+.w-backdrop img{object-fit:cover}
+.w-floorfg{background:linear-gradient(180deg,rgba(10,5,24,0),rgba(10,5,24,.72) 48%,#0a0518 70%)}
+.w-topbar{height:44px;padding:6px 10px;gap:6px}
+.w-title{font-size:14px;white-space:nowrap}
+.w-ver{font-size:10px;font-weight:900;color:#0d0b2e;background:#ffd982;border-radius:6px;padding:2px 6px;flex:none}
+.w-pill{padding:4px 9px;font-size:11px;white-space:nowrap}
+.w-live{flex:none}
+.w-question{left:12px;right:12px;bottom:calc(90px + env(safe-area-inset-bottom,0px));
+  padding:8px 14px 9px;max-height:18dvh;overflow:hidden}
+.w-qcat{font-size:10.5px;line-height:1.35}
+.w-qtext{font-size:15.5px;line-height:1.45;display:-webkit-box;-webkit-line-clamp:3;
+  -webkit-box-orient:vertical;overflow:hidden}
+.w-qtimer{margin-top:6px}
+.w-answers{left:12px;right:12px;bottom:calc(26px + env(safe-area-inset-bottom,0px));height:56px;gap:8px}
+.w-ans{height:56px;padding:4px 8px;font-size:14px;display:flex;align-items:center;justify-content:center;text-align:center}
+.w-status{bottom:calc(4px + env(safe-area-inset-bottom,0px));height:18px;line-height:18px;
+  font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 12px}
+.w-reveal{left:12px;right:12px;bottom:calc(90px + env(safe-area-inset-bottom,0px));
+  max-height:18dvh;overflow-y:auto;padding:9px 14px;font-size:12.5px}
+.w-lobbyui{left:12px;right:12px;bottom:calc(10px + env(safe-area-inset-bottom,0px))}
+.w-lobbystatus{font-size:12px;line-height:18px;height:18px;margin-bottom:8px;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.w-ready{height:52px;padding:0;margin-bottom:8px}
+.w-lobbybtns{gap:8px}
+.w-lobbybtns button{height:46px;padding:0 4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.w-chatbtn{top:50px;right:10px;padding:6px 11px;font-size:11.5px}
+.w-drawer{bottom:calc(196px + env(safe-area-inset-bottom,0px));max-height:44dvh}
+.w-champ{bottom:calc(12px + env(safe-area-inset-bottom,0px))}
+.w-skip{bottom:calc(16px + env(safe-area-inset-bottom,0px))}
+/* zones lie in the floor plane; pole base sits on the zone */
+.w-zone{transform:perspective(650px) rotateX(16deg);transform-origin:50% 100%;
+  box-shadow:inset 0 0 60px rgba(0,0,0,.35),0 18px 30px rgba(0,0,0,.45)}
+.w-zone b{font-size:52px;margin-top:26px}
+.w-signal:after{content:"";position:absolute;left:50%;bottom:-7px;transform:translateX(-50%);
+  width:64px;height:18px;border-radius:50%;
+  background:radial-gradient(ellipse,#f5c451 0%,#8a6414 55%,rgba(0,0,0,0) 78%)}
+/* readable name plates, bubble offset clear of the sign */
+.w-plate{font-size:23px;padding:2px 13px;bottom:-32px}
+.w-bubble{left:76%;font-size:26px}
+.w-card .nm{font-size:28px;bottom:42px}
+.w-card .st{font-size:23px}
+@media (max-height:700px){
+  .w-qtext{font-size:14.5px}
+  .w-ans{font-size:13px}
+  .w-title{font-size:13px}
+}
+/* v12.1 backdrop feather + zone/chat polish */
+.w-backdrop.studio{-webkit-mask-image:linear-gradient(180deg,transparent 0,#000 15%,#000 84%,transparent 99%);
+  mask-image:linear-gradient(180deg,transparent 0,#000 15%,#000 84%,transparent 99%)}
+.w-backdrop.studio img{object-fit:fill}
+.w-zone{transform:perspective(650px) rotateX(10deg)}
+.w-chatbtn{white-space:nowrap}
+.w-card .nm{font-size:26px;bottom:40px}
+.w-plate{font-size:21px;padding:2px 10px}
+.w-lobbybtns button{line-height:1.5}
+/* live home fits one screen above the nav */
+#s-livehome{padding-top:14px}
+#s-livehome .hero{margin-top:10px;padding:12px}
+#s-livehome .introimg{aspect-ratio:2.6}
+#s-livehome .speech{font-size:12px;line-height:1.55;padding:8px 11px}
+#s-livehome .howsteps{margin-top:8px}
+#s-livehome .showtime{margin-top:8px}
+#s-livehome .banner{margin-top:10px;padding:10px 13px}
+#s-livehome .bigbtn{padding:15px;margin-top:14px}
+.lh-btns{display:flex;gap:8px;margin-top:9px}
+.lh-btns button{flex:1;background:rgba(255,255,255,.10);color:#fff;border:1.5px solid rgba(255,255,255,.3);
+  border-radius:14px;padding:13px 4px;font-size:14px;font-weight:800;cursor:pointer;font-family:inherit}
+@media (max-height:700px){
+  #s-livehome .introimg{aspect-ratio:3.1}
+  #s-livehome .speech{display:none}
+}

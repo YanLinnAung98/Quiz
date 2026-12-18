@@ -37,7 +37,7 @@
     if (window.SQ_STAGE) { applyStageBg(); return; }
     if (stageLoading) return; stageLoading = true;
     const sc = document.createElement("script");
-    sc.src = "assets/js/stage.js?v=8";
+    sc.src = "assets/js/stage.js?v=12";
     sc.onload = applyStageBg;
     document.head.appendChild(sc);
   }
@@ -457,6 +457,20 @@
       qCat: q => { const c = (window.SQ_CATEGORIES || []).find(x => x.id === q.category);
         return (c ? c.label : q.category || "") + " · " + ((window.SQ_DIFFICULTY || {})[q.difficulty] || ""); },
       statusHtml: () => $("#lvStatus") ? $("#lvStatus").innerHTML : "",
+      /* one-line status for the TV overlay — never wraps over the buttons */
+      statusLine: () => {
+        const sec = secondsLeft();
+        let t;
+        if (V.phase === "idle") t = V.role === "queue"
+          ? "တန်းစီနေပါတယ် · အဆင့် " + mm(V.queuePos || 1) + " / " + mm(V.queueLength)
+          : "ကစားသူ " + mm(V.players.length) + " / ၁၀ ယောက် စုနေပါတယ် (အနည်းဆုံး ၆ ယောက်)";
+        else if (V.phase === "ready") t = "အဆင်သင့်ဖြစ်ကြောင်း အတည်ပြုပါ · " + mm(sec == null ? 15 : sec) + " စက္ကန့်";
+        else if (V.phase === "lobby") t = "ပွဲ စတော့မယ် · ဆု ◉ " + mmNum(V.prize) + " · " + mm(sec == null ? 8 : sec) + " စက္ကန့်";
+        else if (V.phase === "champion") t = "ချန်ပီယံ " + (V.champion ? V.champion.winnerName : "") + " · နောက်ပွဲ မကြာမီ";
+        else t = "အကျော့ " + mm(Math.max(V.round, 1)) + " · ကျန်သူ " + mm(V.aliveCount) + " ယောက် · ဆု ◉ " + mmNum(V.prize);
+        if (V.mode === "demo") t += " · အစမ်းပွဲ (bot)";
+        return t;
+      },
       showReady: () => V.role === "player" && (V.phase === "ready" || V.phase === "idle") && !(me() && me().ready),
       ready: () => $("#lvReadyBtn").click(),
       watch: () => $("#lvWatchBtn").click(),
@@ -837,8 +851,9 @@
     view: () => V, speed: 1, rig: null,
     debugCorrectSide: () => (demo ? demo.correct : null),
     onShow: name => {
-      if (name === "live" && !V.active) enterLive("watch");
-      else if (name === "lobby" && !V.active) enterLive("play");
+      /* Live nav / deep link opens the live home first — joining the queue
+         (and any entry fee) happens only from its queue button. */
+      if ((name === "live" || name === "lobby") && !V.active) SQ.go("livehome");
       else if (name === "live" && V.active && ["idle", "ready", "lobby"].includes(V.phase)) SQ.go("lobby");
       else if ((name === "lobby" || name === "live") && V.active) render();
     },

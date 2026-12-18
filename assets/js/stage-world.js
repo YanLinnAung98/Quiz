@@ -9,7 +9,7 @@
       camFrom = { ...cam }, camTo = { ...cam }, camStart = 0, scene = "lobby",
       actors = {}, cards = {}, hostEl = null, bubbleEl = null, zoneA = null, zoneB = null,
       sigA = null, sigB = null, beams = [], doorEl = null, countEl = null, confEl = null,
-      lastKey = "", rafId = null, preview = null;
+      lastKey = "", rafId = null, preview = null, fitW = false;
   const ease = k => k < .5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2;
   function add(html, x, y, w, h, z, zi, sc) {
     const e = document.createElement("div"); e.className = "w-el";
@@ -24,7 +24,7 @@
     root.innerHTML = `<div class="w-world"></div><div class="w-grade"></div><div class="w-vig"></div>
       <div class="w-confetti"></div>
       <div class="w-topbar"><span class="w-live">LIVE</span><span class="w-title">ရှင်သန်ဉာဏ်စမ်း</span>
-        <span class="w-pill" id="wWatching"></span><button class="w-pill w-btn" id="wMute">အသံ</button></div>
+        <span class="w-ver">v12</span><span class="w-pill" id="wWatching"></span><button class="w-pill w-btn" id="wMute">အသံ</button></div>
       <div class="w-question" id="wQuestion" style="display:none">
         <div class="w-qcat" id="wQCat"></div><div class="w-qtext" id="wQText"></div>
         <div class="w-qtimer"><i id="wQTimerFill"></i></div></div>
@@ -53,25 +53,25 @@
     }
     const S = window.SQ_STAGE || {};
     /* LOBBY scene — demo coords */
-    add(`<div class="w-backdrop"><img src="${S.lobby || ""}" alt=""></div>`, 500, 1350, 2000, 951, .85, 3, "lobby");
-    add(`<div class="w-floorfg"></div>`, 500, 1720, 2200, 520, .93, 5, "lobby");
-    const scr = add(`<div class="w-lobbyscreen"><b>ရွှေဉာဏ်စမ်း</b><span>Live Show စတင်ရန် စောင့်ဆိုင်းနေပါသည်</span><span class="count" id="wLobbyCount">လူ ၀/၁၀</span></div>`, 540, 800, 760, 300, .86, 4, "lobby");
+    add(`<div class="w-backdrop"><img src="${S.lobby || ""}" alt=""></div>`, 500, 1750, 1900, 2400, .9, 3, "lobby");
+    add(`<div class="w-floorfg"></div>`, 500, 2050, 2400, 1300, .93, 5, "lobby");
+    const scr = add(`<div class="w-lobbyscreen"><b>ရွှေဉာဏ်စမ်း</b><span>Live Show စတင်ရန် စောင့်ဆိုင်းနေပါသည်</span><span class="count" id="wLobbyCount">လူ ၀/၁၀</span></div>`, 500, 820, 760, 300, .86, 4, "lobby");
     countEl = scr.e.querySelector("#wLobbyCount");
-    doorEl = add(`<div class="w-doorlight"></div>`, 1262, 638, 255, 72, .87, 4, "lobby");
-    add(`<div class="w-lobbytitle"><b>— ပြိုင်ပွဲဝင်များ —</b></div>`, 500, 1095, 700, 70, 1, 8, "lobby");
+    doorEl = add(`<div class="w-doorlight"></div>`, 905, 170, 150, 48, .87, 4, "lobby");
+    add(`<div class="w-lobbytitle"><b>— ပြိုင်ပွဲဝင်များ —</b></div>`, 500, 1020, 700, 70, 1, 8, "lobby");
     /* STUDIO scene — demo coords */
-    add(`<div class="w-backdrop"><img src="${S.studio || ""}" alt=""></div>`, 500, 1350, 2000, 951, .85, 3, "studio");
-    add(`<div class="w-signtext"><b>ရွှေဉာဏ်စမ်း</b><span>LIVE SHOW</span></div>`, 500, 872, 620, 220, .86, 4, "studio");
-    add(`<div class="w-floorfg"></div>`, 500, 1620, 2000, 420, .93, 5, "studio");
-    zoneA = add(`<div class="w-zone a"><b>က</b></div>`, 172, 1468, 320, 158, .96, 6, "studio");
-    zoneB = add(`<div class="w-zone b"><b>ခ</b></div>`, 828, 1468, 320, 158, .96, 6, "studio");
-    sigA = add(`<div class="w-signal"></div>`, 92, 1345, 26, 205, 1, 7, "studio");
-    sigB = add(`<div class="w-signal"></div>`, 908, 1345, 26, 205, 1, 7, "studio");
+    add(`<div class="w-backdrop studio"><img src="${S.studio || ""}" alt=""></div>`, 500, 1600, 2300, 1350, .88, 3, "studio");
+    add(`<div class="w-signtext"><b>ရွှေဉာဏ်စမ်း</b><span>LIVE SHOW</span></div>`, 500, 720, 620, 200, .86, 4, "studio");
+    add(`<div class="w-floorfg"></div>`, 500, 2050, 2400, 1300, .93, 5, "studio");
+    zoneA = add(`<div class="w-zone a"><b>က</b></div>`, 205, 1520, 340, 260, .96, 6, "studio");
+    zoneB = add(`<div class="w-zone b"><b>ခ</b></div>`, 795, 1520, 340, 260, .96, 6, "studio");
+    sigA = add(`<div class="w-signal"></div>`, 64, 1500, 26, 290, 1, 7, "studio");
+    sigB = add(`<div class="w-signal"></div>`, 936, 1500, 26, 290, 1, 7, "studio");
     beams = [[300, 14], [455, 5], [545, -5], [700, -14]].map(([x, r]) =>
-      add(`<div class="w-beam" style="transform:rotate(${r}deg);transform-origin:50% 0"></div>`, x, 1265, 220, 870, .92, 13, "studio"));
-    hostEl = add(`<div class="w-host"><div class="w-glowpool"></div><div class="w-shadow"></div><div class="w-bubble"></div><img alt=""></div>`, 500, 1122, 248, 348, 1, 30, "studio");
+      add(`<div class="w-beam" style="transform:rotate(${r}deg);transform-origin:50% 0"></div>`, x, 1100, 220, 1100, .92, 13, "studio"));
+    hostEl = add(`<div class="w-host"><div class="w-glowpool"></div><div class="w-shadow"></div><div class="w-bubble"></div><img alt=""></div>`, 500, 1122, 272, 384, 1, 30, "studio");
     bubbleEl = hostEl.e.querySelector(".w-bubble");
-    add(`<div class="w-audience"></div>`, 500, 1645, 1250, 230, 1.28, 44, "studio");
+    add(`<div class="w-audience"></div>`, 500, 1560, 1250, 230, 1.28, 44, "studio");
     add(`<div class="w-fog"></div>`, 500, 1400, 1400, 150, 1.15, 40, "studio");
     root.querySelector("#wChatBtn").onclick = () => {
       const d = root.querySelector("#wDrawer");
@@ -86,12 +86,21 @@
   }
   function render() {
     if (!root) return;
-    const vw = root.clientWidth, vh = root.clientHeight, base = vw / 1000, cx = vw / 2, cy = vh * .46;
+    const vw = root.clientWidth, vh = root.clientHeight, base = vw / 1000, cx = vw / 2;
+    /* Stage fills the space between the 44px top bar and the lower-third
+       (question + 56px answers + one status line): centre the world there.
+       Short/wide phones (360x640) zoom out so nothing falls under the
+       question card; tall phones keep design proportions. */
+    const ratio = vh / vw;
+    const cy = vh / 2 - (scene === "lobby" ? 63 : 70);
+    let zoom = cam.zoom * Math.max(scene === "lobby" ? .87 : .8, Math.min(1.02, ratio / 2.16));
+    if (fitW) zoom = Math.min(zoom, (vw - 16) / ((scene === "lobby" ? 946 : 980) * base));
+    const fy = cam.fy + (scene === "studio" ? Math.max(-20, Math.min(80, (2.16 - ratio) * 180)) : 0);
     for (const o of els) {
       if (o.scene !== scene) { o.e.style.display = "none"; continue; }
       o.e.style.display = "";
-      const s = base * cam.zoom * o.z;
-      const sx = cx + (o.x - cam.fx) * s, sy = cy + (o.y - cam.fy) * s;
+      const s = base * zoom * o.z;
+      const sx = cx + (o.x - cam.fx) * s, sy = cy + (o.y - fy) * s;
       o.e.style.transform = `translate3d(${(sx - o.w * s / 2).toFixed(1)}px,${(sy - o.h * s).toFixed(1)}px,0) scale(${s.toFixed(4)})`;
     }
   }
@@ -112,17 +121,25 @@
     render();
   }
   const carpetSpots = [
-    { x: 362, y: 1262, w: 182, h: 272 }, { x: 500, y: 1250, w: 186, h: 278 }, { x: 638, y: 1262, w: 182, h: 272 },
-    { x: 308, y: 1382, w: 208, h: 310 }, { x: 500, y: 1400, w: 214, h: 318 }, { x: 692, y: 1382, w: 208, h: 310 },
-    { x: 252, y: 1500, w: 224, h: 332 }, { x: 418, y: 1520, w: 230, h: 340 },
-    { x: 582, y: 1520, w: 230, h: 340 }, { x: 748, y: 1500, w: 224, h: 332 }];
+    { x: 270, y: 1310, w: 186, h: 278 }, { x: 730, y: 1310, w: 186, h: 278 },
+    { x: 215, y: 1415, w: 202, h: 302 }, { x: 370, y: 1430, w: 202, h: 302 },
+    { x: 630, y: 1430, w: 202, h: 302 }, { x: 785, y: 1415, w: 202, h: 302 },
+    { x: 200, y: 1520, w: 220, h: 330 }, { x: 390, y: 1535, w: 226, h: 338 },
+    { x: 610, y: 1535, w: 226, h: 338 }, { x: 800, y: 1520, w: 220, h: 330 }];
+  const zoneSizes = [[176, 268], [190, 290], [204, 312]];
   function zoneSpot(side, idx, total) {
-    const cols = Math.min(total, 3), col = idx % 3, row = Math.floor(idx / 3);
-    return { x: (side === 0 ? 202 : 798) + (col - (cols - 1) / 2) * 96, y: 1400 + row * 105 };
+    const row = Math.floor(idx / 3), col = idx % 3;
+    const rowCount = Math.min(3, total - row * 3);
+    return { x: (side === 0 ? 205 : 795) + (col - (rowCount - 1) / 2) * 112,
+             y: 1390 + row * 118, row };
   }
-  function ensureActor(p, helpers) {
+  function setSize(o, w, h) {
+    if (o.w === w && o.h === h) return;
+    o.w = w; o.h = h; o.e.style.width = w + "px"; o.e.style.height = h + "px";
+  }
+  function ensureActor(p, helpers, idx) {
     if (actors[p.id]) return actors[p.id];
-    const sp = carpetSpots[0];
+    const sp = carpetSpots[(idx || 0) % carpetSpots.length];
     const o = add(`<div class="w-char"><div class="w-glowpool"></div><div class="w-shadow"></div>
       <img src="${helpers.charImg(p.char)}" alt="" data-motion="${esc(p.char || "taikpon")}:idle">
       <span class="w-plate">${esc(p.name)}${p.bot ? '<i class="bot-tag">BOT</i>' : ""}</span></div>`,
@@ -145,17 +162,18 @@
     }
   }
   const CAMS = {
-    lobby: { fx: 545, fy: 1105, zoom: 1.12 },
-    wide: { fx: 500, fy: 1078, zoom: 1.16 },
-    host: { fx: 500, fy: 995, zoom: 2.0 },
-    arena: { fx: 500, fy: 1085, zoom: .94 },
-    reveal: { fx: 520, fy: 1095, zoom: 1.08 },
-    champ: { fx: 500, fy: 1055, zoom: 1.42 }
+    lobby: { fx: 500, fy: 760, zoom: 1.0 },
+    wide: { fx: 500, fy: 855, zoom: 1.08 },
+    host: { fx: 500, fy: 905, zoom: 1.75 },
+    arena: { fx: 500, fy: 805, zoom: 1.0 },
+    reveal: { fx: 500, fy: 810, zoom: 1.04 },
+    champ: { fx: 500, fy: 825, zoom: 1.32 }
   };
   function update(V, helpers) {
     build();
     const inLobby = ["idle", "ready", "lobby"].includes(V.phase) && !preview;
     scene = inLobby ? "lobby" : "studio";
+    fitW = inLobby || V.phase === "question" || V.phase === "reveal";
     root.style.display = "block";
     const mm = helpers.mm;
     root.querySelector("#wWatching").textContent = "ကြည့်သူ " + helpers.mmNum(V.watching);
@@ -164,7 +182,7 @@
       "|" + V.round + "|" + JSON.stringify(V.positions) + "|" + (V.reveal ? V.reveal.correct : "-") +
       "|" + (V.champion ? V.champion.winnerId : "-") + "|" + (V.regroup ? "R" : "");
     if (inLobby) {
-      setCam(CAMS.lobby);
+      setCam(V.players.length > 6 ? CAMS.lobby : { ...CAMS.lobby, zoom: .92 });
       if (countEl) countEl.textContent = V.players.length >= 10 ? "လူ ၁၀/၁၀ ပြည့်ပြီ" : "လူ " + mm(V.players.length) + "/၁၀";
       doorEl.e.querySelector(".w-doorlight").classList.toggle("on", V.players.length >= 10 || V.phase === "lobby");
       if (key !== lastKey) {
@@ -175,7 +193,7 @@
           const col = i % cols, row = Math.floor(i / cols);
           const w = cols === 5 ? 182 : 275, h = cols === 5 ? 240 : 295;
           const x = cols === 5 ? [118, 309, 500, 691, 882][col] : [195, 500, 805][col];
-          const y = row ? (cols === 5 ? 1590 : 1625) : (cols === 5 ? 1330 : 1315);
+          const y = row ? (cols === 5 ? 1520 : 1600) : (cols === 5 ? 1280 : 1300);
           cards[p.id] = add(`<div class="w-card"><div class="ph"><img src="${helpers.charImg(p.char)}" alt=""></div>
             <div class="no">${mm(i + 1)}</div><div class="nm">${esc(p.name)}${p.bot ? '<i class="bot-tag">BOT</i>' : ""}</div>
             <div class="st">${p.ready || V.phase === "lobby" ? "✓ အသင့်" : "စောင့်နေသည်"}</div></div>`,
@@ -187,19 +205,27 @@
       const bySide = { "-1": [], "0": [], "1": [] };
       V.players.forEach(p => bySide[V.positions[p.id] == null ? "-1" : String(V.positions[p.id])].push(p));
       V.players.forEach((p, i) => {
-        const o = ensureActor(p, helpers);
+        const o = ensureActor(p, helpers, i);
         o.e.style.zIndex = 26 + i;
         const side = V.positions[p.id], out = p.eliminated || !p.alive;
         let target;
         if (V.phase === "champion" && V.champion) {
-          target = p.id === V.champion.winnerId ? { x: 500, y: 1348 }
+          target = p.id === V.champion.winnerId ? { x: 500, y: 1400 }
             : out ? { x: -160, y: 1435 } : carpetSpots[i % carpetSpots.length];
           o.e.style.zIndex = p.id === V.champion.winnerId ? 34 : 26 + i;
+          if (p.id === V.champion.winnerId) setSize(o, 240, 360);
+          else { const sp = carpetSpots[i % carpetSpots.length]; setSize(o, sp.w, sp.h); }
         } else if (V.regroup && V.phase === "reveal" && V.reveal && !V.reveal.revive) {
           const alive = V.players.filter(x => x.alive && !x.eliminated);
           target = out ? { x: side === 0 ? -140 : 1140, y: 1435 } : carpetSpots[alive.indexOf(p) % carpetSpots.length];
-        } else if (side == null) target = carpetSpots[i % carpetSpots.length];
-        else target = zoneSpot(side, bySide[String(side)].indexOf(p), bySide[String(side)].length);
+          if (!out) { const sp = carpetSpots[alive.indexOf(p) % carpetSpots.length]; setSize(o, sp.w, sp.h); }
+        } else if (side == null) {
+          target = carpetSpots[i % carpetSpots.length];
+          setSize(o, target.w, target.h);
+        } else {
+          target = zoneSpot(side, bySide[String(side)].indexOf(p), bySide[String(side)].length);
+          const zs = zoneSizes[Math.min(target.row, 2)]; setSize(o, zs[0], zs[1]);
+        }
         moveTo(o, target.x, target.y);
         const seq = out ? "think"
           : V.phase === "champion" && p.id === (V.champion || {}).winnerId ? "celebrate"
@@ -228,7 +254,8 @@
     }
     lastKey = key;
     /* overlays */
-    const q = V.question, showQ = !inLobby && q && V.phase !== "champion";
+    const q = V.question, showQ = !inLobby && q && V.phase !== "champion" &&
+      !(V.reveal && V.phase === "reveal");
     root.querySelector("#wQuestion").style.display = showQ ? "block" : "none";
     if (showQ) {
       root.querySelector("#wQCat").textContent = helpers.qCat(q);
@@ -244,10 +271,10 @@
       L.classList.toggle("sel", V.myChoice === 0); R.classList.toggle("sel", V.myChoice === 1);
       L.onclick = () => helpers.choose(0); R.onclick = () => helpers.choose(1);
     }
-    root.querySelector("#wStatus").innerHTML = preview || (!inLobby && V.phase !== "champion") ? "" : helpers.statusHtml();
+    root.querySelector("#wStatus").textContent = preview || inLobby ? "" : helpers.statusLine();
     root.querySelector("#wLobbyUI").style.display = inLobby ? "block" : "none";
     if (inLobby) {
-      root.querySelector("#wLobbyStatus").innerHTML = helpers.statusHtml();
+      root.querySelector("#wLobbyStatus").textContent = helpers.statusLine();
       const rb = root.querySelector("#wReady");
       rb.style.display = helpers.showReady() ? "block" : "none";
       rb.onclick = helpers.ready;
@@ -277,10 +304,11 @@
   }
   /* preview: demo shot sequence wide -> host dolly -> pull-back */
   function playPreview(players, helpers, done) {
-    build(); scene = "studio"; root.style.display = "block";
+    build(); scene = "studio"; fitW = false; root.style.display = "block";
     root.querySelector("#wSkip").style.display = "block";
     players.forEach((p, i) => {
-      const o = ensureActor(p, helpers), sp = carpetSpots[i % carpetSpots.length];
+      const o = ensureActor(p, helpers, i), sp = carpetSpots[i % carpetSpots.length];
+      setSize(o, sp.w, sp.h);
       o.x = o.tx = o.fx = sp.x; o.y = o.ty = o.fy = sp.y; o.e.style.opacity = "1"; o.e.style.filter = "";
       setSeq(o, p.char || "taikpon", "idle");
     });
@@ -288,7 +316,7 @@
     const shots = [
       { cam: CAMS.wide, pose: "idle", bub: "", dur: 1800 },
       { cam: CAMS.host, pose: "wave", bub: "မင်္ဂလာပါ ရှင်!", dur: 2200, spot: 1 },
-      { cam: { fx: 500, fy: 1065, zoom: 1.1 }, pose: "talk", bub: "ပြိုင်ပွဲဝင်များ အသင့်ပါ!", dur: 2000 }];
+      { cam: { fx: 500, fy: 840, zoom: 1.04 }, pose: "talk", bub: "ပြိုင်ပွဲဝင်များ အသင့်ပါ!", dur: 2000 }];
     preview = { shots, i: -1, start: performance.now(), done, helpers };
     root.querySelector("#wSkip").onclick = () => endPreview();
     nextShot();

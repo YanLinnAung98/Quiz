@@ -13,10 +13,10 @@
   var mutedLocal = false;
   try { mutedLocal = localStorage.getItem("shwequiz-sound") === "off"; } catch (e) {}
 
-  var packUrl = "assets/js/audio-pack.js?v=1";
+  var packUrl = "assets/js/audio-pack.js?v=12";
   try {
     var cs = document.currentScript && document.currentScript.src;
-    if (cs && /bgm\.js/.test(cs)) packUrl = cs.replace(/bgm\.js(\?.*)?$/, "audio-pack.js?v=1");
+    if (cs && /bgm\.js/.test(cs)) packUrl = cs.replace(/bgm\.js(\?.*)?$/, "audio-pack.js?v=12");
   } catch (e) {}
 
   function enabled() {

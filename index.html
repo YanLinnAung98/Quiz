@@ -6,10 +6,10 @@
 <meta name="theme-color" content="#1b1748">
 <title>ရွှေဉာဏ်စမ်း · ShweQuiz</title>
 <meta name="description" content="မြန်မာဘာသာ quiz show game — တစ်ယောက်တည်း ကစားပါ၊ Live show ကြည့်ပါ၊ ချန်ပီယံဖြစ်ပါ။">
-<link rel="manifest" href="manifest.webmanifest">
-<link rel="icon" type="image/svg+xml" href="assets/img/icon.svg">
-<link rel="apple-touch-icon" href="assets/img/icon.svg">
-<link rel="stylesheet" href="assets/css/app.css?v=10">
+<link rel="manifest" href="manifest.webmanifest?v=12">
+<link rel="icon" type="image/svg+xml" href="assets/img/icon.svg?v=12">
+<link rel="apple-touch-icon" href="assets/img/icon.svg?v=12">
+<link rel="stylesheet" href="assets/css/app.css?v=12">
 </head>
 <body>
 <div class="phone" id="phone">
@@ -47,6 +47,20 @@
   <div class="banner"><div><b>နေ့စဉ်ဆု</b><span id="homeDailySub">နေ့တိုင်း ဝင်ပြီး coin ဆုယူပါ</span></div><button data-go="daily">ယူမယ်</button></div>
   <div class="sec">အမျိုးအစားများ</div>
   <div class="cats" id="homeCats"></div>
+</section>
+
+<!-- Live ပင်မ — nav က ဒီကိုအရင်ဖွင့်သည်၊ တန်းစီခလုတ်နှိပ်မှ queue ဝင်မည် -->
+<section class="screen" id="s-livehome">
+  <div class="top"><span class="live">LIVE</span><div><div class="pname">ရှင်သန်ဉာဏ်စမ်း</div><div class="psub">Live Show · ကစားသူ ၁၀ ယောက်</div></div><div class="pill" id="lhCoins">◉ ၀</div></div>
+  <div class="hero" style="margin-top:14px">
+    <img id="liveHomeIntroImg" class="introimg" alt="Host က ကစားနည်း ရှင်းပြနေသည်">
+    <div class="speech" style="margin-top:10px"><b>မင်္ဂလာပါ ရှင်!</b><br>မေးခွန်းတစ်ခုချင်းမှာ အဖြေ ၂ ခုထဲက မှန်တယ်ထင်တဲ့ဘက် (က / ခ) ကို ရွေးပြီး ရပ်ပါ။ မှားတဲ့ဘက်က လူတွေ ထွက်ရပြီး နောက်ဆုံးကျန်သူက ဆုအကုန် ရပါမယ်။</div>
+    <div class="howsteps"><span><b>၁</b> မေးခွန်းဖြေ</span><span><b>၂</b> က/ခ ဘက်ရွေး</span><span><b>၃</b> နောက်ဆုံးကျန်သူ အနိုင်ရ</span></div>
+    <div class="showtime"><span>ည ၇ နာရီ</span><span class="next">ည ၈ နာရီ · နောက်ပွဲ</span><span>ည ၉ နာရီ</span></div>
+  </div>
+  <div class="banner"><div><b>ဝင်ကြေး ◉ ၁၀၀ · ဆု ကစားသူ × ◉ ၅၀၀</b><span>ပွဲစမှ ဝင်ကြေး နှုတ်ပါမယ် · လူမပြည့်ရင် bot ဖြည့်ပေးမယ် · ကြည့်သူအဖြစ် ကြည့်ရင် ဝင်ကြေး မလိုပါ၊ အဖြေ ခန့်မှန်းကစားနိုင်ပါတယ်</span></div></div>
+  <button class="bigbtn gold" data-live="play" style="margin-top:14px">တန်းစီဝင်မယ်</button>
+  <div class="hbtns lh-btns"><button class="watchb" data-live="watch">Live ကြည့်မယ်</button><button class="watchb" data-go="home">ပြန်ထွက်</button></div>
 </section>
 
 <!-- Solo ရွေးချယ် -->
@@ -308,16 +322,16 @@
 </nav>
 <div class="toast" id="toast"></div>
 </div>
-<script src="data/questions.js"></script>
-<script src="assets/js/images.js"></script>
+<script src="data/questions.js?v=12"></script>
+<script src="assets/js/images.js?v=12"></script>
 <script>document.querySelectorAll("[data-img]").forEach(function(el){var s=window.SQ_IMG&&SQ_IMG[el.getAttribute("data-img")];if(s)el.src=s;});</script>
-<script src="assets/js/motion.js?v=7"></script>
-<script src="assets/js/motion-player.js?v=7"></script>
-<script src="assets/js/preview.js?v=8"></script>
-<script src="assets/js/config.js?v=6"></script>
-<script src="assets/js/bgm.js?v=8"></script>
-<script src="assets/js/app.js?v=9"></script>
-<script src="assets/js/stage-world.js?v=10"></script>
-<script src="assets/js/live.js?v=10"></script>
+<script src="assets/js/motion.js?v=12"></script>
+<script src="assets/js/motion-player.js?v=12"></script>
+<script src="assets/js/preview.js?v=12"></script>
+<script src="assets/js/config.js?v=12"></script>
+<script src="assets/js/bgm.js?v=12"></script>
+<script src="assets/js/app.js?v=12"></script>
+<script src="assets/js/stage-world.js?v=12"></script>
+<script src="assets/js/live.js?v=12"></script>
 </body>
 </html>
