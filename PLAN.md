@@ -1,7 +1,7 @@
 # ရွှေဉာဏ်စမ်း (ShweQuiz) — တည်ဆောက်ရေး Plan
 
 > Repo: https://github.com/YanLinnAung98/Quiz
-> အခြေအနေ: Phase ၁ ဆောက်ပြီး local (2026-12-18) — Yan ဖုန်းစစ်ဆေးမှု စောင့်ဆိုင်းဆဲ။ Live/သူငယ်ချင်း/ပြိုင်ပွဲ/ငွေပေးချေမှု Phase ၂/၃။
+> အခြေအနေ: Phase ၁ Yan ဖုန်းမှာ OK ပြီး (2026-12-18)။ Phase ၂ ဆောက်ပြီး — အစမ်းပွဲ (bot များ) ကစားနိုင်ပြီး တကယ့် online အတွက် Yan က Cloudflare free deploy လုပ်ပြီး URL ထည့်ရန် လိုသည် (`worker/README.md`)။ Yan ဖုန်းစစ်ဆေးမှု စောင့်ဆိုင်းဆဲ။
 
 ## ၁။ Game အနှစ်ချုပ်
 
@@ -66,12 +66,16 @@ Live survival show (၁၀ ယောက်၊ အဖြေဘက်ရွေး�
 - မေးခွန်းဘဏ် အခြေခံ + admin ထည့်သွင်းပုံ
 - **စစ်ဆေးချက်:** Yan ဖုန်းမှာ template နဲ့ တူညီမှု၊ Solo အပြည့်ကစားနိုင်
 
-### Phase ၂ — Live survival show
-- Cloudflare Durable Object room (referee + chat + ခန့်မှန်း + reaction)
-- တန်းစီစနစ်၊ ready check၊ lobby stage preview (spotlight host ဝင်လာပုံ)
-- Survival ပွဲ (ဘက်ရွေး၊ ထွက်၊ champion၊ ဆု)
-- ကြည့်သူ mode (chat/ခန့်မှန်း — ကစားသူက lock ပြီးမှ မြင်ရ)
-- **စစ်ဆေးချက်:** သူငယ်ချင်း ~၁၀ ယောက်နဲ့ တကယ့်ပွဲ စမ်းကစား
+### Phase ၂ — Live survival show (ဆောက်ပြီး၊ Yan ဖုန်းစစ်ရန်)
+- Cloudflare Worker + Durable Object room တစ်ခု (`worker/`) — referee + chat + ခန့်မှန်း + reaction၊
+  အဖြေမှန် server မှာသာ၊ ကစားနေဆဲသူ chat/ခန့်မှန်း % lock ပြီးမှ မြင်ရ (anti-cheat)
+- တန်းစီစနစ် (champion ၂ ပွဲ စောင့်)၊ ready check ၁၅ စက္ကန့် (၆–၁၀ ယောက်)၊
+  lobby stage (spotlight host ဝင်လာပုံ)၊ ဝင်ကြေး ◉ ၁၀၀၊ ဆု ကစားသူ × ◉ ၅၀၀
+- Survival ပွဲ: ၂ ရွေးချယ်စရာ၊ ၁၀ စက္ကန့် ဘက်ရွေး/ပြောင်း၊ မှားရင်ထွက်၊
+  အားလုံးမှားရင် revive၊ အကျော့ ၁၁+ အချိန်လျော့ (၇/၅ စက္ကန့်)၊ disconnect ၂၀ စက္ကန့် grace + ဝင်ကြေး ပြန်ပေး
+- ကြည့်သူ mode: ခန့်မှန်း %၊ chat (slow-mode)၊ reaction၊ ကြည့်သူ ၈၀ အထိ
+- Server URL မထည့်ရသေးခင် "အစမ်းပွဲ (bot များ)" demo ပွဲအပြည့် ကစားနိုင်သည် (online အတု မလုပ်)
+- **ကျန်စစ်ဆေးချက်:** Yan Cloudflare deploy + URL ထည့်၊ ဖုန်း ၂ လုံးဖြင့် တကယ့် online ပွဲ စမ်းကစား
 
 ### Phase ၃ — သူငယ်ချင်း + ပြိုင်ပွဲ + ဆိုင်
 - သူငယ်ချင်း ရှာ/ထည့်၊ async challenge အရင်၊ နောက် live 1v1
@@ -99,3 +103,5 @@ Live survival show (၁၀ ယောက်၊ အဖြေဘက်ရွေး�
 - `design/preview-sequence.html` — Live show preview sequence demo
 - `docs/FREE_PLAN.md` — Free plan ချွေတာရေး အစီအစဉ်
 - `questions/starter-questions.md` — စတင်မေးခွန်း ၃၆ ခု (draft၊ စစ်ဆေးရန်လို)
+- `worker/` — Live server (Cloudflare Worker + Durable Object) + unit tests
+- `assets/js/live.js` — Live client (online + bot demo) · `assets/js/config.js` — server URL ထည့်ရန်

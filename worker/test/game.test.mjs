@@ -1,0 +1,219 @@
+// ရှင်သန်ဉာဏ်စမ်း server logic unit tests — node --test worker/test/
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { RoomGame, CFG, cleanChat, questionTimeMs } from "../src/game.js";
+
+function harness() {
+  let now = 1000000;
+  let timers = [];
+  let tid = 0;
+  const game = new RoomGame({
+    now: () => now,
+    random: () => 0.42,
+    schedule: (fn, ms) => { const id = ++tid; timers.push({ id, at: now + ms, fn }); return id; },
+    cancel: id => { timers = timers.filter(t => t.id !== id); },
+    send: (client, msg) => { (client.conn.inbox ||= []).push(msg); }
+  });
+  const advance = ms => {
+    const target = now + ms;
+    for (;;) {
+      const due = timers.filter(t => t.at <= target).sort((a, b) => a.at - b.at)[0];
+      if (!due) break;
+      now = due.at;
+      timers = timers.filter(t => t.id !== due.id);
+      due.fn();
+    }
+    now = target;
+  };
+  const join = (name, extra = {}) => {
+    const conn = { inbox: [] };
+    const c = game.handle(conn, { type: "join", name, char: "taikpon", token: "tok-" + name, ...extra });
+    return { conn, c, inbox: conn.inbox };
+  };
+  const last = (p, type) => [...p.inbox].reverse().find(m => m.type === type);
+  return { game, advance, join, last, tick: ms => { now += ms; } };
+}
+function startMatch(h, n = 6) {
+  const players = [];
+  for (let i = 0; i < n; i++) players.push(h.join("P" + (i + 1)));
+  assert.equal(h.game.phase, "ready");
+  for (const p of players) h.game.handle(p.conn, { type: "ready" });
+  assert.equal(h.game.phase, "lobby");
+  h.advance(CFG.lobbyMs);
+  assert.equal(h.game.phase, "question");
+  return players;
+}
+
+test("queue -> ready -> lobby -> rounds -> elimination -> champion", () => {
+  const h = harness();
+  const players = startMatch(h, 6);
+  // entry fee event + prize
+  assert.equal(h.last(players[0], "entry").amount, 100);
+  assert.equal(h.last(players[0], "entry").prize, 3000);
+  // round 1: 3 correct, 3 wrong (correct side known from server state for test)
+  const correct = h.game.current.correct;
+  players.forEach((p, i) => h.game.handle(p.conn, { type: "choose", side: i < 3 ? correct : 1 - correct }));
+  h.advance(questionTimeMs(1));
+  assert.equal(h.game.phase, "reveal");
+  assert.equal(h.game.alive.size, 3);
+  const reveal = h.last(players[0], "reveal");
+  assert.equal(reveal.correct, correct);
+  assert.equal(reveal.eliminated.length, 3);
+  h.advance(CFG.revealMs);
+  assert.equal(h.game.phase, "question");
+  assert.equal(h.game.round, 2);
+  // round 2: 1 correct -> champion
+  const c2 = h.game.current.correct;
+  const alive = players.filter(p => h.game.alive.has(p.c.id));
+  alive.forEach((p, i) => h.game.handle(p.conn, { type: "choose", side: i === 0 ? c2 : 1 - c2 }));
+  h.advance(questionTimeMs(2) + CFG.revealMs);
+  assert.equal(h.game.phase, "champion");
+  const champ = h.last(players[0], "champion");
+  assert.equal(champ.winnerId, alive[0].c.id);
+  assert.equal(champ.prize, 3000);
+});
+
+test("all-wrong revive round: nobody eliminated", () => {
+  const h = harness();
+  const players = startMatch(h, 6);
+  const correct = h.game.current.correct;
+  players.forEach(p => h.game.handle(p.conn, { type: "choose", side: 1 - correct }));
+  h.advance(questionTimeMs(1));
+  assert.equal(h.game.alive.size, 6);
+  assert.equal(h.last(players[0], "reveal").revive, true);
+  h.advance(CFG.revealMs);
+  assert.equal(h.game.phase, "question");
+  assert.equal(h.game.round, 2);
+});
+
+test("anti-cheat: active players get no chat/guess/answer before lock", () => {
+  const h = harness();
+  const players = startMatch(h, 6);
+  const spec = h.join("Watcher", { spectate: true });
+  assert.equal(spec.c.role, "spectator");
+  // question message must not contain correct answer
+  const qmsg = h.last(players[0], "question");
+  assert.equal("correct" in qmsg, false);
+  // state for active player: no chat, no guess, no correct
+  const st = h.game.stateFor(players[0].c);
+  assert.equal("chat" in st, false);
+  assert.equal("guess" in st, false);
+  assert.equal("correct" in st.question, false);
+  // spectator chat + guess during question
+  players[0].inbox.length = 0;
+  h.game.handle(spec.conn, { type: "chat", text: "ခ ဘက်က မှန်တယ်" });
+  h.game.handle(spec.conn, { type: "guess", side: 1 });
+  const leaked = players[0].inbox.filter(m => m.type === "chat" || m.type === "guess");
+  assert.equal(leaked.length, 0);
+  // spectator does receive chat + guess
+  assert.ok(h.last(spec, "chat"));
+  // after lock, held chat delivered to players
+  const correct = h.game.current.correct;
+  players.forEach((p, i) => h.game.handle(p.conn, { type: "choose", side: i < 3 ? correct : 1 - correct }));
+  h.advance(questionTimeMs(1));
+  const batch = h.last(players[0], "chatBatch");
+  assert.ok(batch && batch.messages.length >= 1);
+  assert.equal(h.last(players[0], "reveal").guess.total, 1);
+});
+
+test("chat slow-mode, length cap and profanity filter", () => {
+  const h = harness();
+  const a = h.join("A", { spectate: true });
+  assert.equal(h.game.chat(a.c, "ပထမစာ"), true);
+  assert.equal(h.game.chat(a.c, "ဒုတိယစာ"), false); // slow-mode
+  assert.equal(h.last(a, "error").code, "slowmode");
+  h.tick(CFG.chatSlowMs + 1);
+  assert.equal(h.game.chat(a.c, "တတိယစာ"), true);
+  assert.equal(cleanChat("x".repeat(200)).length, 120);
+  assert.equal(cleanChat("fuck you"), "*** you");
+});
+
+test("queue position, spectator cap and room full", () => {
+  const h = harness();
+  const players = startMatch(h, 10);
+  const q1 = h.join("Late1");
+  assert.equal(q1.c.role, "queue");
+  assert.equal(h.game.stateFor(q1.c).queuePos, 1);
+  const q2 = h.join("Late2");
+  assert.equal(h.game.stateFor(q2.c).queuePos, 2);
+  for (let i = 0; i < CFG.maxSpectators - 2; i++) h.join("S" + i, { spectate: true });
+  const overflow = { inbox: [] };
+  const res = h.game.handle(overflow, { type: "join", name: "Overflow", spectate: true, token: "tok-overflow" });
+  assert.equal(res, null);
+  assert.equal(overflow.inbox[0].type, "roomFull");
+});
+
+test("ready timeout: non-ready go to queue, match starts with ready >=6", () => {
+  const h = harness();
+  const players = [];
+  for (let i = 0; i < 8; i++) players.push(h.join("P" + i));
+  assert.equal(h.game.phase, "ready");
+  players.slice(0, 6).forEach(p => h.game.handle(p.conn, { type: "ready" }));
+  assert.equal(h.game.phase, "ready"); // not all ready yet
+  h.advance(CFG.readyMs);
+  assert.equal(h.game.phase, "lobby");
+  assert.equal(h.game.seats.length, 6);
+  assert.equal(players[6].c.role, "queue");
+});
+
+test("disconnect grace: reconnect keeps seat; expiry eliminates + refunds", () => {
+  const h = harness();
+  const players = startMatch(h, 6);
+  // disconnect + reconnect within grace
+  h.game.disconnect(players[0].conn);
+  const conn2 = { inbox: [] };
+  const back = h.game.handle(conn2, { type: "join", name: "P1", token: "tok-P1" });
+  assert.equal(back.id, players[0].c.id);
+  assert.equal(h.last({ inbox: conn2.inbox }, "welcome").reconnected, true);
+  players[0].conn = conn2;
+  // disconnect another and let grace expire during question
+  h.game.disconnect(players[1].conn);
+  h.advance(CFG.reconnectMs);
+  assert.equal(h.game.alive.has(players[1].c.id), false);
+  assert.equal(h.game.pendingRefunds.get("tok-P2"), CFG.entryFee);
+  // reconnect later -> refund flushed
+  const conn3 = { inbox: [] };
+  h.game.handle(conn3, { type: "join", name: "P2", token: "tok-P2" });
+  assert.equal(conn3.inbox.find(m => m.type === "refund").amount, 100);
+});
+
+test("champion rotation: champion waits, queue fills next match", () => {
+  const h = harness();
+  const players = startMatch(h, 6);
+  const waiting = [h.join("W1"), h.join("W2"), h.join("W3"), h.join("W4")];
+  waiting.forEach(w => assert.equal(w.c.role, "queue"));
+  // finish match quickly: one correct, rest wrong
+  const correct = h.game.current.correct;
+  players.forEach((p, i) => h.game.handle(p.conn, { type: "choose", side: i === 0 ? correct : 1 - correct }));
+  h.advance(questionTimeMs(1) + CFG.revealMs);
+  assert.equal(h.game.phase, "champion");
+  const champId = players[0].c.id;
+  h.advance(CFG.championMs);
+  // next match forming: seats filled from queue, champion not seated (cooldown)
+  assert.ok(["ready", "idle"].includes(h.game.phase));
+  assert.equal(h.game.seats.includes(champId), false);
+  assert.equal(h.game.seats.length, 9); // 4 waiting + 5 ex-players (champion waits in queue)
+  assert.equal(h.game.phase, "ready");
+});
+
+test("timer shrink and side switching before lock", () => {
+  assert.equal(questionTimeMs(1), 10000);
+  assert.equal(questionTimeMs(10), 10000);
+  assert.equal(questionTimeMs(11), 7000);
+  assert.equal(questionTimeMs(14), 5000);
+  const h = harness();
+  const players = startMatch(h, 6);
+  const correct = h.game.current.correct;
+  h.game.handle(players[0].conn, { type: "choose", side: 1 - correct });
+  h.game.handle(players[0].conn, { type: "choose", side: correct }); // switch
+  players.slice(1).forEach(p => h.game.handle(p.conn, { type: "choose", side: 1 - correct }));
+  h.advance(questionTimeMs(1));
+  assert.deepEqual([...h.game.alive], [players[0].c.id]);
+});
+
+test("min players: match does not start below 6", () => {
+  const h = harness();
+  for (let i = 0; i < 5; i++) h.join("P" + i);
+  assert.equal(h.game.phase, "idle");
+  assert.equal(h.game.seats.length, 5);
+});

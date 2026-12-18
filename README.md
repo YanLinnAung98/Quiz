@@ -5,9 +5,11 @@ Free plan ဖြင့် လည်ပတ်ရန် ဒီဇိုင်း�
 
 ## အခြေအနေ
 
-**Phase ၁ ဆောက်ပြီး (local)** — Yan ဖုန်းစစ်ဆေးမှု စောင့်ဆိုင်းဆဲ။
-Live show / သူငယ်ချင်း / ပြိုင်ပွဲ / ငွေပေးချေမှုတို့သည် Phase ၂/၃ အတွက်
-"မကြာမီ" အစမ်းပုံစံသာ ဖြစ်သည် (အတု အလုပ်မလုပ်ပါ)။
+**Phase ၁ Yan ဖုန်းမှာ OK ပြီး။ Phase ၂ (Live survival show) ဆောက်ပြီး** —
+အစမ်းပွဲ (bot များ) ပွဲအပြည့် ကစားနိုင်ပြီး တကယ့် online အတွက်
+Cloudflare free deploy လုပ်ကာ `assets/js/config.js` မှာ URL ထည့်ရန် လိုသည်
+(အဆင့်ဆင့်ကို `worker/README.md` တွင် ကြည့်ပါ)။ Yan ဖုန်းစစ်ဆေးမှု စောင့်ဆိုင်းဆဲ။
+သူငယ်ချင်း / ပြိုင်ပွဲ / ငွေပေးချေမှုတို့သည် Phase ၃ အတွက် "မကြာမီ" ဖြစ်သည်။
 
 ## Phase ၁ ပါဝင်မှုများ
 
@@ -21,6 +23,16 @@ Live show / သူငယ်ချင်း / ပြိုင်ပွဲ / င�
   (အလှအပအတွက်သာ)၊ coin ထုပ်များ "မကြာမီ"
 - အဆင့်ဇယား နမူနာစာရင်း + ကိုယ့်အကောင်းဆုံးမှတ်
 - PWA: manifest + service worker (offline Solo) + icon
+
+## Phase ၂ ပါဝင်မှုများ (Live survival show)
+
+- Server: `worker/` — Cloudflare Worker + Durable Object room တစ်ခု၊
+  တန်းစီ/ready/lobby/အကျော့/ထွက်/revive/champion၊ chat slow-mode၊
+  ကြည့်သူ ခန့်မှန်း % နှင့် reaction၊ anti-cheat (အဖြေ/chat/guess lock မတိုင်ခင် ဝှက်)
+- Client: lobby stage (spotlight host ဝင်လာပုံ၊ podium ၁၀ ခု)၊ arena ဘက်ရွေး၊
+  ကြည့်သူ panel၊ champion + confetti၊ ဝင်ကြေး/ဆု coin စနစ်
+- Server URL မရှိသေးရင် "အစမ်းပွဲ (bot များ)" demo — ရှင်းရှင်းလင်းလင်း တပ်ထားပြီး
+  online အတု မလုပ်ပါ
 
 ## ဖွင့်ကြည့်ရန်
 
@@ -46,6 +58,6 @@ GitHub Pages တွင် root ကနေ တိုက်ရိုက် ထု�
 
 ## ကန့်သတ်ချက်များ (ရိုးသားစွာ)
 
-- Online/live/friends/tournament/payment မပါသေး (Phase ၂/၃)
+- တကယ့် online သည် Cloudflare deploy + URL ထည့်ပြီးမှ အလုပ်လုပ်မည် (မထည့်ရသေးခင် bot demo သာ)၊ friends/tournament/payment Phase ၃
 - Character များသည် static pose ပုံများသာ — frame-animation sprite နောက်မှ
 - အကောင့်စနစ် မပါသေး၊ တိုးတက်မှုသည် ဒီဖုန်း browser ထဲတွင်သာ သိမ်းသည်

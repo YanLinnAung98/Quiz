@@ -88,6 +88,7 @@ function go(name) {
   const scr = $("#s-" + name); if (scr) scr.scrollTop = 0;
   if (name !== "quiz") stopTimer();
   renderAll();
+  if (window.SQ_LIVE && SQ_LIVE.onShow) SQ_LIVE.onShow(name);
 }
 document.addEventListener("click", e => {
   const g = e.target.closest("[data-go]"); if (g) go(g.dataset.go);
@@ -115,7 +116,8 @@ function renderAll() {
   $("#homeDailySub").textContent = S.daily.lastClaim === yangonToday()
     ? "ဒီနေ့ဆု ယူပြီးပါပြီ · ဆက်တိုက် " + mm(S.daily.streakDay) + " ရက်"
     : "ဒီနေ့ဆု မယူရသေးပါ · နှိပ်ပြီး ယူပါ";
-  renderChars(); renderDaily(); renderMissions(); renderShop(); renderBoard(); renderLobby();
+  renderChars(); renderDaily(); renderMissions(); renderShop(); renderBoard();
+  if (window.SQ_LIVE && SQ_LIVE.onRender) SQ_LIVE.onRender();
 }
 function renderChars() {
   $("#charSelect").innerHTML = CHARACTERS.map(c =>
@@ -388,25 +390,6 @@ function renderBoard() {
   $("#boardList").innerHTML = rows.join("");
 }
 
-/* ---------- Lobby / Arena အစမ်း ---------- */
-function renderLobby() {
-  const sample = CHARACTERS.map(c => c.img);
-  const seat = (i, img, name, ready, me) =>
-    `<div class="pod ${ready ? "" : "empty"} ${me ? "me" : ""}"><img src="${img}" alt="">
-     <div class="desk"><span class="num">${mm(i + 1)}</span><span class="nm">${name}</span>
-     <span class="ready">${ready ? "အဆင်သင့်" : "စောင့်နေသည်"}</span></div></div>`;
-  let back = "", front = "";
-  for (let i = 0; i < 5; i++) back += seat(i, sample[i % 6], i < 4 ? "ကစားသူ " + mm(i + 1) : "နေရာလွတ်", i < 4, false);
-  for (let i = 5; i < 10; i++) {
-    if (i === 6) front += seat(i, myChar().img, S.name, true, true);
-    else front += seat(i, sample[(i + 2) % 6], i < 8 ? "ကစားသူ " + mm(i + 1) : "နေရာလွတ်", i < 8, false);
-  }
-  $("#podBack").innerHTML = back; $("#podFront").innerHTML = front;
-  const pos = [[18, 62], [32, 96], [14, 128], [68, 66], [82, 100], [64, 132], [46, 112]];
-  $("#arenaChars").innerHTML = pos.map((p, i) =>
-    `<div class="p" style="left:${p[0]}%;top:${p[1]}px"><img src="${i === 6 ? myChar().img : sample[i % 6]}" alt=""><span class="nm">${i === 6 ? S.name : "ကစားသူ " + mm(i + 1)}</span></div>`).join("");
-}
-
 /* ---------- ဝင်/ထွက် / profile ---------- */
 $("#guestBtn").onclick = () => { save(); go("home"); toast("ဧည့်သည်အဖြစ် ဝင်လာပါပြီ"); };
 $("#loginBtn").onclick = () => {
@@ -428,8 +411,9 @@ $("#friendSearchBtn").onclick = () => toast("သူငယ်ချင်း ရ�
 /* ---------- စတင် ---------- */
 save(); renderAll();
 const startScreen = (location.hash || "").replace("#", "");
+window.SQ_START_SCREEN = startScreen;
 go(["home", "solo", "lobby", "live", "friends", "tour", "shop", "daily", "board", "profile", "login"].includes(startScreen) ? startScreen : "login");
 if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
   navigator.serviceWorker.register("sw.js").catch(() => {});
 }
-window.SQ = { get state() { return S; }, go, startSolo, answer, save };
+window.SQ = { get state() { return S; }, go, startSolo, answer, save, toast, beep, mm, mmNum, myChar, CHARACTERS, renderAll, shuffle };

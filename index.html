@@ -37,10 +37,10 @@
   <div class="hero">
     <div class="hrow">
       <img class="hostimg" data-img="host-talk" alt="">
-      <div class="speech"><b>ရှင်သန်ဉာဏ်စမ်း LIVE</b><span class="soon-tag">မကြာမီ</span><br>ညတိုင်း ၇၊ ၈၊ ၉ နာရီမှာ ပွဲစပါမယ်။ ကစားသူ ၁၀ ယောက်၊ နောက်ဆုံးကျန်သူ ဆု ◉ ၅,၀၀၀ ရမယ်။</div>
+      <div class="speech"><b>ရှင်သန်ဉာဏ်စမ်း LIVE</b><span class="soon-tag" id="homeLiveTag">အစမ်းပွဲ</span><br>ကစားသူ ၁၀ ယောက်၊ အဖြေဘက်ရွေး၊ မှားရင်ထွက်၊ နောက်ဆုံးကျန်သူ ဆု ◉ ၅,၀၀၀ အထိ ရမယ်။</div>
     </div>
     <div class="showtime"><span>ည ၇ နာရီ</span><span class="next">ည ၈ နာရီ · နောက်ပွဲ</span><span>ည ၉ နာရီ</span></div>
-    <div class="hbtns"><button class="join" data-go="lobby">စင်မြင့် ကြည့်မယ်</button><button class="watchb" data-go="live">Live အစမ်းကြည့်</button></div>
+    <div class="hbtns"><button class="join" data-live="play">တန်းစီဝင်မယ်</button><button class="watchb" data-live="watch">Live ကြည့်မယ်</button></div>
   </div>
   <button class="mode m1" data-go="solo"><span class="ic"><svg width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-6 8-6s8 2 8 6"/></svg></span><span><h3>တစ်ယောက်တည်း</h3><p>အမျိုးအစားရွေး · မေးခွန်း ၁၀ ခု · offline ရသည်</p></span><span class="go">›</span></button>
   <button class="mode m2" data-go="friends"><span class="ic"><svg width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.5 3-5 6.5-5s6.5 1.5 6.5 5M16 5.5a3.5 3.5 0 0 1 0 6"/></svg></span><span><h3>သူငယ်ချင်းနဲ့ ပြိုင်<span class="soon-tag">မကြာမီ</span></h3><p>ရှာဖွေ · စိန်ခေါ် · အခန်းဖွင့်</p></span><span class="go">›</span></button>
@@ -105,39 +105,70 @@
   <button class="guestbtn" data-go="home">ပင်မသို့ ပြန်မယ်</button>
 </section>
 
-<!-- Lobby (Phase ၂ အစမ်း) -->
+<!-- Lobby — Live survival show (Phase ၂) -->
 <section class="screen" id="s-lobby">
-  <div class="top"><span class="live">LIVE</span><div><div class="pname">ရှင်သန်ဉာဏ်စမ်း</div><div class="psub">စင်မြင့်အစမ်းကြည့် · ဆု ◉ ၅,၀၀၀</div></div><div class="pill">မကြာမီ</div></div>
-  <div class="stage"><div class="beam l"></div><div class="beam r"></div>
-    <div class="sign"><b>ရှင်သန်ဉာဏ်စမ်း</b><span>LIVE SHOW</span></div>
+  <div class="top"><span class="live">LIVE</span><div><div class="pname">ရှင်သန်ဉာဏ်စမ်း</div><div class="psub" id="lvLobbySub">စင်မြင့် · ဆု ◉ ၅,၀၀၀</div></div><div class="pill" id="lvModeTag">အစမ်းပွဲ</div></div>
+  <div class="stage" id="lvStage"><div class="beam l"></div><div class="beam r"></div><div class="beam c" id="lvBeamC"></div><div class="spotpool" id="lvSpotPool"></div>
+    <div class="sign" id="lvSign"><b>ရှင်သန်ဉာဏ်စမ်း</b><span>LIVE SHOW</span></div>
     <div class="hostrow">
-      <img data-img="host-wave" alt="">
-      <div class="speech">ကစားသူတွေ စင်ပေါ် တက်လာကြပါပြီ။ Live ပွဲတွေ မကြာမီ စတင်ပါမယ်၊ အခုတော့ စင်မြင့်ပုံစံကို အစမ်းကြည့်ထားပါ။</div>
+      <img id="lvHostImg" data-img="host-wave" alt="">
+      <div class="speech" id="lvHostSpeech">ကြိုဆိုပါတယ်။ ကစားသူတွေ စင်ပေါ် တက်လာကြပါပြီ။</div>
     </div>
-    <div class="podiums back" id="podBack"></div>
-    <div class="podiums" id="podFront"></div>
+    <div class="podiums back" id="lvPodBack"></div>
+    <div class="podiums" id="lvPodFront"></div>
     <div class="floor"></div>
   </div>
-  <div class="count">ပွဲချိန်များ · ည ၇ နာရီ · ည ၈ နာရီ · ည ၉ နာရီ<br><b>မကြာမီ စတင်မည်</b></div>
-  <div class="banner"><div><b>တန်းစီစနစ် မကြာမီ လာမည်</b><span>အခုအချိန်မှာ တစ်ယောက်တည်း ကစားပြီး လေ့ကျင့်ထားပါ</span></div><button data-go="solo">ကစားမယ်</button></div>
-  <button class="bigbtn pink" data-go="live" style="margin-top:14px">Live အစမ်းကြည့်မယ်</button>
+  <div class="count" id="lvStatus">ပွဲ ပြင်ဆင်နေပါတယ်…</div>
+  <button class="bigbtn gold" id="lvReadyBtn" style="margin-top:12px;display:none">အဆင်သင့်ဖြစ်ပြီ</button>
+  <div class="hbtns lv-actions">
+    <button class="watchb" id="lvWatchBtn">ကြည့်သူအဖြစ် ကြည့်မယ်</button>
+    <button class="watchb" id="lvLeaveBtn">တန်းစီက ထွက်မယ်</button>
+  </div>
+  <div class="banner"><div><b>ဝင်ကြေး ◉ ၁၀၀ · ဆု ကစားသူ × ◉ ၅၀၀</b><span id="lvEntryNote">ပွဲစမှ ဝင်ကြေး နှုတ်ပါမယ် · လက်ရှိ coin စစ်ပါ</span></div><div class="pill" id="lvCoins">◉ ၀</div></div>
 </section>
 
-<!-- Live (Phase ၂ အစမ်း) -->
+<!-- Live ပွဲ — arena + ကြည့်သူ (Phase ၂) -->
 <section class="screen" id="s-live">
-  <div class="top"><span class="live">LIVE</span><div><div class="pname">ရှင်သန်ဉာဏ်စမ်း</div><div class="psub">အစမ်းပြသမှု · တကယ့်ပွဲ မကြာမီ</div></div><div class="pill">မကြာမီ</div></div>
-  <div class="speech" style="margin-top:11px">မေးခွန်းလာရင် မှန်တယ်ထင်တဲ့ဘက်ကို ရွှေ့ရပါမယ်။ မှားတဲ့ဘက်က လူတွေ ထွက်ရပြီး နောက်ဆုံးကျန်သူ ချန်ပီယံ ဖြစ်ပါမယ်။</div>
-  <div class="qcard" style="padding:13px"><div class="cat2">မြန်မာ့သမိုင်း · အလယ်အလတ်</div><h2 style="font-size:16.5px">ပုဂံခေတ်ကို စတင်တည်ထောင်ခဲ့သော မင်းမှာ မည်သူနည်း။</h2></div>
-  <div class="arena">
-    <div class="zone L"><div class="zlab"><b>က · ကျန်စစ်သား</b></div></div>
-    <div class="zone R"><div class="zlab"><b>ခ · အနော်ရထာ</b></div></div>
-    <div class="mid"></div>
-    <div id="arenaChars"></div>
+  <div class="top"><span class="live">LIVE</span><div><div class="pname">ရှင်သန်ဉာဏ်စမ်း</div><div class="psub" id="lvLiveSub">ပွဲ စတင်နေပါတယ်</div></div><div class="pill" id="lvWatching">ကြည့်သူ ၀</div></div>
+  <div class="lv-hostline"><img id="lvHostImg2" data-img="host-talk" alt=""><div class="speech" id="lvSpeech2">မေးခွန်း လာပါပြီ။ မှန်တယ်ထင်တဲ့ဘက်ကို ရွေးပါ။</div></div>
+  <div class="qcard lv-q"><div class="cat2" id="lvCat">မေးခွန်း</div><h2 id="lvQ">စောင့်ပါ…</h2>
+    <div class="lv-timerbar"><i id="lvTimerFill"></i></div>
+    <div class="lv-meta"><span id="lvRound">အကျော့ ၁</span><span id="lvAlive">ကျန်သူ ၁၀</span><span id="lvPrize">ဆု ◉ ၅,၀၀၀</span><span id="lvTimerNum">၁၀ စက္ကန့်</span></div>
   </div>
-  <div class="sec" style="margin-bottom:2px">ကြည့်ရှုသူများ ခန့်မှန်းချက် (အစမ်းပုံစံ)</div>
-  <div class="poll"><div class="pl" style="width:38%">က · ၃၈%</div><div class="pr" style="width:62%">ခ · ၆၂%</div></div>
-  <div class="chatbox"><span class="sys">Room chat နှင့် ခန့်မှန်းချက်များ မကြာမီ လာမည်</span><br>တကယ့်ပွဲမှာ ကြည့်ရှုသူတွေ chat ပြောပြီး အဖြေ ခန့်မှန်းကစားနိုင်ပါမယ်။</div>
-  <button class="bigbtn" data-go="solo" style="margin-top:14px">အခုတော့ တစ်ယောက်တည်း ကစားမယ်</button>
+  <div class="arena" id="lvArena">
+    <button class="zone L" id="lvZoneL" aria-label="က ဘက် ရွေးမယ်"><span class="zlab"><b id="lvLabL">က</b></span></button>
+    <button class="zone R" id="lvZoneR" aria-label="ခ ဘက် ရွေးမယ်"><span class="zlab"><b id="lvLabR">ခ</b></span></button>
+    <div class="mid"></div>
+    <div id="lvChars"></div>
+  </div>
+  <div class="lv-sides" id="lvSides">
+    <button id="lvSideL">က ဘက် သွားမယ်</button>
+    <button id="lvSideR">ခ ဘက် သွားမယ်</button>
+  </div>
+  <div class="lv-reveal" id="lvReveal" style="display:none"></div>
+  <div class="lv-champ" id="lvChamp" style="display:none">
+    <div class="confetti-box" id="lvConfetti"></div>
+    <div class="trophy"><svg width="46" height="46" viewBox="0 0 24 24" fill="none" stroke="#3a2403" stroke-width="1.8"><path d="M7 4h10v5a5 5 0 0 1-10 0V4zM7 5H4a3 3 0 0 0 3 4M17 5h3a3 3 0 0 1-3 4M12 14v3M8.5 21h7M10 17h4l.7 4H9.3L10 17z"/></svg></div>
+    <img id="lvChampImg" data-img="host-celebrate" alt="">
+    <div class="winname" id="lvChampName">ချန်ပီယံ</div>
+    <div class="winsub" id="lvChampSub">ဆု ◉ ၅,၀၀၀</div>
+    <button class="bigbtn gold" id="lvAgainBtn" style="margin-top:12px">နောက်ပွဲ တန်းစီမယ်</button>
+    <button class="guestbtn" data-go="home">ပင်မသို့ ပြန်မယ်</button>
+  </div>
+  <div id="lvSpecPanel">
+    <div class="sec" style="margin-bottom:2px">ကြည့်ရှုသူများ ခန့်မှန်းချက် <span id="lvGuessTotal"></span></div>
+    <div class="poll"><div class="pl" id="lvPollL" style="width:50%">က · ၅၀%</div><div class="pr" id="lvPollR" style="width:50%">ခ · ၅၀%</div></div>
+    <div class="lv-guessbtns"><button id="lvGuessL">က မှန်မယ် ခန့်မှန်း</button><button id="lvGuessR">ခ မှန်မယ် ခန့်မှန်း</button></div>
+    <div class="lv-reacts" id="lvReacts">
+      <button data-react="clap">လက်ခုပ်တီး <b id="lvReactClap">၀</b></button>
+      <button data-react="heart">အားပေး <b id="lvReactHeart">၀</b></button>
+      <button data-react="wow">အံ့ဩ <b id="lvReactWow">၀</b></button>
+      <button data-react="laugh">ရယ်မော <b id="lvReactLaugh">၀</b></button>
+    </div>
+    <div class="chatbox lv-chat" id="lvChat"></div>
+    <div class="search lv-chatin"><input id="lvChatInput" placeholder="chat ရေးပါ (၃ စက္ကန့်တစ်စောင်)" maxlength="120"><button id="lvChatSend">ပို့မယ်</button></div>
+  </div>
+  <div class="fair" id="lvPlayerNote" style="display:none"><b>တရားမျှတမှု</b> · ကစားနေဆဲမှာ chat နဲ့ ခန့်မှန်း % ကို အဖြေပိတ်ပြီးမှသာ ပြပါမယ်။</div>
 </section>
 
 <!-- သူငယ်ချင်း (Phase ၃) -->
@@ -234,6 +265,8 @@
 <script src="data/questions.js"></script>
 <script src="assets/js/images.js"></script>
 <script>document.querySelectorAll("[data-img]").forEach(function(el){var s=window.SQ_IMG&&SQ_IMG[el.getAttribute("data-img")];if(s)el.src=s;});</script>
+<script src="assets/js/config.js"></script>
 <script src="assets/js/app.js"></script>
+<script src="assets/js/live.js"></script>
 </body>
 </html>

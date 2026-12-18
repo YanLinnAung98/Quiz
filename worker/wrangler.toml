@@ -1,0 +1,12 @@
+# ရွှေဉာဏ်စမ်း Live server — Cloudflare Worker (free plan)
+name = "shwequiz-live"
+main = "src/index.js"
+compatibility_date = "2025-01-01"
+
+[[durable_objects.bindings]]
+name = "QUIZ_ROOM"
+class_name = "QuizRoom"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["QuizRoom"]

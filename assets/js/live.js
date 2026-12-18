@@ -1,0 +1,669 @@
+"use strict";
+/* ရွှေဉာဏ်စမ်း Phase ၂ — Live survival show client
+   - LIVE_WS_URL ရှိရင် တကယ့် online (Cloudflare Worker + Durable Object)
+   - မရှိရင် "အစမ်းပွဲ (bot များ)" demo — online အတု လုံးဝ မလုပ်ပါ
+   Server protocol နှင့် demo နှစ်ခုစလုံး message ပုံစံ တူညီစွာ သုံးသည်။ */
+(function () {
+  const $ = (s, r) => (r || document).querySelector(s);
+  const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
+  const SQ = window.SQ;
+  const mm = SQ.mm, mmNum = SQ.mmNum;
+  const ONLINE_URL = (window.SQ_CONFIG && SQ_CONFIG.LIVE_WS_URL || "").trim();
+  const ENTRY_FEE = 100;
+
+  const V = {
+    active: false, mode: ONLINE_URL ? "online" : "demo", intent: "play",
+    role: "spectator", phase: "idle", players: [], queuePos: null, queueLength: 0,
+    watching: 0, round: 0, prize: 5000, entryFee: ENTRY_FEE, aliveCount: 0,
+    question: null, myChoice: null, positions: {}, reveal: null,
+    guess: { pctLeft: 50, pctRight: 50, total: 0 }, myGuess: null,
+    chat: [], reactions: { clap: 0, heart: 0, wow: 0, laugh: 0 },
+    champion: null, phaseEndsAt: null, myId: null, matchId: 0,
+    enteredMatch: null, hostEnteredFor: null, connected: false
+  };
+  let ws = null, wsRetry = 0, demo = null, tickId = null, lastChatSent = 0;
+
+  const HOST_LINES = {
+    idle: "ကြိုဆိုပါတယ်။ ကစားသူတွေ စုလာရင် ပွဲ စပါမယ်။",
+    ready: "ကစားသူတွေ စင်ပေါ် တက်လာကြပါပြီ။ အဆင်သင့်ဖြစ်ရင် ခလုတ် နှိပ်ပါ။",
+    lobby: "ပွဲ စတော့မယ်။ ဝင်ကြေး ◉ ၁၀၀၊ နောက်ဆုံးကျန်သူ ဆုအကုန် ရမယ်။",
+    question: "မေးခွန်း လာပါပြီ။ မှန်တယ်ထင်တဲ့ဘက်ကို ရွေးပါ၊ ပိတ်ချိန်မတိုင်ခင် ပြောင်းနိုင်ပါတယ်။",
+    revealRight: "အဖြေမှန် ပေါ်လာပါပြီ။ မှားတဲ့ဘက်က လူတွေ ထွက်ရပါမယ်။",
+    revive: "အားလုံး မှားသွားပါတယ်။ မည်သူမျှ မထွက်ရဘဲ နောက်အကျော့ ဆက်ကစားပါမယ်။",
+    champion: "ချန်ပီယံ ပေါ်ထွက်လာပါပြီ။ ဂုဏ်ယူပါတယ်။",
+    eliminated: "ထွက်လိုက်ရပါပြီ။ ကြည့်သူအဖြစ် ဆက်ကြည့်ပြီး ခန့်မှန်းကစားနိုင်ပါတယ်။",
+    queue: "တန်းစီနေပါတယ်။ ကိုယ့်အလှည့် ရောက်ရင် စင်ပေါ် တက်ရပါမယ်။"
+  };
+  function hostPose(pose) {
+    const src = window.SQ_IMG["host-" + pose];
+    if (!src) return;
+    const a = $("#lvHostImg"), b = $("#lvHostImg2");
+    if (a) a.src = src;
+    if (b) b.src = src;
+  }
+  function setSpeech(text) {
+    const a = $("#lvHostSpeech"), b = $("#lvSpeech2");
+    if (a) a.textContent = text;
+    if (b) b.textContent = text;
+  }
+  const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const charImg = id => (SQ.CHARACTERS.find(c => c.id === id) || SQ.CHARACTERS[0]).img;
+  const me = () => V.players.find(p => p.id === V.myId) || null;
+  const iAmAlive = () => { const m = me(); return !!(m && m.alive && V.role === "player"); };
+
+  /* ---------- coin effects ---------- */
+  function applyEntry(msg) {
+    const key = V.mode + "-" + msg.matchId;
+    if (V.enteredMatch === key) return;
+    V.enteredMatch = key;
+    const S = SQ.state;
+    if (S.coins >= msg.amount) {
+      S.coins -= msg.amount; SQ.save(); SQ.renderAll();
+      SQ.toast("ဝင်ကြေး ◉ " + mmNum(msg.amount) + " နှုတ်လိုက်ပါပြီ · ဆု ◉ " + mmNum(msg.prize));
+    } else {
+      SQ.toast("coin မလုံလောက်ပါ — နောက်ပွဲအတွက် coin စုထားပါ");
+    }
+  }
+  function applyChampion(msg) {
+    if (msg.winnerId && msg.winnerId === V.myId && V.championPaidFor !== V.mode + "-" + msg.matchId) {
+      V.championPaidFor = V.mode + "-" + msg.matchId;
+      const S = SQ.state;
+      S.coins += msg.prize; S.xp += 50; S.games++;
+      S.liveWins = (S.liveWins || 0) + 1;
+      SQ.save(); SQ.renderAll();
+      SQ.beep(1318, 0.35);
+    }
+  }
+
+  /* ---------- message handling (server + demo တူညီ) ---------- */
+  function handleMsg(msg) {
+    if (!msg || !msg.type) return;
+    switch (msg.type) {
+      case "welcome":
+        V.myId = msg.id; V.role = msg.role; V.connected = true;
+        if (msg.token) try { localStorage.setItem("sq-live-token", msg.token); } catch (e) {}
+        break;
+      case "state":
+        V.phase = msg.phase; V.players = msg.players || []; V.role = msg.role || V.role;
+        V.queuePos = msg.queuePos; V.queueLength = msg.queueLength || 0;
+        V.watching = msg.watching || 0; V.round = msg.round || 0;
+        V.prize = msg.prize || V.prize; V.entryFee = msg.entryFee || ENTRY_FEE;
+        V.aliveCount = msg.aliveCount || 0; V.phaseEndsAt = msg.phaseEndsAt;
+        V.matchId = msg.matchId || V.matchId;
+        if (msg.question) { V.question = msg.question; }
+        if (msg.myChoice != null) V.myChoice = msg.myChoice;
+        if (msg.chat) V.chat = msg.chat;
+        if (msg.guess) V.guess = msg.guess;
+        if (msg.championId) V.champion = { winnerId: msg.championId, winnerName: msg.champion, prize: V.prize };
+        break;
+      case "readyCheck":
+        V.phase = "ready"; V.phaseEndsAt = msg.endsAt; hostPose("wave"); setSpeech(HOST_LINES.ready);
+        break;
+      case "lobby":
+        V.phase = "lobby"; V.phaseEndsAt = msg.endsAt; V.prize = msg.prize;
+        V.reveal = null; V.champion = null; V.myChoice = null; V.positions = {};
+        hostPose("wave"); setSpeech(HOST_LINES.lobby); spotlightEntrance();
+        SQ.go("lobby");
+        break;
+      case "entry": applyEntry(msg); break;
+      case "question":
+        V.phase = "question"; V.round = msg.round; V.phaseEndsAt = msg.endsAt;
+        V.question = msg; V.myChoice = null; V.positions = {}; V.reveal = null;
+        V.guess = { pctLeft: 50, pctRight: 50, total: 0 }; V.myGuess = null;
+        V.reactions = { clap: 0, heart: 0, wow: 0, laugh: 0 };
+        V.aliveCount = msg.aliveCount || V.aliveCount;
+        hostPose("talk"); setSpeech(HOST_LINES.question);
+        if (V.intent !== "watch" || true) SQ.go("live");
+        break;
+      case "positions": V.positions = msg.choices || {}; break;
+      case "myChoice": V.myChoice = msg.side; V.positions[V.myId] = msg.side; break;
+      case "reveal":
+        V.phase = "reveal"; V.reveal = msg; V.positions = msg.choices || V.positions;
+        if (msg.guess) V.guess = msg.guess;
+        if (msg.reactions) V.reactions = msg.reactions;
+        V.aliveCount = (msg.alive || []).length;
+        V.players.forEach(p => { p.alive = (msg.alive || []).includes(p.id); if ((msg.eliminated || []).includes(p.id)) p.eliminated = msg.round; });
+        hostPose("idle");
+        setSpeech(msg.revive ? HOST_LINES.revive
+          : (msg.eliminated || []).includes(V.myId) ? HOST_LINES.eliminated : HOST_LINES.revealRight);
+        if ((msg.eliminated || []).includes(V.myId)) { SQ.beep(220, 0.3); SQ.toast("ထွက်လိုက်ရပါပြီ — ကြည့်သူအဖြစ် ဆက်ကြည့်ပါ"); }
+        else if (iAmAlive()) SQ.beep(880, 0.18);
+        break;
+      case "champion":
+        V.phase = "champion"; V.champion = msg; V.prize = msg.prize;
+        hostPose("celebrate"); setSpeech(HOST_LINES.champion);
+        applyChampion(msg); confetti();
+        SQ.go("live");
+        break;
+      case "chat": V.chat.push(msg); if (V.chat.length > 30) V.chat.shift(); break;
+      case "chatBatch": (msg.messages || []).forEach(m => { V.chat.push(m); }); if (V.chat.length > 30) V.chat = V.chat.slice(-30); break;
+      case "guess": V.guess = msg; break;
+      case "myGuess": V.myGuess = msg.side; break;
+      case "reactions": V.reactions = msg.counts || V.reactions; break;
+      case "refund":
+        SQ.state.coins += msg.amount; SQ.save(); SQ.renderAll();
+        SQ.toast("ဝင်ကြေး ◉ " + mmNum(msg.amount) + " ပြန်ပေးလိုက်ပါပြီ");
+        break;
+      case "roomFull": SQ.toast(msg.message || "အခန်းပြည့်နေပါပြီ"); break;
+      case "error": SQ.toast(msg.message || "အမှားတစ်ခု ဖြစ်သွားပါတယ်"); break;
+      case "eliminated":
+        V.players.forEach(p => { if (p.id === msg.id) { p.alive = false; p.eliminated = V.round; } });
+        break;
+    }
+    render();
+  }
+
+  /* ---------- render ---------- */
+  function spotlightEntrance() {
+    const key = V.mode + "-" + V.matchId;
+    if (V.hostEnteredFor === key) return;
+    V.hostEnteredFor = key;
+    const beam = $("#lvBeamC"), pool = $("#lvSpotPool"), img = $("#lvHostImg"), sign = $("#lvSign");
+    if (!beam) return;
+    beam.classList.remove("on"); pool.classList.remove("on");
+    if (img) img.style.opacity = "0";
+    if (sign) sign.classList.remove("on");
+    setTimeout(() => { if (sign) sign.classList.add("on"); }, 60 * speedScale());
+    setTimeout(() => { beam.classList.add("on"); pool.classList.add("on"); }, 450 * speedScale());
+    setTimeout(() => { if (img) { img.style.transition = "opacity .7s"; img.style.opacity = "1"; } }, 800 * speedScale());
+    setTimeout(() => { beam.classList.remove("on"); }, 2600 * speedScale());
+  }
+  function speedScale() { return window.SQ_LIVE && SQ_LIVE.speed ? SQ_LIVE.speed : 1; }
+  function confetti() {
+    const box = $("#lvConfetti"); if (!box) return;
+    box.innerHTML = "";
+    const colors = ["#f6c453", "#e05a8a", "#2ee59d", "#9fe8dd", "#7b3fe4"];
+    for (let i = 0; i < 36; i++) {
+      const d = document.createElement("i");
+      d.style.left = Math.random() * 100 + "%";
+      d.style.background = colors[i % colors.length];
+      d.style.animationDelay = (Math.random() * 0.7) + "s";
+      box.appendChild(d);
+    }
+  }
+  function seatHtml(p, i) {
+    if (!p) return `<div class="pod empty"><div class="pod-empty">?</div><div class="desk"><span class="num">${mm(i + 1)}</span><span class="nm">နေရာလွတ်</span><span class="ready">စောင့်နေသည်</span></div></div>`;
+    const readyTxt = V.phase === "ready" ? (p.ready ? "အဆင်သင့်" : "စောင့်နေသည်")
+      : p.eliminated ? "ထွက်ပြီး" : p.connected === false ? "ချိတ်ဆက်မှု ပြတ်" : "အဆင်သင့်";
+    return `<div class="pod ${p.id === V.myId ? "me" : ""} ${p.eliminated ? "empty" : ""}">
+      <img src="${charImg(p.char)}" alt="">
+      <div class="desk"><span class="num">${mm(i + 1)}</span><span class="nm">${esc(p.name)}${p.id === V.myId ? " (ကျွန်တော်)" : ""}</span>
+      <span class="ready">${readyTxt}</span></div></div>`;
+  }
+  function renderLobby() {
+    const tag = $("#lvModeTag");
+    if (tag) tag.textContent = V.mode === "online" ? "Online အစစ်" : "အစမ်းပွဲ (bot များ)";
+    const homeTag = $("#homeLiveTag");
+    if (homeTag) homeTag.textContent = V.mode === "online" ? "Online" : "အစမ်းပွဲ";
+    $("#lvLobbySub").textContent = (V.mode === "online" ? "Online ပွဲ" : "အစမ်းပွဲ (bot များ)") + " · ဆု ◉ " + mmNum(V.prize);
+    $("#lvCoins").textContent = "◉ " + mmNum(SQ.state.coins);
+    const seats = [];
+    for (let i = 0; i < 10; i++) seats.push(V.players[i] || null);
+    $("#lvPodBack").innerHTML = seats.slice(0, 5).map((p, i) => seatHtml(p, i)).join("");
+    $("#lvPodFront").innerHTML = seats.slice(5).map((p, i) => seatHtml(p, i + 5)).join("");
+    const readyBtn = $("#lvReadyBtn");
+    const showReady = V.role === "player" && (V.phase === "ready" || V.phase === "idle") && !(me() && me().ready);
+    readyBtn.style.display = showReady ? "block" : "none";
+    $("#lvWatchBtn").textContent = V.role === "spectator" ? "ကစားသူအဖြစ် တန်းစီမယ်" : "ကြည့်သူအဖြစ် ကြည့်မယ်";
+    $("#lvLeaveBtn").style.display = V.role === "spectator" ? "none" : "block";
+    updateStatus();
+  }
+  function secondsLeft() {
+    if (!V.phaseEndsAt) return null;
+    return Math.max(0, Math.ceil((V.phaseEndsAt - Date.now()) / 1000 / speedScale()));
+  }
+  function updateStatus() {
+    const el = $("#lvStatus"); if (!el) return;
+    const sec = secondsLeft();
+    let html = "";
+    if (V.phase === "idle") {
+      html = V.role === "queue"
+        ? `တန်းစီနေပါတယ် · အဆင့် <b>${mm(V.queuePos || 1)}</b> / ${mm(V.queueLength)}`
+        : `ကစားသူ <b>${mm(V.players.length)} / ၁၀</b> ယောက် စုနေပါတယ် (အနည်းဆုံး ၆ ယောက်)`;
+    } else if (V.phase === "ready") {
+      html = `အဆင်သင့်ဖြစ်ကြောင်း အတည်ပြုပါ<br><b>${mm(sec == null ? 15 : sec)} စက္ကန့်</b>`;
+    } else if (V.phase === "lobby") {
+      html = `ပွဲ စတော့မယ် · ဆု ◉ ${mmNum(V.prize)}<br><b>${mm(sec == null ? 8 : sec)} စက္ကန့်</b>`;
+    } else if (V.phase === "champion") {
+      html = `ချန်ပီယံ <b>${esc(V.champion ? V.champion.winnerName : "")}</b> · နောက်ပွဲ မကြာမီ`;
+    } else {
+      html = `ပွဲ ကစားနေပါတယ် · အကျော့ <b>${mm(V.round)}</b> · ကျန်သူ ${mm(V.aliveCount)} ယောက်`;
+    }
+    if (V.mode === "demo") html += `<br><span class="demo-note">အစမ်းပွဲ (bot များ) — တကယ့် online မဟုတ်ပါ</span>`;
+    el.innerHTML = html;
+    const liveSub = $("#lvLiveSub");
+    if (liveSub) liveSub.textContent = (V.mode === "online" ? "Online ပွဲ" : "အစမ်းပွဲ (bot များ)") +
+      (V.role === "player" ? (iAmAlive() ? " · ကစားနေသည်" : " · ထွက်ပြီး ကြည့်နေသည်") : V.role === "queue" ? " · တန်းစီနေသည်" : " · ကြည့်ရှုနေသည်");
+    $("#lvWatching").textContent = "ကြည့်သူ " + mmNum(V.watching);
+  }
+  function renderLive() {
+    const q = V.question;
+    if (q) {
+      const cat = (window.SQ_CATEGORIES || []).find(c => c.id === q.category);
+      $("#lvCat").textContent = (cat ? cat.label : q.category || "") + " · " + ((window.SQ_DIFFICULTY || {})[q.difficulty] || "");
+      $("#lvQ").textContent = q.q;
+      $("#lvLabL").textContent = "က · " + q.choices[0];
+      $("#lvLabR").textContent = "ခ · " + q.choices[1];
+      $("#lvSideL").textContent = "က · " + q.choices[0];
+      $("#lvSideR").textContent = "ခ · " + q.choices[1];
+    }
+    $("#lvRound").textContent = "အကျော့ " + mm(Math.max(V.round, 1));
+    $("#lvAlive").textContent = "ကျန်သူ " + mm(V.aliveCount) + " ယောက်";
+    $("#lvPrize").textContent = "ဆု ◉ " + mmNum(V.prize);
+    // zones reveal coloring
+    const zl = $("#lvZoneL"), zr = $("#lvZoneR");
+    zl.classList.toggle("correct", !!(V.reveal && V.reveal.correct === 0));
+    zr.classList.toggle("correct", !!(V.reveal && V.reveal.correct === 1));
+    zl.classList.toggle("chosen", V.myChoice === 0);
+    zr.classList.toggle("chosen", V.myChoice === 1);
+    // characters on sides
+    const bySide = { "-1": [], "0": [], "1": [] };
+    V.players.forEach(p => {
+      const side = V.positions[p.id];
+      bySide[side == null ? "-1" : String(side)].push(p);
+    });
+    const slot = (side, idx, total) => {
+      if (side === -1) return total <= 3 ? { x: 50, y: 50 + idx * 42 } : { x: idx % 2 ? 55 : 45, y: 50 + Math.floor(idx / 2) * 42 };
+      const baseX = side === 0 ? 25 : 75;
+      const cols = Math.min(total, 3);
+      const col = idx % 3, row = Math.floor(idx / 3);
+      return { x: baseX + (col - (cols - 1) / 2) * 13.5, y: 48 + row * 43 };
+    };
+    let html = "";
+    [-1, 0, 1].forEach(side => {
+      bySide[String(side)].forEach((p, idx) => {
+        const s = slot(side, idx, bySide[String(side)].length);
+        const out = p.eliminated || !p.alive;
+        html += `<div class="p ${out ? "out" : ""} ${p.id === V.myId ? "me" : ""}" style="left:${s.x}%;top:${s.y}px">
+          <img src="${charImg(p.char)}" alt=""><span class="nm">${esc(p.name)}${out ? " · ထွက်" : ""}</span></div>`;
+      });
+    });
+    $("#lvChars").innerHTML = html;
+    // side buttons
+    const canChoose = V.phase === "question" && iAmAlive();
+    $("#lvSides").style.display = V.phase === "champion" ? "none" : "flex";
+    $("#lvSideL").disabled = !canChoose;
+    $("#lvSideR").disabled = !canChoose;
+    $("#lvSideL").classList.toggle("sel", V.myChoice === 0);
+    $("#lvSideR").classList.toggle("sel", V.myChoice === 1);
+    // reveal banner
+    const rv = $("#lvReveal");
+    if (V.reveal && V.phase === "reveal") {
+      rv.style.display = "block";
+      rv.innerHTML = V.reveal.revive
+        ? "<b>အားလုံး မှားသွားပါတယ်</b> · မည်သူမျှ မထွက်ရပါ — revive round ဆက်ကစားပါမယ်"
+        : `<b>အဖြေမှန် · ${V.reveal.correct === 0 ? "က" : "ခ"} ဘက်</b> · ထွက်သူ ${mm((V.reveal.eliminated || []).length)} ယောက် · ကျန်သူ ${mm(V.aliveCount)} ယောက်` +
+          (V.reveal.explanation ? `<br><span>${esc(V.reveal.explanation)}</span>` : "");
+    } else rv.style.display = "none";
+    // champion panel
+    const champ = $("#lvChamp");
+    if (V.phase === "champion" && V.champion) {
+      champ.style.display = "block";
+      const winner = V.players.find(p => p.id === V.champion.winnerId);
+      if (winner) $("#lvChampImg").src = charImg(winner.char);
+      $("#lvChampName").textContent = (V.champion.winnerName || "ချန်ပီယံ") + (V.champion.winnerId === V.myId ? " — ကျွန်တော် ချန်ပီယံ" : " ချန်ပီယံ");
+      $("#lvChampSub").textContent = "ဆု ◉ " + mmNum(V.champion.prize) + " · အကျော့ " + mm(V.round) + " ခုအပြီး";
+    } else champ.style.display = "none";
+    // spectator vs player panels (anti-cheat UI)
+    const showSpec = !iAmAlive() || V.phase === "reveal" || V.phase === "champion";
+    $("#lvSpecPanel").style.display = showSpec ? "block" : "none";
+    $("#lvPlayerNote").style.display = showSpec ? "none" : "block";
+    // poll
+    const g = V.guess || { pctLeft: 50, pctRight: 50, total: 0 };
+    $("#lvPollL").style.width = g.pctLeft + "%";
+    $("#lvPollR").style.width = g.pctRight + "%";
+    $("#lvPollL").textContent = "က · " + mm(g.pctLeft) + "%";
+    $("#lvPollR").textContent = "ခ · " + mm(g.pctRight) + "%";
+    $("#lvGuessTotal").textContent = g.total ? "(ခန့်မှန်းသူ " + mmNum(g.total) + " ယောက်)" : "";
+    $("#lvGuessL").disabled = V.phase !== "question" || iAmAlive();
+    $("#lvGuessR").disabled = V.phase !== "question" || iAmAlive();
+    $("#lvGuessL").classList.toggle("sel", V.myGuess === 0);
+    $("#lvGuessR").classList.toggle("sel", V.myGuess === 1);
+    // reactions
+    $("#lvReactClap").textContent = mmNum(V.reactions.clap || 0);
+    $("#lvReactHeart").textContent = mmNum(V.reactions.heart || 0);
+    $("#lvReactWow").textContent = mmNum(V.reactions.wow || 0);
+    $("#lvReactLaugh").textContent = mmNum(V.reactions.laugh || 0);
+    // chat
+    const chatEl = $("#lvChat");
+    chatEl.innerHTML = (V.mode === "demo" ? `<div class="sys">အစမ်းပွဲ chat (bot များ)</div>` : `<div class="sys">Room chat</div>`) +
+      V.chat.map(m => `<div><b>${esc(m.from)}</b> · ${esc(m.text)}</div>`).join("");
+    chatEl.scrollTop = chatEl.scrollHeight;
+    updateStatus();
+  }
+  function render() { renderLobby(); renderLive(); }
+  function tick() {
+    if (!V.active) return;
+    updateStatus();
+    const sec = secondsLeft();
+    const num = $("#lvTimerNum"), fill = $("#lvTimerFill");
+    if (V.phase === "question" && V.question) {
+      const total = (V.question.durationMs || 10000) * speedScale();
+      const leftMs = Math.max(0, (V.phaseEndsAt || 0) - Date.now());
+      if (num) num.textContent = mm(sec == null ? 0 : sec) + " စက္ကန့်";
+      if (fill) {
+        fill.style.width = Math.min(100, leftMs / total * 100) + "%";
+        fill.style.background = sec <= 3 ? "#e23a5a" : "linear-gradient(90deg,#f6c453,#e05a8a)";
+      }
+    } else if (num) {
+      num.textContent = V.phase === "reveal" ? "အဖြေ ဖွင့်ပြနေသည်" : V.phase === "champion" ? "ပွဲပြီးပါပြီ" : "စောင့်ပါ";
+      if (fill) fill.style.width = "0%";
+    }
+  }
+
+  /* ---------- online adapter ---------- */
+  function sendOnline(msg) { if (ws && ws.readyState === 1) ws.send(JSON.stringify(msg)); }
+  function startOnline(intent) {
+    stopDemo();
+    if (ws) { try { ws.close(); } catch (e) {} ws = null; }
+    const S = SQ.state;
+    let token = null;
+    try { token = localStorage.getItem("sq-live-token"); } catch (e) {}
+    ws = new WebSocket(ONLINE_URL);
+    ws.onopen = () => {
+      wsRetry = 0;
+      sendOnline({ type: "join", name: S.name, char: S.character, cosmetic: S.equippedCosmetic, token, spectate: intent === "watch" });
+    };
+    ws.onmessage = ev => { try { handleMsg(JSON.parse(ev.data)); } catch (e) {} };
+    ws.onclose = () => {
+      V.connected = false;
+      if (V.active && V.mode === "online") {
+        SQ.toast("ချိတ်ဆက်မှု ပြတ်သွားပါတယ် — ပြန်ချိတ်နေပါတယ်");
+        wsRetry++;
+        setTimeout(() => { if (V.active && V.mode === "online") startOnline(V.intent); }, Math.min(8000, 1000 * wsRetry));
+      }
+    };
+    ws.onerror = () => { try { ws.close(); } catch (e) {} };
+  }
+
+  /* ---------- demo engine (bot များ) ---------- */
+  const BOT_NAMES = ["အောင်လေး", "သီရိ", "ကိုဇော်", "မေသူ", "သူရ", "နန္ဒာ", "မင်းခန့်", "ဖြူဖြူ", "ကျော်စွာ", "စုစု"];
+  const BOT_CHAT = [
+    "ဒီအကျော့ ခက်တယ်", "က ဘက်က လူများတယ်", "ခ လို့ ထင်တယ်", "ချန်ပီယံ ဘယ်သူဖြစ်မလဲ",
+    "နောက်ဆုံးအထိ ကျန်ပါစေ", "အဖြေမှန်ပါစေ", "ဒီမေးခွန်း သိတယ်", "စိတ်လှုပ်ရှားစရာပဲ",
+    "ကျန်သူ နည်းလာပြီ", "အားပေးနေပါတယ်"
+  ];
+  function startDemo(intent) {
+    stopDemo();
+    const S = SQ.state;
+    const speed = () => speedScale();
+    const timers = [];
+    const later = (fn, ms) => { const id = setTimeout(fn, ms * speed()); timers.push(id); return id; };
+    const myId = "me";
+    const botCount = intent === "watch" ? 10 : 9;
+    const bots = BOT_NAMES.slice(0, botCount).map((name, i) => ({
+      id: "bot" + i, name, char: SQ.CHARACTERS[(i + 1) % 6].id, cosmetic: null,
+      ready: false, alive: true, connected: true, eliminated: null, skill: 0.5 + Math.random() * 0.3
+    }));
+    const mine = { id: myId, name: S.name, char: S.character, cosmetic: S.equippedCosmetic, ready: false, alive: true, connected: true, eliminated: null };
+    const players = intent === "watch" ? bots : [mine, ...bots];
+    const D = {
+      timers, players, alive: new Set(players.map(p => p.id)), round: 0, matchId: Date.now() % 100000,
+      choices: {}, correct: 0, usedQ: new Set(), guessCounts: { 0: 0, 1: 0 }, myGuessSide: null,
+      stopped: false, chatTimer: null
+    };
+    demo = D;
+    V.myId = intent === "watch" ? null : myId;
+    V.role = intent === "watch" ? "spectator" : "player";
+    V.watching = 23 + Math.floor(Math.random() * 30);
+    V.chat = [{ from: "စနစ်", text: "အစမ်းပွဲ (bot များ) စတင်ပါပြီ — တကယ့် online မဟုတ်ပါ" }];
+    const stateMsg = () => ({
+      type: "state", phase: V.phase, round: D.round, matchId: D.matchId,
+      players: D.players.map((p, i) => ({ ...p, seat: i + 1, alive: D.alive.has(p.id) })),
+      role: V.role, watching: V.watching, queuePos: null, queueLength: 0,
+      entryFee: ENTRY_FEE, prize: 500 * D.players.length, aliveCount: D.alive.size,
+      phaseEndsAt: V.phaseEndsAt,
+      question: V.question, myChoice: V.myChoice,
+      chat: V.chat, guess: V.guess
+    });
+    const pushState = () => handleMsg(stateMsg());
+    D.pushState = pushState;
+
+    // ready phase
+    V.phase = "ready"; V.phaseEndsAt = Date.now() + 15000 * speed();
+    handleMsg({ type: "readyCheck", endsAt: V.phaseEndsAt, seconds: 15 });
+    pushState();
+    bots.forEach((b, i) => later(() => { b.ready = true; pushState(); maybeLobby(); }, 700 + i * 450));
+    if (intent === "watch") later(maybeLobby, 5200);
+    later(() => { // ready timeout
+      if (D.stopped || V.phase !== "ready") return;
+      if (intent === "play" && !mine.ready) {
+        SQ.toast("အဆင်သင့် မနှိပ်လို့ ကြည့်သူအဖြစ် ပြောင်းလိုက်ပါတယ်");
+        V.role = "spectator"; V.myId = null;
+        D.players = bots.concat([{ ...mine, id: "bot9", name: "ကျော်စွာ" }]);
+        D.alive = new Set(D.players.map(p => p.id));
+      }
+      startLobby();
+    }, 15000);
+    function maybeLobby() {
+      if (D.stopped || V.phase !== "ready") return;
+      if (D.players.every(p => p.ready)) startLobby();
+    }
+    D.myReady = () => { mine.ready = true; pushState(); maybeLobby(); };
+    function startLobby() {
+      if (D.stopped || V.phase === "lobby") return;
+      V.phase = "lobby"; V.phaseEndsAt = Date.now() + 8000 * speed();
+      D.alive = new Set(D.players.map(p => p.id));
+      D.players.forEach(p => { p.alive = true; p.eliminated = null; p.ready = true; });
+      if (intent === "play" && V.role === "player") {
+        handleMsg({ type: "entry", matchId: D.matchId, amount: ENTRY_FEE, prize: 500 * D.players.length });
+      }
+      handleMsg({ type: "lobby", endsAt: V.phaseEndsAt, prize: 500 * D.players.length, players: D.players.length });
+      pushState();
+      later(nextRound, 8000);
+    }
+    function pickQ() {
+      const pool = D.round <= 3 ? ["easy", "medium"] : D.round <= 6 ? ["medium", "easy"] : ["hard", "medium"];
+      let cand = window.SQ_QUESTIONS.filter(q => pool.includes(q.difficulty) && !D.usedQ.has(q.id));
+      if (!cand.length) cand = window.SQ_QUESTIONS.filter(q => !D.usedQ.has(q.id));
+      if (!cand.length) { D.usedQ.clear(); cand = window.SQ_QUESTIONS.slice(); }
+      const q = cand[Math.floor(Math.random() * cand.length)];
+      D.usedQ.add(q.id);
+      const wrongs = q.choices.filter((c, i) => i !== q.answer);
+      const wrong = wrongs[Math.floor(Math.random() * wrongs.length)];
+      D.correct = Math.random() < 0.5 ? 0 : 1;
+      const choices = D.correct === 0 ? [q.choices[q.answer], wrong] : [wrong, q.choices[q.answer]];
+      return { q, choices };
+    }
+    function nextRound() {
+      if (D.stopped) return;
+      if (D.alive.size <= 1) return finish();
+      D.round++;
+      D.choices = {}; D.guessCounts = { 0: 0, 1: 0 }; D.myGuessSide = null;
+      const { q, choices } = pickQ();
+      const durationMs = D.round > 13 ? 5000 : D.round > 10 ? 7000 : 10000;
+      V.phaseEndsAt = Date.now() + durationMs * speed();
+      handleMsg({
+        type: "question", round: D.round, q: q.q, choices, category: q.category,
+        difficulty: q.difficulty, endsAt: V.phaseEndsAt, durationMs, aliveCount: D.alive.size
+      });
+      D.currentQ = q;
+      pushState();
+      // bots choose staggered
+      D.players.filter(p => p.id !== myId && D.alive.has(p.id)).forEach((b, i) => {
+        later(() => {
+          if (D.stopped || V.phase !== "question") return;
+          let side;
+          const rig = window.SQ_LIVE && SQ_LIVE.rig;
+          if (rig === "win") side = 1 - D.correct;
+          else if (rig === "lose") side = D.correct;
+          else side = Math.random() < b.skill ? D.correct : 1 - D.correct;
+          D.choices[b.id] = side;
+          handleMsg({ type: "positions", choices: { ...D.choices } });
+        }, 900 + i * 650 + Math.random() * 900);
+      });
+      // simulated spectator guesses + chat + reactions
+      const guessTick = () => {
+        if (D.stopped || V.phase !== "question") return;
+        const n = 2 + Math.floor(Math.random() * 5);
+        for (let i = 0; i < n; i++) D.guessCounts[Math.random() < 0.55 ? D.correct : 1 - D.correct]++;
+        emitGuess();
+        later(guessTick, 1000);
+      };
+      later(guessTick, 800);
+      const chatTick = () => {
+        if (D.stopped || !["question", "reveal"].includes(V.phase)) return;
+        const name = BOT_NAMES[Math.floor(Math.random() * BOT_NAMES.length)];
+        const text = BOT_CHAT[Math.floor(Math.random() * BOT_CHAT.length)];
+        handleMsg({ type: "chat", from: name, text });
+        if (Math.random() < 0.6) {
+          const kinds = ["clap", "heart", "wow", "laugh"];
+          V.reactions[kinds[Math.floor(Math.random() * 4)]] += 1 + Math.floor(Math.random() * 4);
+          render();
+        }
+        later(chatTick, 2200 + Math.random() * 1800);
+      };
+      later(chatTick, 1400);
+      later(lock, durationMs);
+    }
+    function emitGuess() {
+      const l = D.guessCounts[0] + (D.myGuessSide === 0 ? 1 : 0);
+      const r = D.guessCounts[1] + (D.myGuessSide === 1 ? 1 : 0);
+      const total = l + r;
+      handleMsg({ type: "guess", left: l, right: r, total, pctLeft: total ? Math.round(l / total * 100) : 50, pctRight: total ? 100 - Math.round(l / total * 100) : 50 });
+    }
+    D.emitGuess = emitGuess;
+    function lock() {
+      if (D.stopped || V.phase !== "question") return;
+      const aliveIds = [...D.alive];
+      const right = aliveIds.filter(id => D.choices[id] === D.correct);
+      const wrong = aliveIds.filter(id => D.choices[id] !== D.correct);
+      let eliminated = [], revive = false;
+      if (!right.length) revive = true;
+      else {
+        eliminated = wrong;
+        wrong.forEach(id => {
+          D.alive.delete(id);
+          const p = D.players.find(x => x.id === id);
+          if (p) { p.alive = false; p.eliminated = D.round; }
+        });
+      }
+      V.phaseEndsAt = Date.now() + 4500 * speed();
+      handleMsg({
+        type: "reveal", round: D.round, correct: D.correct,
+        explanation: D.currentQ ? D.currentQ.explanation : "",
+        eliminated, alive: [...D.alive], revive, choices: { ...D.choices },
+        guess: V.guess, reactions: { ...V.reactions }
+      });
+      pushState();
+      later(() => { if (D.alive.size <= 1) finish(); else nextRound(); }, 4500);
+    }
+    function finish() {
+      if (D.stopped) return;
+      const winnerId = [...D.alive][0] || null;
+      const winner = D.players.find(p => p.id === winnerId);
+      V.phaseEndsAt = Date.now() + 9000 * speed();
+      handleMsg({
+        type: "champion", matchId: D.matchId, winnerId,
+        winnerName: winner ? winner.name : null, winnerChar: winner ? winner.char : null,
+        prize: 500 * D.players.length, rounds: D.round
+      });
+      pushState();
+    }
+    D.choose = side => {
+      if (V.phase !== "question" || !D.alive.has(myId)) return;
+      D.choices[myId] = side;
+      handleMsg({ type: "myChoice", side, round: D.round });
+      handleMsg({ type: "positions", choices: { ...D.choices } });
+    };
+    D.guess = side => { D.myGuessSide = side; handleMsg({ type: "myGuess", side }); emitGuess(); };
+    D.chat = text => handleMsg({ type: "chat", from: SQ.state.name, text });
+    D.react = kind => { V.reactions[kind]++; render(); };
+    render();
+  }
+  function stopDemo() {
+    if (demo) { demo.stopped = true; demo.timers.forEach(clearTimeout); demo = null; }
+  }
+
+  /* ---------- enter / leave ---------- */
+  function enterLive(intent) {
+    intent = intent || "play";
+    if (intent === "play" && SQ.state.coins < ENTRY_FEE) {
+      SQ.toast("ဝင်ကြေး ◉ ၁၀၀ အတွက် coin မလုံလောက်ပါ — Solo ကစားပြီး coin စုပါ၊ သို့မဟုတ် ကြည့်သူအဖြစ် ကြည့်ပါ");
+      intent = "watch";
+    }
+    V.active = true; V.intent = intent;
+    V.phase = "idle"; V.players = []; V.question = null; V.reveal = null; V.champion = null;
+    V.chat = []; V.myChoice = null; V.positions = {}; V.hostEnteredFor = null;
+    hostPose("wave"); setSpeech(intent === "watch" ? "ကြည့်သူအဖြစ် ကြိုဆိုပါတယ်။ ပွဲကို ကြည့်ပြီး အဖြေ ခန့်မှန်းကစားပါ။" : HOST_LINES.idle);
+    SQ.go("lobby");
+    if (V.mode === "online") startOnline(intent);
+    else startDemo(intent);
+    if (!tickId) tickId = setInterval(tick, 120);
+    render();
+  }
+  function leaveLive() {
+    V.active = false;
+    stopDemo();
+    if (ws) { try { ws.close(); } catch (e) {} ws = null; }
+    SQ.go("home");
+  }
+
+  /* ---------- UI wiring ---------- */
+  document.addEventListener("click", e => {
+    const b = e.target.closest("[data-live]");
+    if (b) { e.preventDefault(); enterLive(b.dataset.live); }
+  });
+  $("#lvReadyBtn").onclick = () => {
+    if (V.mode === "online") sendOnline({ type: "ready" });
+    else if (demo && demo.myReady) demo.myReady();
+    $("#lvReadyBtn").style.display = "none";
+    SQ.beep(880, 0.12);
+  };
+  $("#lvWatchBtn").onclick = () => enterLive(V.role === "spectator" ? "play" : "watch");
+  $("#lvLeaveBtn").onclick = () => {
+    if (V.mode === "online") sendOnline({ type: "leave" });
+    leaveLive();
+  };
+  const choose = side => {
+    if (V.phase !== "question" || !iAmAlive()) return;
+    if (V.mode === "online") sendOnline({ type: "choose", side });
+    else if (demo) demo.choose(side);
+    SQ.beep(660, 0.1);
+  };
+  $("#lvSideL").onclick = () => choose(0);
+  $("#lvSideR").onclick = () => choose(1);
+  $("#lvZoneL").onclick = () => choose(0);
+  $("#lvZoneR").onclick = () => choose(1);
+  const guess = side => {
+    if (V.phase !== "question" || iAmAlive()) return;
+    if (V.mode === "online") sendOnline({ type: "guess", side });
+    else if (demo) demo.guess(side);
+  };
+  $("#lvGuessL").onclick = () => guess(0);
+  $("#lvGuessR").onclick = () => guess(1);
+  $$("#lvReacts [data-react]").forEach(b => b.onclick = () => {
+    if (V.mode === "online") sendOnline({ type: "react", kind: b.dataset.react });
+    else if (demo) demo.react(b.dataset.react);
+  });
+  function sendChat() {
+    const input = $("#lvChatInput");
+    const text = input.value.trim().slice(0, 120);
+    if (!text) return;
+    const now = Date.now();
+    if (now - lastChatSent < Math.max(300, 3000 * speedScale())) { SQ.toast("၃ စက္ကန့်တစ်စောင်သာ ပို့နိုင်ပါတယ်"); return; }
+    lastChatSent = now;
+    input.value = "";
+    if (V.mode === "online") sendOnline({ type: "chat", text });
+    else if (demo) demo.chat(text);
+  }
+  $("#lvChatSend").onclick = sendChat;
+  $("#lvChatInput").addEventListener("keydown", e => { if (e.key === "Enter") sendChat(); });
+  $("#lvAgainBtn").onclick = () => enterLive("play");
+
+  window.SQ_LIVE = {
+    enter: enterLive, leave: leaveLive,
+    view: () => V, speed: 1, rig: null,
+    debugCorrectSide: () => (demo ? demo.correct : null),
+    onShow: name => {
+      if (name === "live" && !V.active) enterLive("watch");
+      else if (name === "lobby" && !V.active) enterLive("play");
+      else if (name === "live" && V.active && ["idle", "ready", "lobby"].includes(V.phase)) SQ.go("lobby");
+      else if ((name === "lobby" || name === "live") && V.active) render();
+    },
+    onRender: () => { if (V.active) { $("#lvCoins").textContent = "◉ " + mmNum(SQ.state.coins); } }
+  };
+  // home tag initial
+  const homeTag = $("#homeLiveTag");
+  if (homeTag) homeTag.textContent = V.mode === "online" ? "Online" : "အစမ်းပွဲ";
+})();

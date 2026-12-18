@@ -233,3 +233,80 @@ h1.pg{font-size:21px;margin:2px 0 2px}.sub{font-size:12.5px;color:#c9c3f2;margin
  #s-login img{height:130px!important}
  #s-lobby .hostrow img{height:78px}#s-lobby .pod img{height:34px}#s-lobby .podiums.back .pod img{height:30px}
 }
+
+/* ---------- Phase ၂ Live survival show ---------- */
+.beam.c{left:50%;margin-left:-65px;width:150px;background:linear-gradient(rgba(255,232,170,.38),transparent 80%);opacity:0;transition:opacity 1s}
+.beam.c.on{opacity:1}
+.beam.l,.beam.r{animation:beampulse 3.2s ease-in-out infinite}
+@keyframes beampulse{0%,100%{opacity:.75}50%{opacity:1}}
+.spotpool{position:absolute;top:196px;left:50%;width:150px;height:34px;margin-left:-75px;border:2.5px solid rgba(255,225,160,.85);border-radius:50%;background:radial-gradient(ellipse,rgba(255,224,150,.4),transparent 70%);opacity:0;transition:opacity .8s;z-index:2;pointer-events:none}
+.spotpool.on{opacity:1}
+.sign{transition:border-color 1s,box-shadow 1s}
+.sign.on{border-color:rgba(255,215,130,.9);box-shadow:0 0 24px rgba(246,196,83,.45)}
+.pod-empty{height:40px;display:flex;align-items:center;justify-content:center;font-size:20px;font-weight:900;color:#8f8ac4}
+#s-lobby .pod-empty{height:40px}
+.lv-actions{display:flex;gap:8px;margin-top:10px}
+.lv-actions button{flex:1;background:rgba(255,255,255,.12);color:#fff;border:1.5px solid rgba(255,255,255,.32);border-radius:13px;padding:11px 4px;font-size:13px;font-weight:800;cursor:pointer}
+.demo-note{color:#9fe8dd;font-size:11px;font-weight:700}
+.lv-hostline{display:flex;gap:10px;align-items:center;margin-top:10px}
+.lv-hostline img{height:74px;object-fit:contain;flex:none;filter:drop-shadow(0 6px 8px rgba(0,0,0,.45))}
+.lv-hostline .speech{font-size:12px;padding:8px 11px}
+.lv-q{padding:12px 14px;margin-top:10px}
+.lv-q h2{font-size:16.5px}
+.lv-timerbar{height:8px;border-radius:99px;background:rgba(255,255,255,.14);margin-top:10px;overflow:hidden}
+.lv-timerbar i{display:block;height:100%;width:100%;border-radius:99px;background:linear-gradient(90deg,#f6c453,#e05a8a)}
+.lv-meta{display:flex;justify-content:space-between;gap:6px;margin-top:8px;font-size:11px;font-weight:800;color:#c9c3f2}
+.lv-meta span:last-child{color:#ffd982}
+#lvArena{height:196px}
+#lvArena .zone{border:none;cursor:pointer;padding:0;font-family:inherit}
+#lvArena .zone.correct{box-shadow:inset 0 0 0 3px #2ee59d,inset 0 0 34px rgba(46,229,157,.45)}
+#lvArena .zone.chosen .zlab b{border-color:#ffd982;color:#ffe9b0}
+#lvArena .zlab{pointer-events:none}
+#lvChars .p{transition:left .65s ease,top .65s ease,opacity .4s;z-index:4}
+#lvChars .p.out{opacity:.38;filter:grayscale(.85)}
+#lvChars .p.me .nm{background:rgba(110,84,16,.92);color:#ffe9b0;border:1px solid #ffd982}
+.lv-sides{display:flex;gap:8px;margin-top:10px}
+.lv-sides button{flex:1;border:1.5px solid rgba(255,255,255,.3);border-radius:14px;padding:13px 6px;font-size:13.5px;font-weight:900;cursor:pointer;color:#fff;line-height:1.45}
+#lvSideL{background:linear-gradient(120deg,#0e9f8a,#0b6e7d)}
+#lvSideR{background:linear-gradient(120deg,#7b3fe4,#b53a5e)}
+.lv-sides button.sel{border-color:#ffd982;box-shadow:0 0 14px rgba(246,196,83,.6)}
+.lv-sides button:disabled{opacity:.45;cursor:default}
+.lv-reveal{margin-top:11px;background:rgba(14,159,110,.16);border:1px solid rgba(46,229,157,.55);border-radius:14px;padding:10px 13px;font-size:12.5px;line-height:1.6}
+.lv-reveal b{color:#5eeab8}.lv-reveal span{color:#c9c3f2}
+.lv-champ{position:relative;margin-top:12px;text-align:center;background:rgba(246,196,83,.10);border:1.5px solid rgba(255,215,130,.6);border-radius:20px;padding:14px;overflow:hidden}
+.lv-champ img{height:130px;object-fit:contain;display:block;margin:2px auto 0}
+.lv-champ .trophy{width:70px;height:70px;margin-top:2px}
+.confetti-box{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.confetti-box i{position:absolute;top:-14px;width:8px;height:13px;border-radius:2px;animation:lvfall 2.6s ease-in forwards}
+@keyframes lvfall{to{transform:translateY(430px) rotate(560deg);opacity:.15}}
+.lv-guessbtns{display:flex;gap:8px;margin-top:8px}
+.lv-guessbtns button{flex:1;background:rgba(255,255,255,.08);border:1.5px solid rgba(255,255,255,.25);color:#fff;border-radius:12px;padding:10px 4px;font-size:12.5px;font-weight:800;cursor:pointer}
+.lv-guessbtns button.sel{border-color:#ffd982;background:rgba(246,196,83,.18);color:#ffe9b0}
+.lv-guessbtns button:disabled{opacity:.45}
+.lv-reacts{display:flex;gap:7px;margin-top:9px}
+.lv-reacts button{flex:1;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.16);color:#ffe1a0;border-radius:11px;padding:8px 2px;font-size:11.5px;font-weight:700;cursor:pointer}
+.lv-reacts b{color:#ffd982}
+.lv-chat{height:118px;overflow-y:auto;scrollbar-width:none}
+.lv-chat::-webkit-scrollbar{display:none}
+.lv-chatin{margin-top:9px}
+@media(max-height:700px){
+ .lv-hostline img{height:56px}.lv-q h2{font-size:15px}#lvArena{height:164px}
+ #lvChars .p img{height:50px}.lv-chat{height:92px}.lv-champ img{height:100px}
+ .spotpool{top:168px}
+}
+#lvArena .zlab b{color:#fff}
+#lvChars .p{width:40px;margin-left:-20px}
+#lvChars .p img{height:52px}
+#lvChars .p .nm{font-size:8px;max-width:52px;overflow:hidden;text-overflow:ellipsis}
+#lvArena{height:182px}
+.lv-hostline img{height:62px}
+.lv-champ img{height:104px}
+.lv-champ .trophy{width:58px;height:58px}
+#s-lobby .hostrow img{height:84px}
+#s-lobby .pod img{height:37px}
+#s-lobby .podiums.back .pod img{height:33px}
+#s-lobby .count{padding:8px;margin-top:9px}
+#s-lobby .banner{padding:8px 12px;margin-top:9px}
+#s-lobby .bigbtn{padding:13px}
+.spotpool{top:252px;z-index:1}
+@media(max-height:700px){.spotpool{top:222px}}
