@@ -227,7 +227,7 @@
     return `<div class="lv-card bg-${st.bg.id} f-${st.frame.id} ${p.id === V.myId ? "me" : ""}">
       <span class="${ready ? "ready" : "wait"}">${ready ? "✓" : "…"}</span>
       <div class="ph"><img src="${charImg(p.char)}" alt="" data-motion="${esc(p.char || "taikpon")}:${st.pose.seq}" data-motion-h="158"></div>
-      <div class="nm">${esc(p.name)}${p.id === V.myId ? " (ကျွန်တော်)" : ""}</div></div>`;
+      <div class="nm">${esc(p.name)}${p.bot ? '<span class="bot-tag">BOT</span>' : ""}${p.id === V.myId ? " (ကျွန်တော်)" : ""}</div></div>`;
   }
   function renderLobby() {
     const tag = $("#lvModeTag");
@@ -369,7 +369,7 @@
         : V.phase === "reveal" && V.reveal && !V.reveal.revive && side === V.reveal.correct ? "celebrate"
         : V.phase === "question" ? "think" : "idle";
       html += `<div class="p ${out ? "out" : ""} ${exit ? "exit" : ""} ${p.id === V.myId ? "me" : ""}" data-pid="${esc(p.id)}" style="transform:translate3d(${s.x}cqw,${s.y}px,0)">
-        <img src="${charImg(p.char)}" alt="" data-motion="${esc(p.char || "taikpon")}:${seq}"><span class="nm">${esc(p.name)}${out ? " · ထွက်" : ""}</span></div>`;
+        <img src="${charImg(p.char)}" alt="" data-motion="${esc(p.char || "taikpon")}:${seq}"><span class="nm">${esc(p.name)}${p.bot ? '<span class="bot-tag">BOT</span>' : ""}${out ? " · ထွက်" : ""}</span></div>`;
     });
     const arenaEl = $("#lvArena");
     if (arenaEl) arenaEl.classList.toggle("dense",
@@ -517,7 +517,7 @@
     const myId = "me";
     const botCount = intent === "watch" ? 10 : 9;
     const bots = BOT_NAMES.slice(0, botCount).map((name, i) => ({
-      id: "bot" + i, name, char: SQ.CHARACTERS[(i + 1) % 6].id,
+      id: "bot" + i, name, bot: true, char: SQ.CHARACTERS[(i + 1) % 6].id,
       cosmetic: "p" + (i % 3) + "f" + (i % 5) + "b" + (i % 4),
       ready: false, alive: true, connected: true, eliminated: null, skill: 0.5 + Math.random() * 0.3
     }));

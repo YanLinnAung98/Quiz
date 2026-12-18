@@ -176,7 +176,8 @@ function applyMotion() {
   if (!window.SQMotion) return;
   if (current === "login") mountMotion($("#loginHost"), "host", "wave");
   if (current === "home") {
-    mountMotion($("#homeHost"), "host", "talk");
+    /* live intro art lazy load */
+    (function(){var s=document.createElement("script");s.src="assets/js/intro.js?v=9";s.onload=function(){var i=$("#liveIntroImg");if(i&&window.SQ_INTRO_IMG)i.src=window.SQ_INTRO_IMG;};document.head.appendChild(s);})();
     mountMotion($("#homeAvatar"), S.character, "idle");
   }
   if (current === "profile") {

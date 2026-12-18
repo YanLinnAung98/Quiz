@@ -3,13 +3,14 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { RoomGame, CFG, cleanChat, questionTimeMs } from "../src/game.js";
 
-function harness() {
+function harness(opts = {}) {
   let now = 1000000;
+  let seed = 12345; const rnd = () => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; };
   let timers = [];
   let tid = 0;
-  const game = new RoomGame({
+  const game = new RoomGame({ bots: opts.bots === true,
     now: () => now,
-    random: () => 0.42,
+    random: opts.bots ? rnd : () => 0.42,
     schedule: (fn, ms) => { const id = ++tid; timers.push({ id, at: now + ms, fn }); return id; },
     cancel: id => { timers = timers.filter(t => t.id !== id); },
     send: (client, msg) => { (client.conn.inbox ||= []).push(msg); }
@@ -216,4 +217,55 @@ test("min players: match does not start below 6", () => {
   for (let i = 0; i < 5; i++) h.join("P" + i);
   assert.equal(h.game.phase, "idle");
   assert.equal(h.game.seats.length, 5);
+});
+
+
+test("bots fill to 10 after wait with 1 real player; match completes", () => {
+  const h = harness({ bots: true });
+  const me = h.join("Yan");
+  assert.equal(h.game.seats.length, 1);
+  h.advance(CFG.botFillWaitMs);
+  assert.equal(h.game.seats.length, 10);
+  assert.equal(h.game.phase, "ready");
+  const bots = h.game.seats.map(id => h.game.clients.get(id)).filter(c => c.bot);
+  assert.equal(bots.length, 9);
+  assert.ok(bots.every(b => b.ready && b.skill >= 0.55 && b.skill <= 0.8));
+  // public state marks bots honestly
+  const st = h.game.stateFor(me.c);
+  assert.equal(st.players.filter(p => p.bot).length, 9);
+  h.game.handle(me.conn, { type: "ready" });
+  assert.equal(h.game.phase, "lobby");
+  assert.equal(h.last(me, "entry").prize, 5000);
+  h.advance(CFG.lobbyMs);
+  assert.equal(h.game.phase, "question");
+  // bots answer on their own
+  h.advance(9000);
+  assert.ok(h.game.choices.size >= 5, "bots chose sides: " + h.game.choices.size);
+  // play to champion: real always correct
+  for (let i = 0; i < 200 && h.game.phase !== "champion"; i++) {
+    if (h.game.phase === "question") {
+      h.game.handle(me.conn, { type: "choose", side: h.game.current.correct });
+      h.advance(1000);
+    } else h.advance(1000);
+  }
+  assert.equal(h.game.phase, "champion");
+  const champ = h.last(me, "champion");
+  assert.ok(champ.winnerId);
+  if (champ.winnerBot) {
+    assert.equal(champ.prize, 0);
+    assert.equal(h.last(me, "refund").amount, CFG.entryFee);
+  }
+  // rotate: bots removed, real re-queued and refilled next match
+  h.advance(CFG.championMs);
+  assert.ok(![...h.game.clients.values()].some(c => c.bot), "bots removed after match");
+});
+
+test("bots fill remaining seats when 6 real start ready", () => {
+  const h = harness({ bots: true });
+  const players = [];
+  for (let i = 0; i < 6; i++) players.push(h.join("R" + i));
+  assert.equal(h.game.phase, "ready");
+  for (const p of players) h.game.handle(p.conn, { type: "ready" });
+  assert.equal(h.game.phase, "lobby");
+  assert.equal(h.game.seats.length, 10);
 });

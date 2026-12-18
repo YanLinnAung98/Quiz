@@ -19,8 +19,12 @@ export const CFG = {
   chatMaxLen: 120,
   chatKeep: 30,
   guessBroadcastMs: 1000,
-  reactBroadcastMs: 2000
+  reactBroadcastMs: 2000,
+  botFillWaitMs: 10000 // လူစောင့်ပြီး bot ဖြည့်ချိန်
 };
+const BOT_NAMES=["အောင်လေး","သီရိ","ကိုဇော်","မေသူ","သူရ","နန္ဒာ","မင်းခန့်","ဖြူဖြူ","ကျော်စွာ","စုစု","ရဲရင့်","ခင်မာ"];
+const BOT_CHARS=["taikpon","acheik","modern","shan","golden","glasses"];
+const BOT_CHAT=["စိတ်လှုပ်ရှားစရာပဲ!","ဒီပွဲ နိုင်ရမယ်","မေးခွန်းတွေ ခက်လာပြီ","အားလုံး ကြိုးစားကြပါ","နောက်တစ်ကျော့ ဆက်မယ်","ချန်ပီယံ ဖြစ်ချင်တယ်"];
 
 const BAD_WORDS = ["fuck", "shit", "bitch", "asshole", "လီး", "စောက်ရူး", "မေလိုး", "ဖာသည်"];
 export function cleanChat(text) {
@@ -49,6 +53,7 @@ export class RoomGame {
     this.schedule = opts.schedule || ((fn, ms) => setTimeout(fn, ms));
     this.cancel = opts.cancel || (id => clearTimeout(id));
     this.questions = opts.questions || QUESTIONS;
+    this.botsEnabled = opts.bots !== false;
     this.clients = new Map();      // id -> client {id,name,char,cosmetic,role,token,connected,...}
     this.byToken = new Map();      // token -> client id
     this.seats = [];               // player client ids (match forming / playing)
@@ -76,7 +81,7 @@ export class RoomGame {
   /* ---------- helpers ---------- */
   _timer(name, fn, ms) { this._clear(name); this.timers[name] = this.schedule(fn, ms); }
   _clear(name) { if (this.timers[name] != null) { this.cancel(this.timers[name]); delete this.timers[name]; } }
-  _emit(client, msg) { if (client && client.connected) this.send(client, msg); }
+  _emit(client, msg) { if (client && client.connected && !client.bot) this.send(client, msg); }
   _all() { return [...this.clients.values()]; }
   _spectators() { return this._all().filter(c => c.role === "spectator" || c.role === "queue"); }
   _activePlayers() { return this.seats.map(id => this.clients.get(id)).filter(c => c && this.alive.has(c.id) && this.phase !== "champion"); }
@@ -89,7 +94,7 @@ export class RoomGame {
       if (!c) return null;
       const p = {
         id: c.id, seat: i + 1, name: c.name, char: c.char, cosmetic: c.cosmetic || null,
-        ready: !!c.ready, alive: this.alive.has(c.id) || ["idle", "ready", "lobby"].includes(this.phase),
+        ready: !!c.ready, bot: !!c.bot, alive: this.alive.has(c.id) || ["idle", "ready", "lobby"].includes(this.phase),
         connected: c.connected, eliminated: c.eliminatedRound || null
       };
       if (revealChoices && this.choices.has(c.id)) p.choice = this.choices.get(c.id);
@@ -179,6 +184,7 @@ export class RoomGame {
     this._flushRefund(c);
     this._emit(c, this.stateFor(c));
     this._maybeStartReady();
+    this._scheduleBotFill();
     this.broadcastState();
     return c;
   }
@@ -249,13 +255,48 @@ export class RoomGame {
     }
     this._maybeStartReady();
   }
+  _realSeats() { return this.seats.filter(id => { const c=this.clients.get(id); return c && !c.bot; }); }
+  _scheduleBotFill() {
+    if (!this.botsEnabled) return;
+    if (!["idle","ready"].includes(this.phase)) return;
+    if (this._realSeats().length === 0 || this.seats.length >= CFG.maxPlayers) return;
+    if (this.timers.botfill != null) return;
+    this._timer("botfill", () => { delete this.timers.botfill; this._fillBots(); }, CFG.botFillWaitMs);
+  }
+  _fillBots() {
+    if (!["idle","ready"].includes(this.phase)) return;
+    if (this._realSeats().length === 0) return;
+    this._fillBotsNoStart();
+    this._broadcast({ type: "botsJoined", count: this.seats.filter(id=>(this.clients.get(id)||{}).bot).length });
+    if (this.phase === "idle") this._startReady();
+    else if (this.seats.every(id => (this.clients.get(id)||{}).ready)) { this._clear("phase"); this._startLobby(); }
+    else this.broadcastState();
+  }
+  _fillBotsSilent() { const ph=this.phase; this.phase="idle"; const t=this.timers.phase; this._fillBotsNoStart(); this.phase=ph; }
+  _fillBotsNoStart() {
+    const usedNames = new Set(this.seats.map(id => (this.clients.get(id)||{}).name));
+    let ni = 0;
+    while (this.seats.length < CFG.maxPlayers) {
+      while (ni < BOT_NAMES.length && usedNames.has(BOT_NAMES[ni])) ni++;
+      const name = BOT_NAMES[ni % BOT_NAMES.length]; ni++;
+      const c = { id: "bot" + (++seq), conn: null, connected: true, bot: true,
+        name, char: BOT_CHARS[Math.floor(this.random()*BOT_CHARS.length)],
+        cosmetic: null, token: "bot-t" + seq, role: "player", ready: true,
+        lastChatAt: 0, eliminatedRound: null, skill: 0.55 + this.random()*0.25 };
+      this.clients.set(c.id, c); this.seats.push(c.id);
+    }
+  }
+  _removeBots() {
+    for (const id of [...this.seats]) { const c=this.clients.get(id); if (c && c.bot) this.clients.delete(id); }
+    this.seats = this.seats.filter(id => this.clients.has(id));
+  }
   _maybeStartReady() {
     if (this.phase === "idle" && this.seats.length >= CFG.minPlayers) this._startReady();
   }
   _startReady() {
     this.phase = "ready";
     this.phaseEndsAt = this.now() + CFG.readyMs;
-    for (const id of this.seats) { const c = this.clients.get(id); if (c) c.ready = false; }
+    for (const id of this.seats) { const c = this.clients.get(id); if (c) c.ready = !!c.bot; }
     this._broadcast({ type: "readyCheck", endsAt: this.phaseEndsAt, seconds: CFG.readyMs / 1000 });
     this._timer("phase", () => this._readyTimeout(), CFG.readyMs);
     this.broadcastState();
@@ -268,6 +309,9 @@ export class RoomGame {
       if (c) { c.role = "queue"; c.ready = false; this.queue.push(id); }
     }
     this.seats = readyIds;
+    const realReady = this._realSeats().length;
+    if (realReady === 0) { this._removeBots(); this.phase = "idle"; this.phaseEndsAt = null; this._fillSeats(); this.broadcastState(); return; }
+    if (this.botsEnabled && this.seats.length < CFG.maxPlayers) this._fillBots();
     if (this.seats.length >= CFG.minPlayers) this._startLobby();
     else {
       this.phase = "idle"; this.phaseEndsAt = null;
@@ -287,6 +331,8 @@ export class RoomGame {
     }
   }
   _startLobby() {
+    this._clear("botfill");
+    if (this.botsEnabled && this.seats.length < CFG.maxPlayers && this._realSeats().length > 0) this._fillBotsSilent();
     this.phase = "lobby";
     this.matchId++;
     this.round = 0;
@@ -300,8 +346,9 @@ export class RoomGame {
     for (const [tok, n] of this.cooldown) { if (n > 0) this.cooldown.set(tok, n - 1); }
     for (const id of this.seats) {
       const c = this.clients.get(id);
-      this._emit(c, { type: "entry", matchId: this.matchId, amount: CFG.entryFee, prize: this.prize });
+      if (c && !c.bot) this._emit(c, { type: "entry", matchId: this.matchId, amount: CFG.entryFee, prize: this.prize });
     }
+    this._botChatMaybe();
     this._broadcast({ type: "lobby", endsAt: this.phaseEndsAt, prize: this.prize, players: this.seats.length });
     this._timer("phase", () => this._nextRound(), CFG.lobbyMs);
     this.broadcastState();
@@ -339,6 +386,31 @@ export class RoomGame {
     });
     this._timer("phase", () => this._lockRound(), durationMs);
     this.broadcastState();
+    this._scheduleBotAnswers(durationMs);
+  }
+  _scheduleBotAnswers(durationMs) {
+    for (const id of [...this.alive]) {
+      const c = this.clients.get(id);
+      if (!c || !c.bot) continue;
+      const delay = 1200 + this.random() * Math.max(1000, durationMs - 3000);
+      this._timer("botans-" + id, () => {
+        if (this.phase !== "question" || !this.alive.has(id)) return;
+        const correct = this.current.correct;
+        const side = this.random() < c.skill ? correct : 1 - correct;
+        this.choose(c, side);
+        if (this.random() < 0.2) { // sometimes switch
+          this._timer("botsw-" + id, () => {
+            if (this.phase === "question" && this.alive.has(id)) this.choose(c, 1 - side);
+          }, 800 + this.random() * 1500);
+        }
+      }, delay);
+    }
+  }
+  _botChatMaybe() {
+    const bots = this.seats.map(id=>this.clients.get(id)).filter(c=>c&&c.bot);
+    if (!bots.length || this.random() > 0.6) return;
+    const b = bots[Math.floor(this.random()*bots.length)];
+    this._timer("botchat", () => { b.lastChatAt = 0; this.chat(b, BOT_CHAT[Math.floor(this.random()*BOT_CHAT.length)]); }, 1500 + this.random()*3000);
   }
   choose(c, side) {
     if (this.phase !== "question" || !this.alive.has(c.id)) return;
@@ -384,6 +456,7 @@ export class RoomGame {
       this.heldChat = [];
     }
     this.broadcastState();
+    this._botChatMaybe();
     this._timer("phase", () => {
       if (this.alive.size <= 1) this._finishMatch();
       else this._nextRound();
@@ -395,11 +468,14 @@ export class RoomGame {
     const winnerId = [...this.alive][0] || null;
     this.championId = winnerId;
     const winner = winnerId ? this.clients.get(winnerId) : null;
-    if (winner) this.cooldown.set(winner.token, 2); // champion နောက် ၂ ပွဲ စောင့်ရမည်
+    if (winner && !winner.bot) this.cooldown.set(winner.token, 2);
+    if (winner && winner.bot) { // bot champion: ဆုမပေး၊ လူတွေကို ဝင်ကြေးပြန်ပေး
+      for (const id of this.seats) { const c=this.clients.get(id); if (c && !c.bot && c.connected) this._emit(c, { type:"refund", amount: CFG.entryFee, reason:"botChampion" }); }
+    }
     this._broadcast({
       type: "champion", matchId: this.matchId,
       winnerId, winnerName: winner ? winner.name : null,
-      winnerChar: winner ? winner.char : null, prize: this.prize, rounds: this.round
+      winnerChar: winner ? winner.char : null, winnerBot: !!(winner && winner.bot), prize: winner && winner.bot ? 0 : this.prize, rounds: this.round
     });
     this.broadcastState();
     this._timer("phase", () => this._rotateQueue(), CFG.championMs);
@@ -408,6 +484,7 @@ export class RoomGame {
     // ကစားခဲ့သူများ queue နောက်ဆုံးသို့ (champion အပါအဝင်၊ cooldown ဖြင့် ကျော်သွားမည်)
     for (const id of this.seats) {
       const c = this.clients.get(id);
+      if (c && c.bot) { this.clients.delete(id); continue; }
       if (c && c.connected) { c.role = "queue"; c.ready = false; c.eliminatedRound = null; this.queue.push(id); }
     }
     this.seats = [];
@@ -418,6 +495,7 @@ export class RoomGame {
     this.phase = "idle";
     this.phaseEndsAt = null;
     this._fillSeats();
+    this._scheduleBotFill();
     this.broadcastState();
   }
 
