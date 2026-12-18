@@ -14,10 +14,10 @@
   var musicMuted = false, sfxMuted = false; /* v14 settings: music/SFX separate */
   try { mutedLocal = localStorage.getItem("shwequiz-sound") === "off"; } catch (e) {}
 
-  var packUrl = "assets/js/audio-pack.js?v=17";
+  var packUrl = "assets/js/audio-pack.js?v=18";
   try {
     var cs = document.currentScript && document.currentScript.src;
-    if (cs && /bgm\.js/.test(cs)) packUrl = cs.replace(/bgm\.js(\?.*)?$/, "audio-pack.js?v=17");
+    if (cs && /bgm\.js/.test(cs)) packUrl = cs.replace(/bgm\.js(\?.*)?$/, "audio-pack.js?v=18");
   } catch (e) {}
 
   function enabled() {

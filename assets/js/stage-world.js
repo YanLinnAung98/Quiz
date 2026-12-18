@@ -1,5 +1,6 @@
 "use strict";
-/* ShweQuiz live renderer v17 — FIXED PORTRAIT STAGE + social comment overlay.
+/* ShweQuiz live renderer v18 — FIXED PORTRAIT STAGE + social comment overlay
+ * + host lines / difficulty ramp / final duel / revive / champion podium.
  *
  * The v10-v14 world-camera projection is abandoned for live screens: on tall
  * phones it sliced the backdrop into rectangles and scattered actors/cards.
@@ -19,6 +20,9 @@
   /* v17 comment overlay state */
   let commentSeen = new Set(), commentQueue = [], commentVisible = [];
   let commentSeeded = false, commentPumpTimer = null, lastHelpers = null;
+  /* v18 host-line / round-card / prize count-up state */
+  let lastV = null, hostTimer = null, roundCardTimer = null, roundCardKey = "";
+  let prizeRaf = null;
 
   /* Fixed percentage slots. x/y are the actor's feet; w is % of stage width. */
   const PLATFORM_SPOTS = [
@@ -101,12 +105,13 @@
           <div class="fx-flash" id="fxFlash" aria-hidden="true"></div>
           <div class="fx-hostplat"></div>
           <div class="fx-host" id="fxHost">
-            <div class="fx-bubble" id="fxBubble"></div>
+            <div class="fx-bubble fx18-bubble" id="fxBubble"></div>
             <img alt="" data-motion="host:talk">
           </div>
           <div class="fx-whiteplat"></div>
           ${platformSpotsHtml()}
           ${zoneHtml(0)}${zoneHtml(1)}
+          <div class="fx18-vs" id="fx18Vs" style="display:none" aria-hidden="true">VS</div>
           <div class="fx-actors" id="fxActors"></div>
           <div class="fx-audience">${audienceHtml()}</div>
         </div>
@@ -118,7 +123,7 @@
       <div class="fx-topbar">
         <button class="fx-exit" id="fxExit" type="button" aria-label="Live show က ထွက်မယ်">✕<span>ထွက်မယ်</span></button>
         <span class="fx-live">LIVE</span><span class="fx-title">ရှင်သန်ဉာဏ်စမ်း</span>
-        <span class="fx-ver">v17</span>
+        <span class="fx-ver">v18</span>
         <span class="fx-specchip" id="fxSpecChip" style="display:none">ကြည့်ရှုနေသည်</span>
         <span class="fx-pill" id="fxWatching"></span>
         <button class="fx-pill fx-btn" id="fxMute" type="button">အသံ</button>
@@ -130,6 +135,8 @@
         <div class="fx-qtimer"><i id="fxQTimerFill"></i></div>
       </div>
       <div class="fx-status" id="fxStatus"></div>
+      <div class="fx18-diffbadge" id="fx18DiffBadge" style="display:none" aria-hidden="true"><b class="fx18-diff-label"></b><span class="fx18-diff-round"></span></div>
+      <div class="fx18-roundcard" id="fx18RoundCard" style="display:none" aria-hidden="true"><b class="fx18-rc-round"></b><span class="fx18-rc-alive"></span><span class="fx18-rc-diff"></span></div>
 
       <div class="fx-answers" id="fxAnswers" style="display:none">
         <button class="fx-ans a" id="fxAnsL" type="button"></button>
@@ -423,6 +430,104 @@
     q("#fxCards").innerHTML = html;
   }
 
+  /* v18 host line -> bubble near host + talk/celebrate/idle seq sync.
+     Fresh line (~2.5s): talk (celebrate for reveal-correct/champion),
+     then idle. Bubble: question shows intro/warning line ~4.2s only (never
+     covers the question card for long; parent CSS .fx18-bubble-q places
+     it beside the host), reveal/champion keep it for the phase. */
+  function applyHost(V, helpers) {
+    if (!root || preview) return;
+    const hl = helpers && helpers.hostLine ? helpers.hostLine() : null;
+    const now = Date.now();
+    const age = hl && hl.at ? now - hl.at : Infinity;
+    const celebrateKind = hl && (hl.kind === "revealCorrect" || hl.kind === "champion");
+    setSeq(hostEl, "host", age < 2500 ? (celebrateKind ? "celebrate" : "talk") : "idle");
+    let show = false;
+    if (hl && hl.text) {
+      if (V.phase === "question") show = age < 4200;
+      else if (V.phase === "reveal" || V.phase === "champion") show = true;
+    }
+    const text = show ? hl.text : "";
+    if (bubbleEl.textContent !== text) {
+      bubbleEl.textContent = text;
+      if (text) { bubbleEl.classList.remove("on"); void bubbleEl.offsetWidth; }
+    }
+    bubbleEl.classList.toggle("on", !!text);
+    bubbleEl.classList.toggle("fx18-bubble-q", V.phase === "question");
+    bubbleEl.className = bubbleEl.className.replace(/\bfx18-line-\S+/g, "").replace(/\s+/g, " ").trim();
+    if (hl && hl.kind) bubbleEl.classList.add("fx18-line-" + hl.kind);
+    /* re-apply at freshness/TTL boundaries so talk->idle and the question
+       bubble fade happen without waiting for the next server message */
+    clearTimeout(hostTimer);
+    if (hl && hl.at && ["question", "reveal", "champion"].includes(V.phase)) {
+      const nextAt = [hl.at + 2500, V.phase === "question" ? hl.at + 4200 : 0]
+        .filter(t => t > now).sort((a, b) => a - b)[0];
+      if (nextAt) hostTimer = setTimeout(() => {
+        if (lastV && lastHelpers && root.style.display !== "none") applyHost(lastV, lastHelpers);
+      }, nextAt - now + 30);
+    }
+  }
+
+  /* v18 difficulty badge/root lighting classes, VS badge, round intro card */
+  function applyFx18(V, helpers, inLobby) {
+    const info = helpers.difficultyInfo ? helpers.difficultyInfo() : null;
+    const inRound = !inLobby && ["question", "reveal"].includes(V.phase);
+    ["easy", "medium", "hard", "final"].forEach(k =>
+      root.classList.toggle("diff-" + k, inRound && !!info && info.key === k));
+    const badge = q("#fx18DiffBadge");
+    badge.style.display = inRound && info ? "flex" : "none";
+    if (inRound && info) {
+      badge.querySelector(".fx18-diff-label").textContent = info.label;
+      badge.querySelector(".fx18-diff-round").textContent = "အကျော့ " + helpers.mm(info.round);
+    }
+    q("#fx18Vs").style.display =
+      !inLobby && V.duel && ["question", "reveal"].includes(V.phase) ? "flex" : "none";
+    if (inLobby) root.classList.remove("is-duel", "is-revive", "is-champion");
+    /* round intro card: ~1.4s, pointer-events none (parent CSS), answers
+       stay usable underneath */
+    const card = q("#fx18RoundCard");
+    const showCard = V.phase === "question" && V.roundIntroRound === V.round &&
+      V.roundIntroAt && Date.now() - V.roundIntroAt < 1400;
+    if (showCard) {
+      const key = V.round + "|" + V.roundIntroAt;
+      if (roundCardKey !== key) {
+        roundCardKey = key;
+        card.querySelector(".fx18-rc-round").textContent = "အလှည့် " + helpers.mm(V.round);
+        card.querySelector(".fx18-rc-alive").textContent = "ကျန်သူ " + helpers.mm(V.aliveCount) + " ယောက်";
+        card.querySelector(".fx18-rc-diff").textContent = info ? info.label : "";
+        card.classList.toggle("fx18-duel-card", !!V.duel);
+        card.style.display = "flex";
+        card.classList.remove("fx18-show"); void card.offsetWidth; card.classList.add("fx18-show");
+        clearTimeout(roundCardTimer);
+        roundCardTimer = setTimeout(() => {
+          card.classList.remove("fx18-show");
+          card.style.display = "none";
+        }, Math.max(0, 1400 - (Date.now() - V.roundIntroAt)));
+      }
+    } else if (V.phase !== "question") {
+      clearTimeout(roundCardTimer);
+      card.classList.remove("fx18-show");
+      card.style.display = "none";
+      roundCardKey = "";
+    }
+  }
+
+  /* v18 champion prize count-up (mmNum formatting, ~1.4s ease-out) */
+  function animatePrize(helpers) {
+    const el = q("#fx18PrizeCount");
+    if (!el) return;
+    const target = parseInt(el.dataset.prize, 10) || 0;
+    if (prizeRaf) cancelAnimationFrame(prizeRaf);
+    if (!target) { el.textContent = helpers.mmNum(0); return; }
+    const t0 = performance.now(), dur = 1400;
+    const step = t => {
+      const pr = Math.min(1, (t - t0) / dur);
+      el.textContent = helpers.mmNum(Math.round(target * (1 - Math.pow(1 - pr, 3))));
+      if (pr < 1) prizeRaf = requestAnimationFrame(step);
+    };
+    prizeRaf = requestAnimationFrame(step);
+  }
+
   function renderStudio(V, helpers) {
     const bySide = { "-1": [], "0": [], "1": [] };
     V.players.forEach(p => {
@@ -447,7 +552,9 @@
         } else {
           spot = PLATFORM_SPOTS[i % PLATFORM_SPOTS.length];
         }
-      } else if (V.regroup && V.phase === "reveal" && V.reveal && !V.reveal.revive) {
+      } else if (V.regroup && V.phase === "reveal" && V.reveal) {
+        /* revive: nobody exits — every alive actor walks back to a platform
+           spot; previously-eliminated actors stay offstage */
         if (out) {
           /* eliminated: walk off the stage edge and fade — no grey linger */
           const outs = V.players.filter(x => (x.eliminated || !x.alive));
@@ -474,7 +581,7 @@
       o.el.classList.toggle("me", p.id === V.myId);
       const seq = out ? "think"
         : V.phase === "champion" && V.champion && p.id === V.champion.winnerId ? "celebrate"
-        : V.phase === "reveal" && V.reveal && !V.reveal.revive && side === V.reveal.correct ? "celebrate"
+        : V.phase === "reveal" && V.reveal && (V.reveal.revive || side === V.reveal.correct) ? "celebrate"
         : V.phase === "question" ? "think" : "idle";
       if (o.seq !== seq) { o.seq = seq; setSeq(o.el, p.char || "taikpon", seq); }
     });
@@ -490,18 +597,14 @@
     });
 
     root.classList.toggle("is-champion", V.phase === "champion");
+    root.classList.toggle("is-duel", !!V.duel && ["question", "reveal"].includes(V.phase));
+    root.classList.toggle("is-revive", V.phase === "reveal" && !!(V.reveal && V.reveal.revive));
     if (V.phase === "reveal" && lastPhase !== "reveal") {
       const fl = q("#fxFlash");
       if (fl) { fl.classList.remove("go"); void fl.offsetWidth; fl.classList.add("go"); }
     }
     lastPhase = V.phase;
-    const hostSeq = V.phase === "reveal" || V.phase === "champion" ? "celebrate" : "talk";
-    setSeq(hostEl, "host", hostSeq);
-    const bub = V.phase === "reveal" && V.reveal
-      ? (V.reveal.revive ? "အားလုံး မှားသွားပါတယ်!" : (V.reveal.correct === 0 ? "က" : "ခ") + " ဘက် အမှန်ပါ!")
-      : V.phase === "champion" ? "ချန်ပီယံ ဖြစ်ပါပြီ!" : "";
-    bubbleEl.textContent = bub;
-    bubbleEl.classList.toggle("on", !!bub);
+    applyHost(V, helpers);
     confEl.classList.toggle("on", V.phase === "champion");
   }
 
@@ -513,7 +616,8 @@
     sceneEl.style.transition = "";
   }
   function stopSpecCamera() {
-    if (specTimer) { clearInterval(specTimer); specTimer = null; }
+    if (!specTimer) return;
+    clearInterval(specTimer); specTimer = null;
     if (sceneEl && !preview) resetSceneTransform();
   }
   function startSpecCamera() {
@@ -532,15 +636,25 @@
   function update(V, helpers) {
     build();
     lastHelpers = helpers;
+    lastV = V;
     if (preview) return; /* preview owns the scene until it ends */
     root.style.display = "block";
     const inLobby = ["idle", "ready", "lobby"].includes(V.phase);
     setScene(inLobby ? "lobby" : "studio");
-    if (!specTimer) resetSceneTransform();
 
     const specMode = !inLobby && (helpers.isSpectator ? helpers.isSpectator() : V.role !== "player");
     root.classList.toggle("spec", specMode);
     if (specMode && V.phase !== "champion") startSpecCamera(); else stopSpecCamera();
+    /* v18 duel zoom: whole-scene transform only; in spectator mode the
+       broadcast camera owns the transform, so no fight over it */
+    const duelZoom = !inLobby && !specMode && V.duel && ["question", "reveal"].includes(V.phase);
+    if (duelZoom) {
+      if (sceneEl.style.transform !== "scale(1.08) translateY(1.5%)")
+        sceneEl.style.transform = "scale(1.08) translateY(1.5%)";
+    } else if (!specTimer && sceneEl.style.transform) {
+      sceneEl.style.transform = "";
+    }
+    applyFx18(V, helpers, inLobby);
 
     q("#fxWatching").textContent = "ကြည့်သူ " + helpers.mmNum(V.watching);
     q("#fxSpecChip").style.display = specMode ? "block" : "none";
@@ -665,17 +779,23 @@
     if (!inLobby && V.phase === "champion" && V.champion) {
       champ.style.display = "block";
       const html = helpers.champHtml();
+      let champChanged = false;
       if (champ.dataset.html !== html) {
         champ.dataset.html = html;
         champ.innerHTML = html;
+        champChanged = true;
       }
       const again = champ.querySelector("#wAgain");
       if (again) again.onclick = helpers.again;
+      const share = champ.querySelector("#wShare");
+      if (share) share.onclick = () => helpers.shareChampion && helpers.shareChampion();
       const home = champ.querySelector("#wHome");
       if (home) home.onclick = helpers.home;
+      if (champChanged) animatePrize(helpers);
     } else {
       champ.style.display = "none";
       champ.dataset.html = "";
+      if (prizeRaf) { cancelAnimationFrame(prizeRaf); prizeRaf = null; }
     }
 
     /* v17 comment overlay + input bar. Positioned above whichever bottom
@@ -687,7 +807,7 @@
     const commentsEl = q("#fxComments"), barEl = q("#fxCommentBar");
     let barBottom;
     if (inLobby) barBottom = helpers.showReady() ? 156 : 96;
-    else if (V.phase === "champion") barBottom = 176;
+    else if (V.phase === "champion") barBottom = 336;
     else if (specMode) barBottom = 198;
     else barBottom = 84;
     barEl.style.display = "flex";
@@ -711,11 +831,13 @@
     lastHelpers = helpers;
     stopSpecCamera();
     root.style.display = "block";
-    root.classList.remove("spec");
+    root.classList.remove("spec", "is-duel", "is-revive", "is-champion",
+      "diff-easy", "diff-medium", "diff-hard", "diff-final");
     setScene("studio");
     confEl.classList.remove("on");
     ["#fxQuestion", "#fxAnswers", "#fxGuess", "#fxQueueBar", "#fxReacts",
-     "#fxReveal", "#fxChamp", "#fxLobbyUI", "#fxComments", "#fxCommentBar", "#fxStatus"]
+     "#fxReveal", "#fxChamp", "#fxLobbyUI", "#fxComments", "#fxCommentBar", "#fxStatus",
+     "#fx18DiffBadge", "#fx18RoundCard", "#fx18Vs"]
       .forEach(s => { q(s).style.display = "none"; });
     q("#fxWatching").textContent = "";
     q("#fxMute").onclick = helpers.mute;
@@ -744,12 +866,18 @@
       sceneEl.style.transform = transform;
       setSeq(hostEl, "host", pose);
       bubbleEl.textContent = bubble || "";
+      bubbleEl.classList.remove("fx18-bubble-q");
       bubbleEl.classList.toggle("on", !!bubble);
     };
+    /* lobby preview speaks the current host line (welcome/ready/lobby) */
+    const hl = helpers.hostLine ? helpers.hostLine() : null;
+    const previewLine = hl && hl.text &&
+      ["welcome", "welcomeWatch", "ready", "lobby", "queue"].includes(hl.kind)
+      ? hl.text : "ပြိုင်ပွဲဝင်များ အသင့်ပါ!";
     shot("scale(1) translate(0,0)", "idle", "");
     previewTimers = [
       setTimeout(() => shot("scale(1.55) translate(0,10%)", "wave", "မင်္ဂလာပါ ရှင်!"), 1500),
-      setTimeout(() => shot("scale(1.06) translate(0,1%)", "talk", "ပြိုင်ပွဲဝင်များ အသင့်ပါ!"), 3900),
+      setTimeout(() => shot("scale(1.06) translate(0,1%)", "talk", previewLine), 3900),
       setTimeout(endPreview, 6100)
     ];
   }
@@ -772,7 +900,12 @@
     stopSpecCamera();
     if (root) {
       root.style.display = "none";
-      root.classList.remove("spec");
+      root.classList.remove("spec", "is-duel", "is-revive", "is-champion",
+        "diff-easy", "diff-medium", "diff-hard", "diff-final");
+      clearTimeout(hostTimer); clearTimeout(roundCardTimer);
+      if (prizeRaf) { cancelAnimationFrame(prizeRaf); prizeRaf = null; }
+      ["#fx18DiffBadge", "#fx18RoundCard", "#fx18Vs"].forEach(s => { q(s).style.display = "none"; });
+      roundCardKey = "";
       closeExitConfirm();
       resetComments();
       const input = q("#fxCommentInput");

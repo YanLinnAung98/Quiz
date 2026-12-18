@@ -215,7 +215,7 @@ function loadIntroArt() {
     const i = $(sel); if (i && window.SQ_INTRO_IMG) i.src = window.SQ_INTRO_IMG; }); };
   if (window.SQ_INTRO_IMG) { set(); return; }
   if (introArtLoading) return; introArtLoading = true;
-  const s = document.createElement("script"); s.src = "assets/js/intro.js?v=17";
+  const s = document.createElement("script"); s.src = "assets/js/intro.js?v=18";
   s.onload = set; document.head.appendChild(s);
 }
 function applyMotion() {
@@ -1135,4 +1135,635 @@ window.SQ = { get state() { return S; }, go, startSolo, answer, save, toast, bee
   }
   applyAudio();
   renderFeatures();
+})();
+
+/* ============================================================
+   v18 features — Weekly tournament (local) · Extra daily/weekly
+   missions · Cosmetics expansion (frames/bgs/entrance effects) ·
+   Reported-question manager · Achievements/badges · PWA install
+   Honest scope: weekly standings/missions/badges are LOCAL to
+   this phone; other rows in standings are labelled နမူနာ samples.
+   Additive section: wraps finishSolo/pickQuestions/renderAll,
+   injects sections into existing screens. State: S.v18.
+   ============================================================ */
+(function () {
+  const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c =>
+    ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const num = (v, d) => { v = Number(v); return Number.isFinite(v) ? Math.max(0, Math.floor(v)) : (d || 0); };
+
+  /* ---------- Yangon week helpers (week starts Monday) ---------- */
+  function isoAdd(iso, n) {
+    const d = new Date(iso + "T00:00:00Z");
+    d.setUTCDate(d.getUTCDate() + n);
+    return d.toISOString().slice(0, 10);
+  }
+  function weekStartOf(iso) {
+    const d = new Date(iso + "T00:00:00Z");
+    return isoAdd(iso, -((d.getUTCDay() + 6) % 7)); /* Mon=0 … Sun=6 */
+  }
+  const currentWeekStart = () => weekStartOf(yangonToday());
+  const fmtDate = iso => { const p = String(iso).split("-"); return mm(+p[2]) + "/" + mm(+p[1]) + "/" + mm(p[0]); };
+
+  /* ---------- v18 state (inside S, persisted by save()) ---------- */
+  const isNewV18 = !S.v18 || typeof S.v18 !== "object";
+  S.v18 = Object.assign({
+    weekly: { weekStart: currentWeekStart(), totalScore: 0, days: {}, tourDates: [] },
+    weeklyPrev: null,                 /* {weekStart,totalScore} of last finished week */
+    counters: { date: yangonToday(), week: currentWeekStart(), games: 0, correct: 0,
+                soloWins: 0, tourDays: 0, liveMatches: 0, challengeGames: 0 },   /* this WEEK */
+    countersDay: { date: yangonToday(), games: 0, correct: 0, soloWins: 0,
+                   liveMatches: 0, challengeGames: 0 },                          /* today */
+    missionClaims: { day: { date: yangonToday(), ids: [] },
+                     week: { week: currentWeekStart(), ids: [] } },
+    ownedEntrance: ["none"], equippedEntrance: "none",
+    mirrorFrame: null, mirrorBg: null, /* restore new frame/bg after reload (see cosmetics) */
+    badges: {},                        /* { badgeId: {date} } */
+    flags: { perfectSolo: false, liveChampion: false, liveMatchesTotal: 0 },
+    guessStreak: 0, bestGuessStreak: 0,
+    liveCounted: [], installed: false
+  }, S.v18 || {});
+  const V = S.v18;
+  V.weekly = Object.assign({ weekStart: currentWeekStart(), totalScore: 0, days: {}, tourDates: [] }, V.weekly);
+  if (!V.weekly.days || typeof V.weekly.days !== "object") V.weekly.days = {};
+  if (!Array.isArray(V.weekly.tourDates)) V.weekly.tourDates = [];
+  V.weekly.totalScore = num(V.weekly.totalScore);
+  V.counters = Object.assign({ date: yangonToday(), week: currentWeekStart(), games: 0, correct: 0,
+    soloWins: 0, tourDays: 0, liveMatches: 0, challengeGames: 0 }, V.counters);
+  V.countersDay = Object.assign({ date: yangonToday(), games: 0, correct: 0, soloWins: 0,
+    liveMatches: 0, challengeGames: 0 }, V.countersDay);
+  ["games", "correct", "soloWins", "tourDays", "liveMatches", "challengeGames"]
+    .forEach(k => { V.counters[k] = num(V.counters[k]); });
+  ["games", "correct", "soloWins", "liveMatches", "challengeGames"]
+    .forEach(k => { V.countersDay[k] = num(V.countersDay[k]); });
+  V.missionClaims = Object.assign({ day: { date: yangonToday(), ids: [] },
+    week: { week: currentWeekStart(), ids: [] } }, V.missionClaims);
+  V.missionClaims.day = Object.assign({ date: yangonToday(), ids: [] }, V.missionClaims.day);
+  V.missionClaims.week = Object.assign({ week: currentWeekStart(), ids: [] }, V.missionClaims.week);
+  if (!Array.isArray(V.missionClaims.day.ids)) V.missionClaims.day.ids = [];
+  if (!Array.isArray(V.missionClaims.week.ids)) V.missionClaims.week.ids = [];
+  if (!Array.isArray(V.ownedEntrance) || !V.ownedEntrance.length) V.ownedEntrance = ["none"];
+  if (!V.badges || typeof V.badges !== "object") V.badges = {};
+  V.flags = Object.assign({ perfectSolo: false, liveChampion: false, liveMatchesTotal: 0 }, V.flags);
+  V.flags.liveMatchesTotal = num(V.flags.liveMatchesTotal);
+  V.guessStreak = num(V.guessStreak); V.bestGuessStreak = num(V.bestGuessStreak);
+  if (!Array.isArray(V.liveCounted)) V.liveCounted = [];
+
+  /* First v18 run: seed this week's total from daily-tour records already
+     stored by v14 (past solo scores were never recorded per-day, so they
+     cannot be recovered — weekly starts counting solo from now). */
+  if (isNewV18 && S.feat && S.feat.tournament) {
+    const ws = V.weekly.weekStart, we = isoAdd(ws, 6);
+    Object.keys(S.feat.tournament).forEach(date => {
+      const rec = S.feat.tournament[date];
+      if (date >= ws && date <= we && rec && rec.score != null) {
+        V.weekly.days[date] = (V.weekly.days[date] || 0) + num(rec.score);
+        V.weekly.totalScore += num(rec.score);
+        if (!V.weekly.tourDates.includes(date)) V.weekly.tourDates.push(date);
+      }
+    });
+    V.counters.tourDays = V.weekly.tourDates.length;
+  }
+
+  /* ---------- period rollover (Yangon day / Monday week) ---------- */
+  function ensurePeriods() {
+    const today = yangonToday(), ws = weekStartOf(today);
+    let changed = false;
+    if (V.weekly.weekStart !== ws) {
+      if (V.weekly.weekStart < ws)
+        V.weeklyPrev = { weekStart: V.weekly.weekStart, totalScore: V.weekly.totalScore };
+      V.weekly = { weekStart: ws, totalScore: 0, days: {}, tourDates: [] };
+      changed = true;
+    }
+    if (V.counters.week !== ws) {
+      V.counters = { date: today, week: ws, games: 0, correct: 0, soloWins: 0,
+                     tourDays: V.weekly.tourDates.length, liveMatches: 0, challengeGames: 0 };
+      changed = true;
+    }
+    if (V.countersDay.date !== today) {
+      V.countersDay = { date: today, games: 0, correct: 0, soloWins: 0, liveMatches: 0, challengeGames: 0 };
+      changed = true;
+    }
+    if (V.missionClaims.day.date !== today) { V.missionClaims.day = { date: today, ids: [] }; changed = true; }
+    if (V.missionClaims.week.week !== ws) { V.missionClaims.week = { week: ws, ids: [] }; changed = true; }
+    if (changed) save();
+    return changed;
+  }
+  ensurePeriods();
+
+  /* ============================================================
+     3. Cosmetics expansion — new frames/backgrounds pushed into
+     the existing arrays (indices stay single-digit for poseCode
+     p#f#b#), entrance effects as a new shop category.
+     NOTE: top-of-file sanitisation runs before this section and
+     resets an unknown equippedFrame/Bg to gold/indigo on reload,
+     so the equipped new frame/bg is mirrored in S.v18 and
+     restored here after the push.
+     ============================================================ */
+  const NEW_FRAMES = [
+    { id: "ruby", name: "ပတ္တမြားဘောင်", price: 500 },
+    { id: "sapphire", name: "နီလာဘောင်", price: 650 },
+    { id: "goldroyal", name: "ရွှေနန်းဘောင်", price: 900 }
+  ];
+  const NEW_BGS = [
+    { id: "festival", name: "ပွဲတော်ည", price: 400 },
+    { id: "nightmarket", name: "ညဈေး", price: 550 },
+    { id: "dawn", name: "အရုဏ်ဦး", price: 700 }
+  ];
+  NEW_FRAMES.forEach(f => { if (!POSE_FRAMES.some(x => x.id === f.id)) POSE_FRAMES.push(f); });
+  NEW_BGS.forEach(b => { if (!POSE_BGS.some(x => x.id === b.id)) POSE_BGS.push(b); });
+  if (V.mirrorFrame && POSE_FRAMES.some(x => x.id === V.mirrorFrame) &&
+      (S.ownedFrames || []).includes(V.mirrorFrame)) S.equippedFrame = V.mirrorFrame;
+  if (V.mirrorBg && POSE_BGS.some(x => x.id === V.mirrorBg) &&
+      (S.ownedBgs || []).includes(V.mirrorBg)) S.equippedBg = V.mirrorBg;
+
+  const ENTRANCES = [
+    { id: "none", name: "ပုံမှန် ဝင်ရောက်မှု", desc: "effect မပါဘဲ စင်ပေါ် တက်မည်", price: 0 },
+    { id: "spotlight", name: "မီးမောင်း အလင်း", desc: "စင်တက်ချိန် မီးမောင်းအလင်း ကိုယ့်ပေါ် ကျမည်", price: 600 },
+    { id: "confetti", name: "စက္ကူမှုန် ပွဲတော်", desc: "စင်တက်ချိန် ရောင်စုံ စက္ကူမှုန်များ ကျမည်", price: 700 },
+    { id: "lantern", name: "မီးပုံးပျံ အလင်း", desc: "သီတင်းကျွတ် မီးပုံးအလင်းဖြင့် ဝင်လာမည်", price: 800 },
+    { id: "goldrain", name: "ရွှေမိုး", desc: "ရွှေမှုန်များ မိုးရွာသလို ကျလာမည်", price: 1000 }
+  ];
+  if (!ENTRANCES.some(x => x.id === V.equippedEntrance)) V.equippedEntrance = "none";
+  let tryEntrance = null;
+  function applyEntranceBody() {
+    ENTRANCES.forEach(e => document.body.classList.toggle(
+      "v18-entrance-" + e.id, e.id === V.equippedEntrance));
+  }
+
+  /* entrance shop section, injected into #s-shop after the pose grid */
+  const entranceBox = document.createElement("div");
+  entranceBox.id = "v18EntranceShop";
+  const poseGrid = $("#poseGrid");
+  if (poseGrid) poseGrid.after(entranceBox);
+  else { const shop = $("#s-shop"); if (shop) shop.appendChild(entranceBox); }
+
+  function renderEntranceShop() {
+    if (!entranceBox.isConnected) return;
+    const sel = ENTRANCES.find(x => x.id === (tryEntrance || V.equippedEntrance)) || ENTRANCES[0];
+    entranceBox.innerHTML = `
+      <div class="sec">စင်တက် effect (Entrance)</div>
+      <div class="v18-entrance-preview v18-entrance-fx-${sel.id}">
+        <img src="${myChar().img}" alt="">
+        <span class="v18-entrance-preview-name">${esc(S.name)}</span>
+        <span class="v18-entrance-preview-tag">${sel.id === V.equippedEntrance ? "တပ်ထားသည်" : "စမ်းကြည့်နေသည်"}</span>
+      </div>
+      <div class="v18-entrance-grid">${ENTRANCES.map(e => {
+        const owned = V.ownedEntrance.includes(e.id), equipped = V.equippedEntrance === e.id;
+        const btn = equipped ? "တပ်ထားသည်" : owned ? "တပ်မယ်" : "◉ " + mmNum(e.price);
+        return `<div class="v18-entrance-item ${equipped ? "v18-entrance-sel" : ""} ${sel.id === e.id ? "v18-entrance-trying" : ""}" data-v18-entrance-try="${e.id}">
+          <div class="v18-entrance-ph v18-entrance-fx-${e.id}"><img src="${myChar().img}" alt=""></div>
+          <div class="v18-entrance-name">${e.name}</div>
+          <div class="v18-entrance-desc">${e.desc}</div>
+          <button class="v18-entrance-buy ${equipped ? "v18-entrance-own" : ""}" data-v18-entrance-buy="${e.id}">${btn}</button>
+        </div>`;
+      }).join("")}</div>
+      <p class="sub v18-note">စင်တက် effect က Live Show lobby နဲ့ စင်မြင့်မှာ ကိုယ့် character ဝင်လာချိန် ပြပါမယ်။ အလှအပအတွက်သာ ဖြစ်ပြီး ကစားရာမှာ အသာစီး မရပါ။</p>`;
+    $$("[data-v18-entrance-try]", entranceBox).forEach(el => el.onclick = () => {
+      tryEntrance = el.dataset.v18EntranceTry; renderEntranceShop();
+    });
+    $$("[data-v18-entrance-buy]", entranceBox).forEach(b => b.onclick = ev => {
+      ev.stopPropagation();
+      const e = ENTRANCES.find(x => x.id === b.dataset.v18EntranceBuy); if (!e) return;
+      tryEntrance = e.id;
+      if (!V.ownedEntrance.includes(e.id)) {
+        if (S.coins < e.price) { toast("coin မလုံလောက်ပါ — စမ်းပြထားပါတယ်"); renderEntranceShop(); return; }
+        S.coins -= e.price; V.ownedEntrance.push(e.id);
+        toast(e.name + " ဝယ်ပြီးပါပြီ");
+      }
+      V.equippedEntrance = e.id; save(); applyEntranceBody(); renderAll();
+      toast(e.name + " တပ်ထားပါပြီ — Live lobby မှာ ပေါ်ပါမယ်");
+    });
+  }
+
+  /* ============================================================
+     1. Weekly tournament — 7-day local accumulation (Solo +
+     daily-tour scores), sample-labelled standings in #s-tour.
+     ============================================================ */
+  function seedRng(str) {
+    let h = 2166136261;
+    for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); }
+    return function () {
+      h |= 0; h = h + 0x6D2B79F5 | 0;
+      let t = Math.imul(h ^ h >>> 15, 1 | h);
+      t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+      return ((t ^ t >>> 14) >>> 0) / 4294967296;
+    };
+  }
+  const WEEK_SAMPLE_NAMES = ["နမူနာ ကစားသူ က", "နမူနာ ကစားသူ ခ", "နမူနာ ကစားသူ ဂ",
+                             "နမူနာ ကစားသူ ဃ", "နမူနာ ကစားသူ င"];
+  function weeklyBoard() {
+    const ws = V.weekly.weekStart;
+    const elapsed = Math.max(0, Math.min(6,
+      Math.round((new Date(yangonToday() + "T00:00:00Z") - new Date(ws + "T00:00:00Z")) / 86400000)));
+    const factor = (elapsed + 1) / 7; /* samples grow through the week */
+    const rnd = seedRng("week-board-" + ws);
+    const rows = WEEK_SAMPLE_NAMES.map(name =>
+      ({ name, score: Math.round((6000 + rnd() * 9000) * factor), sample: true }));
+    rows.push({ name: S.name + " (ကျွန်တော်)", score: V.weekly.totalScore, me: true });
+    return rows.sort((a, b) => b.score - a.score);
+  }
+
+  const weeklyBox = document.createElement("div");
+  weeklyBox.id = "v18Weekly";
+  (function mountWeekly() {
+    const tour = $("#s-tour"); if (!tour) return;
+    const bracketHead = $$(".sec", tour).find(el => el.textContent.includes("အပတ်စဉ် ပြိုင်ပွဲကြီး"));
+    if (bracketHead) bracketHead.before(weeklyBox); else tour.appendChild(weeklyBox);
+  })();
+
+  const DAY_NAMES = ["တနင်္လာ", "အင်္ဂါ", "ဗုဒ္ဓဟူး", "ကြာသပတေး", "သောကြာ", "စနေ", "တနင်္ဂနွေ"];
+  function renderWeekly() {
+    if (!weeklyBox.isConnected) return;
+    ensurePeriods();
+    const ws = V.weekly.weekStart, we = isoAdd(ws, 6), today = yangonToday();
+    const daysPlayed = Object.keys(V.weekly.days).filter(d => V.weekly.days[d] > 0).length;
+    const rank = weeklyBoard().findIndex(r => r.me) + 1;
+    weeklyBox.innerHTML = `
+      <div class="sec">အပတ်စဉ် အမှတ်စုပေါင်း <span class="v18-dim">(ဒီဖုန်းထဲမှာသာ · တနင်္လာနေ့ ပြန်စသည်)</span></div>
+      <div class="banner v18-week-banner"><div>
+        <b>${fmtDate(ws)} – ${fmtDate(we)}</b>
+        <span>Solo နှင့် နေ့စဉ် ပြိုင်ပွဲ အမှတ်များ စုပေါင်းထားသည် · ကစားပြီး ${mm(daysPlayed)} ရက် · ပြိုင်ပွဲရက် ${mm(V.weekly.tourDates.length)} ရက်${V.weeklyPrev ? " · ပြီးခဲ့တဲ့အပတ် " + mmNum(V.weeklyPrev.totalScore) + " မှတ်" : ""}</span>
+      </div><div class="pill">${mmNum(V.weekly.totalScore)} မှတ် · အဆင့် ${mm(rank)}</div></div>
+      <div class="v18-week-days">${DAY_NAMES.map((dn, i) => {
+        const date = isoAdd(ws, i), sc = V.weekly.days[date] || 0;
+        return `<span class="v18-week-day ${date === today ? "v18-week-today" : ""} ${sc > 0 ? "v18-week-played" : ""}"><b>${dn}</b>${sc > 0 ? mmNum(sc) : "—"}</span>`;
+      }).join("")}</div>
+      ${weeklyBoard().map((r, i) => `
+        <div class="row ${r.me ? "me" : ""}"><b class="v18-rank ${i === 0 ? "v18-rank-first" : ""}">${mm(i + 1)}</b>
+          <span class="v18-flex"><b>${esc(r.name)}</b><span>${r.me ? "ဒီအပတ် ကိုယ့်အမှတ်စုပေါင်း" : "နမူနာစာရင်း"}</span></span>
+          <span class="sc">${mmNum(r.score)}</span></div>`).join("")}
+      <div class="fair"><b>အမှန်အတိုင်း ပြောရရင်</b> · အပတ်စဉ် အမှတ်က Solo နှင့် နေ့စဉ် ပြိုင်ပွဲ အမှတ်များကို ဒီဖုန်းထဲမှာ စုထားတာသာ ဖြစ်ပြီး တခြားသူတွေက နမူနာစာရင်း ဖြစ်ပါတယ်။ စိန်ခေါ်မှု အမှတ် မပါပါ။ တနင်္လာနေ့ (ရန်ကုန်အချိန်) ရောက်ရင် အပတ်အသစ် အလိုအလျောက် စပါမယ်။</div>`;
+  }
+
+  /* ============================================================
+     2. Missions expansion — extra daily + weekly missions,
+     injected into #s-daily after the existing #missions list.
+     ============================================================ */
+  const DAILY_MISSIONS_V18 = [
+    { id: "d-solowin", name: "Solo တစ်ပွဲ ၇၀% နှင့်အထက် မှန်အောင် ကစားပါ", target: 1,
+      get: () => V.countersDay.soloWins, reward: 100, unit: "ပွဲ" },
+    { id: "d-challenge", name: "သူငယ်ချင်း စိန်ခေါ်မှု တစ်ပွဲ ကစားပါ", target: 1,
+      get: () => V.countersDay.challengeGames, reward: 80, unit: "ပွဲ" },
+    { id: "d-live", name: "Live ပွဲ တစ်ပွဲ အဆုံးထိ ပါဝင်ပါ", target: 1,
+      get: () => V.countersDay.liveMatches, reward: 120, unit: "ပွဲ" }
+  ];
+  const WEEKLY_MISSIONS_V18 = [
+    { id: "w-games10", name: "ဒီအပတ် ၁၀ ပွဲ ကစားပါ", target: 10,
+      get: () => V.counters.games, reward: 300, unit: "ပွဲ" },
+    { id: "w-correct50", name: "ဒီအပတ် အဖြေမှန် ၅၀ ခု ရပါ", target: 50,
+      get: () => V.counters.correct, reward: 300, unit: "ခု" },
+    { id: "w-tour3", name: "နေ့စဉ် ပြိုင်ပွဲ ၃ ရက် ကစားပါ", target: 3,
+      get: () => V.counters.tourDays, reward: 250, unit: "ရက်" },
+    { id: "w-live1", name: "Live ပွဲ တစ်ပွဲ အဆုံးထိ ပါဝင်ပါ", target: 1,
+      get: () => V.counters.liveMatches, reward: 200, unit: "ပွဲ" }
+  ];
+  const missionsBox = document.createElement("div");
+  missionsBox.id = "v18Missions";
+  (function mountMissions() {
+    const m = $("#missions");
+    if (m) m.after(missionsBox);
+    else { const d = $("#s-daily"); if (d) d.appendChild(missionsBox); }
+  })();
+
+  function missionRows(list, claimedIds, scope) {
+    return list.map(m => {
+      const cur = Math.min(m.get(), m.target), done = cur >= m.target;
+      const claimed = claimedIds.includes(m.id);
+      const pct = Math.round(cur / m.target * 100);
+      const act = claimed ? `<span class="sc">ယူပြီးပြီ</span>`
+        : done ? `<button class="buybtn" data-v18-mission="${scope}:${m.id}">◉ ${mmNum(m.reward)} ယူမယ်</button>`
+        : `<span class="sc">◉ ${mmNum(m.reward)}</span>`;
+      return `<div class="row mission v18-mission"><span class="v18-flex"><b>${m.name}</b>
+        <span>${mm(cur)} / ${mm(m.target)} ${m.unit} ပြီးပြီ</span>
+        <div class="bar"><i style="width:${pct}%"></i></div></span>${act}</div>`;
+    }).join("");
+  }
+  function renderMissionsV18() {
+    if (!missionsBox.isConnected) return;
+    ensurePeriods();
+    missionsBox.innerHTML = `
+      <div class="sec">ဒီနေ့ တာဝန် အပိုများ</div>
+      ${missionRows(DAILY_MISSIONS_V18, V.missionClaims.day.ids, "day")}
+      <div class="sec">အပတ်စဉ် တာဝန်များ <span class="v18-dim">(တနင်္လာနေ့ ပြန်စသည် · ${fmtDate(V.weekly.weekStart)} – ${fmtDate(isoAdd(V.weekly.weekStart, 6))})</span></div>
+      ${missionRows(WEEKLY_MISSIONS_V18, V.missionClaims.week.ids, "week")}`;
+    $$("[data-v18-mission]", missionsBox).forEach(b => b.onclick = () => {
+      ensurePeriods();
+      const parts = b.dataset.v18Mission.split(":");
+      const scope = parts[0], id = parts[1];
+      const list = scope === "day" ? DAILY_MISSIONS_V18 : WEEKLY_MISSIONS_V18;
+      const claims = scope === "day" ? V.missionClaims.day : V.missionClaims.week;
+      const m = list.find(x => x.id === id);
+      if (!m || claims.ids.includes(id) || m.get() < m.target) return;
+      claims.ids.push(id); S.coins += m.reward; save(); renderAll();
+      toast("တာဝန်ဆု ◉ " + mmNum(m.reward) + " ရပါပြီ");
+    });
+  }
+
+  /* ============================================================
+     4. Question report — manager in settings + reported
+     questions excluded from Solo picks (seeded challenge/tour
+     sets stay untouched so both players get the same questions).
+     ============================================================ */
+  const _pickQuestions = pickQuestions;
+  pickQuestions = function () {
+    const reported = new Set(S.reported || []);
+    if (!reported.size) return _pickQuestions();
+    const all = window.SQ_QUESTIONS.filter(q => !reported.has(q.id));
+    if (!all.length) return _pickQuestions(); /* everything reported: fall back */
+    let pool = all.filter(q => (soloCat === "all" || q.category === soloCat) &&
+                               (soloDiff === "all" || q.difficulty === soloDiff));
+    let picked = shuffle(pool).slice(0, soloCount);
+    if (picked.length < soloCount) {
+      const rest = shuffle(all.filter(q => !picked.includes(q) &&
+        (soloCat === "all" || q.category === soloCat)));
+      picked = picked.concat(rest.slice(0, soloCount - picked.length));
+    }
+    if (picked.length < soloCount) {
+      const rest = shuffle(all.filter(q => !picked.includes(q)));
+      picked = picked.concat(rest.slice(0, soloCount - picked.length));
+    }
+    if (picked.length < soloCount) { /* not enough unreported: top up */
+      const rest = shuffle(window.SQ_QUESTIONS.filter(q => !picked.includes(q)));
+      picked = picked.concat(rest.slice(0, soloCount - picked.length));
+    }
+    return shuffle(picked).map(q => {
+      const order = shuffle(q.choices.map((c, i) => ({ c, ok: i === q.answer })));
+      return { ...q, shuffled: order, answerIdx: order.findIndex(o => o.ok) };
+    });
+  };
+
+  const reportedBox = document.createElement("div");
+  reportedBox.id = "v18Reported";
+  (function mountReported() {
+    const scr = $("#s-settings") || $("#s-profile");
+    if (scr) scr.appendChild(reportedBox);
+  })();
+  function renderReported() {
+    if (!reportedBox.isConnected) return;
+    const ids = Array.isArray(S.reported) ? S.reported : [];
+    const byId = {};
+    (window.SQ_QUESTIONS || []).forEach(q => { byId[q.id] = q; });
+    const catLabel = id => {
+      const c = (window.SQ_CATEGORIES || []).find(x => x.id === id);
+      return c ? c.label : id;
+    };
+    reportedBox.innerHTML = `
+      <div class="sec">report လုပ်ထားသော မေးခွန်းများ <span class="v18-dim">(${mm(ids.length)} ခု)</span></div>
+      ${ids.length ? ids.map(id => {
+        const q = byId[id];
+        return `<div class="row v18-reported-row"><span class="v18-flex">
+          <b>${q ? esc(q.q) : "မေးခွန်း အမှတ် " + mm(id)}</b>
+          <span>${q ? esc(catLabel(q.category)) + " · " : ""}အမှတ် ${mm(id)} · Solo မှာ ဖယ်ထားသည်</span></span>
+          <button class="buybtn v18-unreport" data-v18-unreport="${id}">ပြန်ထည့်မယ်</button></div>`;
+      }).join("")
+      : `<div class="count">report လုပ်ထားတဲ့ မေးခွန်း မရှိသေးပါ။<br>ကစားနေရင်း မေးခွန်းမှားတွေ့ရင် «မေးခွန်းမှား report» နှိပ်ပါ။</div>`}
+      <p class="sub v18-note">report လုပ်ထားတဲ့ မေးခွန်းတွေကို Solo ကစားပွဲမှာ မပြတော့ပါ။ သူငယ်ချင်း စိန်ခေါ်မှုနဲ့ နေ့စဉ် ပြိုင်ပွဲမှာတော့ လူတိုင်း မေးခွန်းအတူတူ ရဖို့ တရားမျှတမှုအရ မဖယ်ထားပါ။ «ပြန်ထည့်မယ်» နှိပ်ရင် Solo မှာ ပြန်ပေါ်လာပါမယ်။</p>`;
+    $$("[data-v18-unreport]", reportedBox).forEach(b => b.onclick = () => {
+      const id = +b.dataset.v18Unreport;
+      S.reported = (S.reported || []).filter(x => x !== id);
+      save(); renderAll();
+      toast("မေးခွန်းကို Solo စာရင်းထဲ ပြန်ထည့်ပြီးပါပြီ");
+    });
+  }
+
+  /* ============================================================
+     5. Achievements / badges — grid in profile, coin bonus once,
+     toast on unlock. Checked after finishes, live events, and on
+     a cheap poll (covers daily-claim streak changes).
+     ============================================================ */
+  const BADGES = [
+    { id: "first-win", icon: "★", name: "ပထမဆုံး အနိုင်", desc: "ပထမဆုံး အနိုင်ပွဲ ရပါ", reward: 100,
+      test: () => !!(S.feat && S.feat.wins >= 1) },
+    { id: "wins-10", icon: "♛", name: "အနိုင် ၁၀ ပွဲ", desc: "အနိုင်ပွဲ စုစုပေါင်း ၁၀ ပွဲ ရပါ", reward: 200,
+      test: () => !!(S.feat && S.feat.wins >= 10) },
+    { id: "streak-7", icon: "◆", name: "၇ ရက် ဆက်တိုက်", desc: "နေ့စဉ်ဆု ၇ ရက် ဆက်တိုက် ယူပါ", reward: 150,
+      test: () => !!(S.daily && S.daily.streakDay >= 7) },
+    { id: "perfect-solo", icon: "✦", name: "Solo အကုန်မှန်", desc: "Solo တစ်ပွဲ မေးခွန်းအားလုံး မှန်ပါ", reward: 150,
+      test: () => !!V.flags.perfectSolo },
+    { id: "guess-streak-3", icon: "●", name: "ခန့်မှန်း ၃ ကြိမ်ဆက်", desc: "Live ကြည့်ရှုသူ ခန့်မှန်းချက် ၃ ကြိမ် ဆက်တိုက် မှန်ပါ", reward: 100,
+      test: () => V.bestGuessStreak >= 3 },
+    { id: "live-first", icon: "▲", name: "ပထမဆုံး Live ပွဲ", desc: "Live ပွဲ တစ်ပွဲ အဆုံးထိ ပါဝင်ပါ", reward: 100,
+      test: () => V.flags.liveMatchesTotal >= 1 },
+    { id: "live-champion", icon: "♞", name: "Live ချန်ပီယံ", desc: "Live Show မှာ ချန်ပီယံ ဖြစ်ပါ", reward: 300,
+      test: () => !!V.flags.liveChampion },
+    { id: "correct-100", icon: "♥", name: "အဖြေမှန် ၁၀၀", desc: "အဖြေမှန် စုစုပေါင်း ၁၀၀ ခု ရပါ", reward: 200,
+      test: () => (S.correctTotal || 0) >= 100 }
+  ];
+  const badgesBox = document.createElement("div");
+  badgesBox.id = "v18Badges";
+  (function mountBadges() {
+    const note = $("#s-profile .fx-stats-note");
+    const stats = $("#s-profile .stats");
+    if (note) note.after(badgesBox);
+    else if (stats) stats.after(badgesBox);
+    else { const p = $("#s-profile"); if (p) p.appendChild(badgesBox); }
+  })();
+  function renderBadges() {
+    if (!badgesBox.isConnected) return;
+    const got = BADGES.filter(b => V.badges[b.id]).length;
+    badgesBox.innerHTML = `
+      <div class="sec">အောင်မြင်မှု တံဆိပ်များ <span class="v18-dim">(${mm(got)} / ${mm(BADGES.length)} ခု ရပြီး)</span></div>
+      <div class="v18-badges">${BADGES.map(b => {
+        const rec = V.badges[b.id];
+        return `<div class="v18-badge ${rec ? "v18-badge-unlocked" : "v18-badge-locked"}">
+          <span class="v18-badge-icon">${b.icon}</span>
+          <b class="v18-badge-name">${b.name}</b>
+          <span class="v18-badge-desc">${b.desc}</span>
+          <span class="v18-badge-meta">${rec ? fmtDate(rec.date) + " က ရခဲ့သည်" : "ဆု ◉ " + mmNum(b.reward)}</span>
+        </div>`;
+      }).join("")}</div>`;
+  }
+  let pendingBadgeToast = [], badgeToastTimer = null;
+  function checkAchievements() {
+    const newly = [];
+    BADGES.forEach(b => {
+      if (!V.badges[b.id] && b.test()) {
+        V.badges[b.id] = { date: yangonToday() };
+        S.coins += b.reward;
+        newly.push(b);
+      }
+    });
+    if (!newly.length) return newly;
+    save(); renderAll();
+    pendingBadgeToast = pendingBadgeToast.concat(newly);
+    clearTimeout(badgeToastTimer);
+    badgeToastTimer = setTimeout(() => {
+      const list = pendingBadgeToast; pendingBadgeToast = [];
+      if (!list.length) return;
+      const coins = list.reduce((a, b) => a + b.reward, 0);
+      toast(list.length === 1
+        ? "တံဆိပ် ရပါပြီ: " + list[0].name + " · ဆု ◉ " + mmNum(coins)
+        : "တံဆိပ် " + mm(list.length) + " ခု ရပါပြီ · ဆု ◉ " + mmNum(coins));
+    }, 2700); /* let the result/daily toast show first */
+    return newly;
+  }
+
+  /* ============================================================
+     6. PWA install + offline note — home and settings.
+     ============================================================ */
+  let deferredInstallPrompt = null;
+  const isStandalone = () =>
+    (window.matchMedia && matchMedia("(display-mode: standalone)").matches) ||
+    navigator.standalone === true;
+  const homeInstallBox = document.createElement("div");
+  homeInstallBox.id = "v18HomeInstall";
+  (function mountHomeInstall() {
+    const home = $("#s-home"); if (home) home.appendChild(homeInstallBox);
+  })();
+  const settingsInstallBox = document.createElement("div");
+  settingsInstallBox.id = "v18SettingsInstall";
+  (function mountSettingsInstall() {
+    const scr = $("#s-settings");
+    if (scr) scr.appendChild(settingsInstallBox);
+  })();
+  function installHtml() {
+    const offlineNote = `<div class="banner v18-offline-banner ${navigator.onLine ? "" : "v18-offline-now"}"><div>
+      <b>${navigator.onLine ? "offline ကစားနိုင်သည်" : "အခု offline ဖြစ်နေပါတယ်"}</b>
+      <span>offline မှာ Solo / နေ့စဉ်ဆု / ဆိုင် ရသည် · Live က internet လိုပါတယ်</span></div></div>`;
+    if (isStandalone() || V.installed)
+      return offlineNote + `<p class="sub v18-note">app အဖြစ် install လုပ်ပြီးသားပါ။ ပင်မမျက်နှာပြင်ကနေ တိုက်ရိုက် ဖွင့်နိုင်ပါတယ်။</p>`;
+    if (deferredInstallPrompt)
+      return offlineNote + `<button class="bigbtn gold v18-install-btn" data-v18-install style="margin-top:12px">ဖုန်းထဲ app အဖြစ် install လုပ်မယ်</button>`;
+    return offlineNote + `<p class="sub v18-note">install လုပ်ရန် browser menu ထဲက «Install app / ပင်မမျက်နှာပြင်သို့ ထည့်ရန်» ကို ရွေးပါ။ browser က ခွင့်ပြုမှ install ခလုတ် ဒီမှာ ပေါ်လာပါမယ်။</p>`;
+  }
+  function renderInstall() {
+    [homeInstallBox, settingsInstallBox].forEach(box => {
+      if (!box.isConnected) return;
+      box.innerHTML = (box === settingsInstallBox ? `<div class="sec">app install နှင့် offline</div>` : "") + installHtml();
+      $$("[data-v18-install]", box).forEach(b => b.onclick = async () => {
+        if (!deferredInstallPrompt) return;
+        const promptEvent = deferredInstallPrompt;
+        deferredInstallPrompt = null;
+        try {
+          promptEvent.prompt();
+          const choice = await promptEvent.userChoice;
+          if (choice && choice.outcome === "accepted") {
+            V.installed = true; save();
+            toast("install လုပ်နေပါပြီ — ပင်မမျက်နှာပြင်မှာ ကြည့်ပါ");
+          } else toast("install မလုပ်ဖြစ်ပါ — နောက်မှ ပြန်လုပ်နိုင်ပါတယ်");
+        } catch (e) { toast("install လုပ်လို့ မရသေးပါ"); }
+        renderInstall();
+      });
+    });
+  }
+  window.addEventListener("beforeinstallprompt", e => {
+    e.preventDefault();
+    deferredInstallPrompt = e;
+    renderInstall();
+  });
+  window.addEventListener("appinstalled", () => {
+    deferredInstallPrompt = null;
+    V.installed = true; save(); renderInstall();
+    toast("ရွှေဉာဏ်စမ်း install ပြီးပါပြီ");
+  });
+  window.addEventListener("online", renderInstall);
+  window.addEventListener("offline", renderInstall);
+
+  /* ============================================================
+     Result hook — outermost finishSolo wrapper (after v14):
+     weekly accumulation + mission counters + perfect flag.
+     ============================================================ */
+  const _finishSoloV18 = finishSolo;
+  finishSolo = function () {
+    if (!quiz || quiz.finished) return;
+    const mode = quiz.mode || "solo";
+    const score = quiz.score, correct = quiz.correct, total = quiz.qs.length;
+    _finishSoloV18(); /* v14 + base: coins/xp/stats/result screen */
+    ensurePeriods();
+    const today = yangonToday();
+    V.counters.date = today;
+    V.counters.games++; V.countersDay.games++;
+    V.counters.correct += correct; V.countersDay.correct += correct;
+    if (mode === "challenge") { V.counters.challengeGames++; V.countersDay.challengeGames++; }
+    if (mode === "solo" && total > 0 && correct / total >= 0.7) {
+      V.counters.soloWins++; V.countersDay.soloWins++;
+    }
+    if (mode === "solo" && total > 0 && correct === total) V.flags.perfectSolo = true;
+    if (mode === "solo" || mode === "tour") {
+      V.weekly.totalScore += score;
+      V.weekly.days[today] = (V.weekly.days[today] || 0) + score;
+      if (mode === "tour" && !V.weekly.tourDates.includes(today))
+        V.weekly.tourDates.push(today);
+      V.counters.tourDays = V.weekly.tourDates.length;
+    }
+    save();
+    checkAchievements();
+    renderAll();
+  };
+
+  /* ---------- live poll: guess streak (reveal only), live match
+     counting + champion flag (champion phase, like v14), badge check ---------- */
+  let lastRevealKey = "", lastChampKey = "";
+  setInterval(() => {
+    ensurePeriods();
+    if (window.SQ_LIVE && SQ_LIVE.view) {
+      let v = null;
+      try { v = SQ_LIVE.view(); } catch (e) { v = null; }
+      if (v) {
+        /* spectator guess streak — judged only at reveal, when the
+           correct side is public (anti-cheat: nothing read earlier) */
+        if (v.phase === "reveal" && v.reveal && !v.reveal.revive &&
+            v.myGuess != null && v.reveal.correct != null) {
+          const key = (v.matchId || 0) + "-" + (v.round || 0);
+          if (key !== lastRevealKey) {
+            lastRevealKey = key;
+            if (v.myGuess === v.reveal.correct) {
+              V.guessStreak++;
+              if (V.guessStreak > V.bestGuessStreak) V.bestGuessStreak = V.guessStreak;
+            } else V.guessStreak = 0;
+            save(); renderBadges();
+          }
+        }
+        if (v.phase === "champion" && v.role === "player" && v.champion) {
+          const key = (v.mode || "") + "-" + (v.matchId || 0) + "-" + (v.champion.winnerId || "");
+          if (key !== lastChampKey && !V.liveCounted.includes(key)) {
+            lastChampKey = key;
+            V.liveCounted.push(key);
+            if (V.liveCounted.length > 40) V.liveCounted = V.liveCounted.slice(-40);
+            V.counters.liveMatches++; V.countersDay.liveMatches++;
+            V.flags.liveMatchesTotal++;
+            if (v.champion.winnerId && v.champion.winnerId === v.myId)
+              V.flags.liveChampion = true;
+            save(); renderMissionsV18(); renderBadges();
+          }
+        }
+      }
+    }
+    checkAchievements();
+  }, 900);
+
+  /* ---------- render hook (outermost renderAll wrapper) ---------- */
+  function renderV18() {
+    ensurePeriods();
+    /* mirror equipped frame/bg so new cosmetics survive reload */
+    if (V.mirrorFrame !== S.equippedFrame || V.mirrorBg !== S.equippedBg) {
+      V.mirrorFrame = S.equippedFrame; V.mirrorBg = S.equippedBg; save();
+    }
+    renderWeekly();
+    renderMissionsV18();
+    renderEntranceShop();
+    renderReported();
+    renderBadges();
+    renderInstall();
+  }
+  const _renderAllV18 = renderAll;
+  renderAll = function () { _renderAllV18(); renderV18(); };
+  if (window.SQ) {
+    SQ.renderAll = renderAll;
+    SQ.v18 = {
+      state: V,
+      entrance: () => V.equippedEntrance,
+      entranceClass: () => "v18-entrance-fx-" + V.equippedEntrance,
+      entrances: ENTRANCES,
+      applyEntranceBody,
+      checkAchievements,
+      render: renderV18,
+      weekStart: currentWeekStart,
+      weekly: () => V.weekly
+    };
+  }
+  applyEntranceBody();
+  save();
+  renderV18();
+  checkAchievements(); /* retroactive badges (wins/streak/correct already earned) */
 })();

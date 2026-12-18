@@ -341,3 +341,83 @@ test("bot champion: disconnected human entry refund is queued, not lost", () => 
   h.game.handle(conn2, { type: "join", name: "Me", token: "tok-Me" });
   assert.equal(conn2.inbox.find(m => m.type === "refund").amount, CFG.entryFee);
 });
+
+test("v18 final duel: question/reveal duel flags, longer reveal, state fields", () => {
+  const h = harness();
+  const players = startMatch(h, 6);
+  // round 1: 2 correct, 4 wrong -> 2 alive (not a duel question)
+  const c1 = h.game.current.correct;
+  players.forEach((p, i) => h.game.handle(p.conn, { type: "choose", side: i < 2 ? c1 : 1 - c1 }));
+  h.advance(questionTimeMs(1));
+  const r1 = h.last(players[0], "reveal");
+  assert.equal(r1.duel, false);
+  assert.equal(r1.aliveCount, 2);
+  assert.equal(r1.durationMs, CFG.revealMs);
+  h.advance(CFG.revealMs);
+  assert.equal(h.game.phase, "question");
+  assert.equal(h.game.round, 2);
+  // duel question: flags on question msg + state
+  const q2 = h.last(players[0], "question");
+  assert.equal(q2.duel, true);
+  assert.equal(q2.aliveCount, 2);
+  const st = h.game.stateFor(players[0].c);
+  assert.equal(st.duel, true);
+  assert.equal(st.difficulty, h.game.current.difficulty);
+  assert.equal(st.question.aliveCount, 2);
+  assert.equal(st.question.duel, true);
+  // duel reveal: one correct, one wrong -> reveal lasts duelRevealMs
+  const c2 = h.game.current.correct;
+  const alive = players.filter(p => h.game.alive.has(p.c.id));
+  assert.equal(alive.length, 2);
+  alive.forEach((p, i) => h.game.handle(p.conn, { type: "choose", side: i === 0 ? c2 : 1 - c2 }));
+  h.advance(questionTimeMs(2));
+  assert.equal(h.game.phase, "reveal");
+  const r2 = h.last(players[0], "reveal");
+  assert.equal(r2.duel, true);
+  assert.equal(r2.revive, false);
+  assert.equal(r2.aliveCount, 1);
+  assert.equal(r2.durationMs, CFG.duelRevealMs);
+  assert.ok(r2.endsAt > 0);
+  h.advance(CFG.revealMs); // normal reveal length is NOT enough in a duel
+  assert.equal(h.game.phase, "reveal");
+  h.advance(CFG.duelRevealMs - CFG.revealMs);
+  assert.equal(h.game.phase, "champion");
+});
+
+test("v18 revive: flags + normal reveal duration; duel revive stays long", () => {
+  const h = harness();
+  const players = startMatch(h, 6);
+  // all wrong with 6 alive: revive, not duel, normal duration
+  const c1 = h.game.current.correct;
+  players.forEach(p => h.game.handle(p.conn, { type: "choose", side: 1 - c1 }));
+  h.advance(questionTimeMs(1));
+  const r1 = h.last(players[0], "reveal");
+  assert.equal(r1.revive, true);
+  assert.equal(r1.duel, false);
+  assert.equal(r1.aliveCount, 6);
+  assert.equal(r1.durationMs, CFG.revealMs);
+  h.advance(CFG.revealMs);
+  assert.equal(h.game.phase, "question");
+  // cut down to 2 alive
+  const c2 = h.game.current.correct;
+  players.forEach((p, i) => h.game.handle(p.conn, { type: "choose", side: i < 2 ? c2 : 1 - c2 }));
+  h.advance(questionTimeMs(2) + CFG.revealMs);
+  assert.equal(h.game.alive.size, 2);
+  assert.equal(h.last(players[0], "question").duel, true);
+  // both duelists wrong: revive AND duel, long reveal, then duel again
+  const c3 = h.game.current.correct;
+  const alive = players.filter(p => h.game.alive.has(p.c.id));
+  alive.forEach(p => h.game.handle(p.conn, { type: "choose", side: 1 - c3 }));
+  h.advance(questionTimeMs(3));
+  const r3 = h.last(players[0], "reveal");
+  assert.equal(r3.revive, true);
+  assert.equal(r3.duel, true);
+  assert.equal(r3.aliveCount, 2);
+  assert.equal(r3.durationMs, CFG.duelRevealMs);
+  assert.equal(h.game.alive.size, 2);
+  h.advance(CFG.revealMs);
+  assert.equal(h.game.phase, "reveal"); // still in the long duel reveal
+  h.advance(CFG.duelRevealMs - CFG.revealMs);
+  assert.equal(h.game.phase, "question");
+  assert.equal(h.last(players[0], "question").duel, true);
+});

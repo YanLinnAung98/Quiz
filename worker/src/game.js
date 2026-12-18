@@ -13,6 +13,7 @@ export const CFG = {
   readyMs: 15000,
   lobbyMs: 8000,
   revealMs: 4500,
+  duelRevealMs: 6500, // v18: final-duel (alive<=2 at lock) reveal runs longer
   championMs: 9000,
   reconnectMs: 20000,
   chatSlowMs: 3000,
@@ -85,6 +86,7 @@ export class RoomGame {
     this.lastReactBroadcast = 0;
     this.prize = 0;
     this.championId = null;
+    this.duel = false; // v18: alive===2 at question start
   }
 
   /* ---------- helpers ---------- */
@@ -123,6 +125,8 @@ export class RoomGame {
         ? 0 : this.prize || CFG.prizePerPlayer * Math.max(this.seats.length, CFG.minPlayers),
       minPlayers: CFG.minPlayers, maxPlayers: CFG.maxPlayers,
       aliveCount: this.alive.size,
+      duel: !!this.duel && ["question", "reveal"].includes(this.phase),
+      difficulty: this.current ? this.current.difficulty : null,
       phaseEndsAt: this.phaseEndsAt || null,
       champion: this.championId ? (this.clients.get(this.championId) || {}).name || null : null,
       championId: this.championId
@@ -131,7 +135,8 @@ export class RoomGame {
       st.question = {
         round: this.round, q: this.current.q, choices: this.current.choices,
         category: this.current.category, difficulty: this.current.difficulty,
-        endsAt: this.current.endsAt, durationMs: this.current.durationMs
+        endsAt: this.current.endsAt, durationMs: this.current.durationMs,
+        aliveCount: this.alive.size, duel: !!this.duel
       };
       if (this.choices.has(c.id)) st.myChoice = this.choices.get(c.id);
       if (reveal) {
@@ -409,6 +414,7 @@ export class RoomGame {
     this.phase = "lobby";
     this.matchId++;
     this.round = 0;
+    this.duel = false;
     this.usedQ.clear();
     this.championId = null;
     this.alive = new Set(this.seats);
@@ -451,13 +457,15 @@ export class RoomGame {
     this.heldChat = [];
     this.reactions = { clap: 0, heart: 0, wow: 0, laugh: 0 };
     const durationMs = questionTimeMs(this.round);
+    this.duel = this.alive.size === 2;
     this.current = { ...this._pickQuestion(), durationMs, endsAt: this.now() + durationMs };
     this.phaseEndsAt = this.current.endsAt;
     // အဖြေမှန် မပါသော question message
     this._broadcast({
       type: "question", round: this.round, q: this.current.q, choices: this.current.choices,
       category: this.current.category, difficulty: this.current.difficulty,
-      endsAt: this.current.endsAt, durationMs, aliveCount: this.alive.size
+      endsAt: this.current.endsAt, durationMs, aliveCount: this.alive.size,
+      duel: this.duel
     });
     this._timer("phase", () => this._lockRound(), durationMs);
     this.broadcastState();
@@ -499,7 +507,11 @@ export class RoomGame {
     if (this.phase !== "question") return;
     this._clear("phase");
     this.phase = "reveal";
-    this.phaseEndsAt = this.now() + CFG.revealMs;
+    const aliveBefore = this.alive.size;
+    const duel = aliveBefore <= 2;
+    this.duel = duel;
+    const revealMs = duel ? CFG.duelRevealMs : CFG.revealMs;
+    this.phaseEndsAt = this.now() + revealMs;
     const correct = this.current.correct;
     const aliveIds = [...this.alive];
     const wrongIds = aliveIds.filter(id => this.choices.get(id) !== correct);
@@ -518,7 +530,8 @@ export class RoomGame {
     }
     this._broadcast({
       type: "reveal", round: this.round, correct, explanation: this.current.explanation,
-      eliminated, alive: [...this.alive], revive,
+      eliminated, alive: [...this.alive], aliveCount: this.alive.size, revive, duel,
+      endsAt: this.phaseEndsAt, durationMs: revealMs,
       choices: Object.fromEntries(this.choices),
       guess: this.guessSummary(), reactions: { ...this.reactions }
     });
@@ -535,10 +548,11 @@ export class RoomGame {
     this._timer("phase", () => {
       if (this.alive.size <= 1) this._finishMatch();
       else this._nextRound();
-    }, CFG.revealMs);
+    }, revealMs);
   }
   _finishMatch() {
     this.phase = "champion";
+    this.duel = false;
     this.phaseEndsAt = this.now() + CFG.championMs;
     const winnerId = [...this.alive][0] || null;
     this.championId = winnerId;
@@ -575,6 +589,7 @@ export class RoomGame {
     }
     this.seats = [];
     this.alive.clear();
+    this.duel = false;
     this.current = null;
     this.round = 0;
     this.prize = 0;

@@ -1,17 +1,17 @@
-/* ရွှေဉာဏ်စမ်း service worker v17 — shell cache, network-first navigation.
+/* ရွှေဉာဏ်စမ်း service worker v18 — shell cache, network-first navigation.
    GitHub Pages serves index.html/sw.js with max-age=600, so the page registers
    this worker with updateViaCache:"none" and checks for updates on load and
    whenever the tab becomes visible again (see assets/js/app.js). */
-const CACHE = "shwequiz-v17";
+const CACHE = "shwequiz-v18";
 const SHELL = ["./", "index.html",
-  "assets/css/app.css?v=17", "data/questions.js?v=17",
-  "assets/js/images.js?v=17", "assets/js/motion.js?v=17",
-  "assets/js/motion-player.js?v=17", "assets/js/preview.js?v=17",
-  "assets/js/config.js?v=17", "assets/js/bgm.js?v=17",
-  "assets/js/app.js?v=17", "assets/js/stage-world.js?v=17",
-  "assets/js/live.js?v=17", "assets/js/stage.js?v=17",
-  "assets/js/intro.js?v=17", "assets/js/audio-pack.js?v=17",
-  "manifest.webmanifest?v=17"];
+  "assets/css/app.css?v=18", "data/questions.js?v=18",
+  "assets/js/images.js?v=18", "assets/js/motion.js?v=18",
+  "assets/js/motion-player.js?v=18", "assets/js/preview.js?v=18",
+  "assets/js/config.js?v=18", "assets/js/bgm.js?v=18",
+  "assets/js/app.js?v=18", "assets/js/stage-world.js?v=18",
+  "assets/js/live.js?v=18", "assets/js/stage.js?v=18",
+  "assets/js/intro.js?v=18", "assets/js/audio-pack.js?v=18",
+  "manifest.webmanifest?v=18"];
 self.addEventListener("install", e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));
 });
