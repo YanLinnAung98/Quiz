@@ -1,7 +1,7 @@
 # ရွှေဉာဏ်စမ်း (ShweQuiz) — တည်ဆောက်ရေး Plan
 
 > Repo: https://github.com/YanLinnAung98/Quiz
-> အခြေအနေ: Phase ၁ Yan ဖုန်းမှာ OK ပြီး (2026-12-18)။ Phase ၂ online live ပြီး (Cloudflare deploy ပြီး)။ Cinematic motion (24fps frame sequence) + Live preview v2 (Shot ၆ ခု) ထည့်ပြီး — Yan ဖုန်းစစ်ဆေးမှု စောင့်ဆိုင်းဆဲ။
+> အခြေအနေ: Phase ၁ Yan ဖုန်းမှာ OK ပြီး (2026-12-18)။ Phase ၂ online live ပြီး (Cloudflare deploy ပြီး)။ Cinematic motion v1 ကို Yan ဖုန်းမှာ "အကုန်လုံး ထစ်တယ်" ဟု ငြင်းခဲ့သည် (2026-12-18)။ Motion v2 (single-pose micro-warp loop၊ 12/20fps even vsync hold၊ transform-only preview/arena) ပြင်ပြီး — Yan ဖုန်းစစ်ဆေးမှု စောင့်ဆိုင်းဆဲ၊ smooth ဟု မပြောသေးပါ။
 
 ## ၁။ Game အနှစ်ချုပ်
 

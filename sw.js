@@ -1,5 +1,5 @@
 /* ရွှေဉာဏ်စမ်း service worker — offline Solo အတွက် cache */
-const CACHE = "shwequiz-v4";
+const CACHE = "shwequiz-v5";
 const FILES = [
   "./",
   "index.html",

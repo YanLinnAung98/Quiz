@@ -292,11 +292,11 @@
         const seq = out ? "think"
           : V.phase === "reveal" && V.reveal && !V.reveal.revive && side === V.reveal.correct ? "celebrate"
           : V.phase === "question" ? "think" : "idle";
-        html += `<div class="p ${out ? "out" : ""} ${p.id === V.myId ? "me" : ""}" style="left:${s.x}%;top:${s.y}px">
+        html += `<div class="p ${out ? "out" : ""} ${p.id === V.myId ? "me" : ""}" data-pid="${esc(p.id)}" style="transform:translate3d(calc(${s.x}cqw - 22px),${s.y}px,0)">
           <img src="${charImg(p.char)}" alt="" data-motion="${esc(p.char || "taikpon")}:${seq}"><span class="nm">${esc(p.name)}${out ? " · ထွက်" : ""}</span></div>`;
       });
     });
-    const charsKey = V.phase + "|" + V.round + "|" + JSON.stringify(V.positions) + "|" +
+    const charsKey = V.phase + "|" + V.round + "|" +
       V.players.map(p => p.id + (p.alive ? 1 : 0)).join(",");
     if (renderLive._charsKey !== charsKey) {
       renderLive._charsKey = charsKey;
@@ -307,7 +307,10 @@
       const els = $$("#lvChars .p");
       const ordered = [];
       [-1, 0, 1].forEach(side => bySide[String(side)].forEach((p, idx) => ordered.push({ p, s: slot(side, idx, bySide[String(side)].length) })));
-      els.forEach((el, i) => { if (ordered[i]) { el.style.left = ordered[i].s.x + "%"; el.style.top = ordered[i].s.y + "px"; } });
+      const byPid = {}; ordered.forEach(o => { byPid[o.p.id] = o.s; });
+      els.forEach(el => { const s2 = byPid[el.dataset.pid];
+        if (s2) el.style.transform = `translate3d(calc(${s2.x}cqw - 22px),${s2.y}px,0)`; });
+      if (window.SQMotion) SQMotion.syncContainer($("#lvChars"));
     }
     // side buttons
     const canChoose = V.phase === "question" && iAmAlive();
@@ -378,12 +381,12 @@
       const leftMs = Math.max(0, (V.phaseEndsAt || 0) - Date.now());
       if (num) num.textContent = mm(sec == null ? 0 : sec) + " စက္ကန့်";
       if (fill) {
-        fill.style.width = Math.min(100, leftMs / total * 100) + "%";
+        fill.style.transform = "scaleX(" + Math.min(1, leftMs / total) + ")";
         fill.style.background = sec <= 3 ? "#e23a5a" : "linear-gradient(90deg,#f6c453,#e05a8a)";
       }
     } else if (num) {
       num.textContent = V.phase === "reveal" ? "အဖြေ ဖွင့်ပြနေသည်" : V.phase === "champion" ? "ပွဲပြီးပါပြီ" : "စောင့်ပါ";
-      if (fill) fill.style.width = "0%";
+      if (fill) fill.style.transform = "scaleX(0)";
     }
   }
 

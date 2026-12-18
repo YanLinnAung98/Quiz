@@ -52,8 +52,8 @@
     const speech = t => { const s = q(".pv2-speech"); s.textContent = t; s.classList.add("on"); };
     const TOTAL = 15000;
     const bar = q(".pv2-progress i");
-    bar.style.transition = `width ${TOTAL * speed}ms linear`;
-    requestAnimationFrame(() => { bar.style.width = "100%"; });
+    bar.style.transition = `transform ${TOTAL * speed}ms linear`;
+    requestAnimationFrame(() => { bar.style.transform = "scaleX(1)"; });
 
     /* Shot ၁ — မှောင်စင်၊ ဆိုင်းနဲ့ spotlight လင်း */
     caption("Shot ၁ · စင်မြင့် မီးလင်းလာပြီ");

@@ -1,15 +1,25 @@
 "use strict";
-/* ရွှေဉာဏ်စမ်း cinematic motion player
-   - Frame sequences (assets/js/motion.js) ကို 24fps "on ones" ဖြင့် ပြသည်
-   - Shared rAF clock တစ်ခု၊ screen ပေါ်မမြင်ရရင် pause လုပ်သည်
-   - Motion မရရင် မူလ static img ကို fallback အဖြစ် ထားသည်
-   - Character ကို PNG-transform မလုပ်ပါ — frame တစ်ခုချင်း ဆွဲပြခြင်းသာ */
+/* ရွှေဉာဏ်စမ်း motion player v2
+   Yan v1 ကို "အကုန်လုံး ထစ်တယ်" ဟု ငြင်းခဲ့သည်။ v2 ပြင်ဆင်ချက်များ —
+   - Loop fps များသည် 60Hz vsync နှင့် စားပြတ်သည် (12fps=5 vsync, 20fps=3 vsync)
+     frame hold ညီညာစေရန် accumulator ကို vsync timestamp ဖြင့် ချိန်သည်
+   - IntersectionObserver ဖြင့် မြင်ရသော canvas သာ ဆွဲသည် (offsetParent layout read မရှိ)
+   - တစ်� tick လျှင် canvas အများဆုံး ၈ ခုသာ ဆွဲသည်၊ tab ဖုံးထားရင် ရပ်သည်
+   - Sheet ကို လိုအပ်သော character အတွက်သာ decode လုပ်သည် (အကုန် ကြိုမဖွင့်)
+   - PNG-transform မသုံး — frame တစ်ခုချင်း ဆွဲပြခြင်းသာ */
 (function () {
   const DATA = window.SQ_MOTION || {};
-  const sheets = {};   // charId -> {img, ready}
-  const handles = new Map(); // canvas -> handle
-  let rafId = null, lastTick = 0;
-  const stats = { drawn: 0, uniqueFrames: 0, startedAt: 0, lastIndexByCanvas: new WeakMap() };
+  const sheets = {};
+  const handles = new Map();
+  const MAX_DRAW_PER_TICK = 8;
+  let rafId = null, lastNow = 0;
+  const stats = { drawn: 0, uniqueFrames: 0, startedAt: 0, intervals: [] };
+
+  const io = ("IntersectionObserver" in window)
+    ? new IntersectionObserver(entries => {
+        entries.forEach(e => { const h = handles.get(e.target); if (h) h.visible = e.isIntersecting; });
+      }, { rootMargin: "40px" })
+    : null;
 
   function loadSheet(charId) {
     if (sheets[charId]) return sheets[charId];
@@ -23,47 +33,56 @@
     sheets[charId] = entry;
     return entry;
   }
-  Object.keys(DATA).forEach(loadSheet);
 
-  function draw(h, now) {
+  function seqOf(h) {
+    const meta = DATA[h.charId];
+    return meta && (meta.seqs[h.seq] || meta.seqs.idle);
+  }
+  function startSeq(h, seq, now) {
+    h.seq = seq;
+    h.acc = 0; h.lastIdx = -1; h.drawnOnce = false;
+    h.frameMs = 1000 / ((seqOf(h) || {}).fps || 12);
+  }
+  function draw(h) {
     const entry = sheets[h.charId];
     if (!entry || !entry.ready) return;
-    const meta = entry.meta;
-    const seq = meta.seqs[h.seq] || meta.seqs.idle;
+    const meta = entry.meta, seq = seqOf(h);
     if (!seq) return;
-    const fps = seq.fps || 24;
-    const elapsed = (now - h.startedAt) / 1000;
-    let idx = Math.floor(elapsed * fps) + h.phase;
-    if (seq.loop) idx = idx % seq.n;
+    let idx = Math.floor(h.acc / h.frameMs) + h.phase;
+    if (seq.loop) idx %= seq.n;
     else if (idx >= seq.n) {
-      if (h.then && h.then !== h.seq) { setSeq(h.canvas, h.then); return; }
+      const then = h.then || seq.then;
+      if (then && then !== h.seq && meta.seqs[then]) { h.then = null; h.phase = 0; startSeq(h, then); return draw(h); }
       idx = seq.n - 1;
     }
     if (idx === h.lastIdx && h.drawnOnce) return;
     h.lastIdx = idx; h.drawnOnce = true;
-    const ctx = h.canvas.getContext("2d");
+    const ctx = h.ctx;
     ctx.clearRect(0, 0, h.canvas.width, h.canvas.height);
     ctx.drawImage(entry.img, idx * meta.fw, seq.row * meta.fh, meta.fw, meta.fh,
       0, 0, h.canvas.width, h.canvas.height);
-    stats.drawn++;
-    const prev = stats.lastIndexByCanvas.get(h.canvas);
-    const key = h.charId + ":" + h.seq + ":" + idx;
-    if (prev !== key) { stats.uniqueFrames++; stats.lastIndexByCanvas.set(h.canvas, key); }
+    stats.drawn++; stats.uniqueFrames++;
   }
   function tick(now) {
     rafId = requestAnimationFrame(tick);
-    lastTick = now; // frame index မပြောင်းရင် draw() က ကျော်သွားသည် — 24fps တိကျစေရန် throttle မလုပ်
+    if (!lastNow) { lastNow = now; return; }
+    let dt = now - lastNow; lastNow = now;
+    if (dt > 250) dt = 250; // tab ပြန်ပေါ်လာချိန် frame ခုန်မသွားစေရန်
+    if (stats.intervals.length < 600) stats.intervals.push(dt);
+    if (document.hidden) return;
+    let budget = MAX_DRAW_PER_TICK;
     handles.forEach(h => {
-      if (!h.canvas.isConnected) { handles.delete(h.canvas); return; }
-      if (h.canvas.offsetParent === null && h.canvas.style.display !== "block") return;
-      draw(h, now);
+      if (!h.canvas.isConnected) { if (io) io.unobserve(h.canvas); handles.delete(h.canvas); return; }
+      if (!h.visible) return;
+      h.acc += dt;
+      if (budget > 0) { budget--; draw(h); }
     });
   }
   function ensureClock() {
-    if (!rafId) { stats.startedAt = performance.now(); rafId = requestAnimationFrame(tick); }
+    if (!rafId) { stats.startedAt = performance.now(); lastNow = 0; rafId = requestAnimationFrame(tick); }
   }
+  document.addEventListener("visibilitychange", () => { lastNow = 0; });
 
-  /* img element နေရာမှာ canvas တပ် — img က fallback အဖြစ် DOM ထဲ ကျန်သည် */
   function mount(imgEl, charId, seq, opts) {
     opts = opts || {};
     if (!imgEl || !DATA[charId]) return null;
@@ -73,6 +92,7 @@
       else if (seq && existing.seq !== seq) setSeq(imgEl, seq, opts);
       return existing;
     }
+    loadSheet(charId);
     const meta = DATA[charId];
     const canvas = document.createElement("canvas");
     canvas.className = (imgEl.className ? imgEl.className + " " : "") + "motion-canvas";
@@ -86,15 +106,16 @@
     imgEl.insertAdjacentElement("afterend", canvas);
     imgEl.style.display = "none";
     imgEl.dataset.motionMounted = "1";
-    const handle = {
-      canvas, imgEl, charId, seq: seq || "idle", then: opts.then || null,
-      startedAt: performance.now(), phase: Math.floor(Math.random() * 12),
-      lastIdx: -1, drawnOnce: false
-    };
+    const handle = { canvas, ctx: canvas.getContext("2d", { alpha: true }), imgEl, charId,
+      seq: seq || "idle", then: opts.then || null, acc: 0, frameMs: 1000 / 12,
+      phase: Math.floor(Math.random() * 24), lastIdx: -1, drawnOnce: false, visible: true };
+    startSeq(handle, handle.seq);
+    handle.phase = Math.floor(Math.random() * 24);
     canvas._sqHandle = handle;
     handles.set(canvas, handle);
+    if (io) io.observe(canvas);
     ensureClock();
-    draw(handle, performance.now());
+    draw(handle);
     return handle;
   }
   function findHandle(el) {
@@ -106,13 +127,12 @@
   }
   function setSeq(el, seq, opts) {
     const h = findHandle(el);
-    if (!h) return false;
+    if (!h || !DATA[h.charId].seqs[seq]) return false;
     if (h.seq === seq && !(opts && opts.restart)) return true;
-    h.seq = seq;
     h.then = (opts && opts.then) || null;
-    h.startedAt = performance.now();
-    h.phase = 0; h.lastIdx = -1; h.drawnOnce = false;
-    draw(h, performance.now());
+    h.phase = 0;
+    startSeq(h, seq);
+    draw(h);
     return true;
   }
   function setChar(el, charId, seq) {
@@ -120,19 +140,19 @@
     if (!h || !DATA[charId]) return false;
     h.charId = charId;
     loadSheet(charId);
-    if (seq) h.seq = seq;
-    h.startedAt = performance.now(); h.lastIdx = -1; h.drawnOnce = false;
-    draw(h, performance.now());
+    h.phase = 0;
+    startSeq(h, seq || h.seq);
+    draw(h);
     return true;
   }
   function unmount(el) {
     const h = findHandle(el);
     if (!h) return;
+    if (io) io.unobserve(h.canvas);
     handles.delete(h.canvas);
     h.canvas.remove();
     if (h.imgEl) { h.imgEl.style.display = ""; delete h.imgEl.dataset.motionMounted; }
   }
-  /* container ထဲက [data-motion] element များကို mount လုပ်ပြီး မရှိတော့တာတွေ ရှင်း */
   function syncContainer(container) {
     if (!container) return;
     const wanted = new Set();
@@ -143,7 +163,8 @@
       if (!h) h = mount(el, charId, seq || "idle", { height: hgt });
       else {
         if (h.charId !== charId) setChar(el, charId, seq || "idle");
-        else if (seq && h.seq !== seq && h.seq !== "celebrate") setSeq(el, seq);
+        else if (seq && h.seq !== seq && h.seq !== "celebrate" &&
+                 !(h.seq === "thinkhold" && seq === "think")) setSeq(el, seq);
         if (hgt) { h.canvas.style.height = hgt + "px"; h.canvas.style.width = Math.round(hgt * DATA[charId].fw / DATA[charId].fh) + "px"; }
       }
       if (h) wanted.add(h.canvas);
@@ -155,11 +176,11 @@
   window.SQMotion = {
     mount, setSeq, setChar, unmount, syncContainer,
     available: charId => !!DATA[charId],
-    stats: () => ({
-      drawn: stats.drawn, uniqueFrames: stats.uniqueFrames,
+    stats: () => ({ drawn: stats.drawn, uniqueFrames: stats.uniqueFrames,
       seconds: stats.startedAt ? (performance.now() - stats.startedAt) / 1000 : 0,
-      activeCanvases: handles.size
-    }),
-    resetStats: () => { stats.drawn = 0; stats.uniqueFrames = 0; stats.startedAt = performance.now(); }
+      activeCanvases: handles.size,
+      visibleCanvases: [...handles.values()].filter(h => h.visible).length,
+      intervals: stats.intervals.slice() }),
+    resetStats: () => { stats.drawn = 0; stats.uniqueFrames = 0; stats.intervals = []; stats.startedAt = performance.now(); }
   };
 })();

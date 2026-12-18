@@ -7,7 +7,7 @@ Free plan ဖြင့် လည်ပတ်ရန် ဒီဇိုင်း�
 
 **Phase ၁ Yan ဖုန်းမှာ OK ပြီး။ Phase ၂ (Live survival show) online live ပြီး**
 (Cloudflare Worker deploy ပြီး၊ `assets/js/config.js` တွင် wss URL ထည့်ပြီး)။
-**Cinematic motion + Live preview v2** ထည့်ပြီး — character frame sequence
+**Motion v2 + Live preview v2** — v1 motion ကို Yan က "အကုန်လုံး ထစ်တယ်" ဟု ငြင်းခဲ့သဖြင့် loop များကို single-pose micro-warp ဖြင့် ပြန်လုပ်ထားသည် (ဖုန်းစစ်ဆေးမှု စောင့်ဆိုင်းဆဲ)။ Character frame sequence
 24fps (optical-flow in-between၊ ဆွဲထားသော pose မှ ဖြည့်စွက်ထားခြင်း) နှင့်
 Shot ၆ ခု preview sequence (`design/preview-v2.html` တွင် သီးသန့် ကြည့်နိုင်သည်)။
 Yan ဖုန်းစစ်ဆေးမှု စောင့်ဆိုင်းဆဲ။
