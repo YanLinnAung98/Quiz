@@ -1,0 +1,15 @@
+{
+  "name": "ရွှေဉာဏ်စမ်း · ShweQuiz",
+  "short_name": "ရွှေဉာဏ်စမ်း",
+  "description": "မြန်မာဘာသာ quiz show game",
+  "lang": "my",
+  "start_url": ".",
+  "scope": ".",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0d0b2e",
+  "theme_color": "#1b1748",
+  "icons": [
+    { "src": "assets/img/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}

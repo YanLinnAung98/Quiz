@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="my">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1b1748">
+<title>ရွှေဉာဏ်စမ်း · ShweQuiz</title>
+<meta name="description" content="မြန်မာဘာသာ quiz show game — တစ်ယောက်တည်း ကစားပါ၊ Live show ကြည့်ပါ၊ ချန်ပီယံဖြစ်ပါ။">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/svg+xml" href="assets/img/icon.svg">
+<link rel="apple-touch-icon" href="assets/img/icon.svg">
+<link rel="stylesheet" href="assets/css/app.css">
+</head>
+<body>
+<div class="phone" id="phone">
+<div class="spot l"></div><div class="spot r"></div>
+
+<!-- ဝင်ရောက်ရန် -->
+<section class="screen" id="s-login">
+  <div class="logo" style="margin-top:20px"><div class="t1">SHWE QUIZ</div><div class="t2">ရွှေဉာဏ်စမ်း</div><div class="t3">မြန်မြန်ဖြေ · မှန်မှန်ဖြေ · ချန်ပီယံဖြစ်</div></div>
+  <img data-img="host-wave" alt="" style="height:190px;object-fit:contain;margin:10px auto 0;display:block">
+  <button class="bigbtn gold" style="margin-top:14px" id="guestBtn">ဧည့်သည်အဖြစ် ချက်ချင်း ကစားမယ်</button>
+  <div class="orline">အကောင့်ရှိပြီးသားဆိုရင်</div>
+  <div class="field"><label for="loginName">အမည်</label><input id="loginName" placeholder="ကစားသူ အမည် ရိုက်ပါ" autocomplete="name"></div>
+  <div class="field"><label for="loginEmail">အီးမေးလ်</label><input id="loginEmail" type="email" placeholder="name@example.com" autocomplete="email"></div>
+  <div class="field"><label for="loginPass">စကားဝှက်</label><input id="loginPass" type="password" placeholder="••••••••" autocomplete="current-password"></div>
+  <button class="guestbtn" id="loginBtn">အကောင့်ဖြင့် ဝင်ရောက်မယ်</button>
+  <p class="sub" style="text-align:center;margin-top:14px">ဧည့်သည်အဖြစ် ကစားရင် တိုးတက်မှုကို ဒီဖုန်းထဲမှာ<br>သိမ်းထားပြီး နောက်မှ အကောင့်နဲ့ ဆက်ချိတ်နိုင်ပါတယ်</p>
+</section>
+
+<!-- ပင်မ -->
+<section class="screen" id="s-home">
+  <div class="top"><div class="avatar"><img id="homeAvatar" data-img="char-taikpon" alt=""></div>
+    <div><div class="pname" id="homeName">ဧည့်သည်</div><div class="psub" id="homeSub">အဆင့် ၁</div></div>
+    <div class="pill" id="homeCoins">◉ ၀</div></div>
+  <div class="logo"><div class="t1">SHWE QUIZ</div><div class="t2">ရွှေဉာဏ်စမ်း</div><div class="t3">မြန်မြန်ဖြေ · မှန်မှန်ဖြေ · ချန်ပီယံဖြစ်</div></div>
+  <div class="hero">
+    <div class="hrow">
+      <img class="hostimg" data-img="host-talk" alt="">
+      <div class="speech"><b>ရှင်သန်ဉာဏ်စမ်း LIVE</b><span class="soon-tag">မကြာမီ</span><br>ညတိုင်း ၇၊ ၈၊ ၉ နာရီမှာ ပွဲစပါမယ်။ ကစားသူ ၁၀ ယောက်၊ နောက်ဆုံးကျန်သူ ဆု ◉ ၅,၀၀၀ ရမယ်။</div>
+    </div>
+    <div class="showtime"><span>ည ၇ နာရီ</span><span class="next">ည ၈ နာရီ · နောက်ပွဲ</span><span>ည ၉ နာရီ</span></div>
+    <div class="hbtns"><button class="join" data-go="lobby">စင်မြင့် ကြည့်မယ်</button><button class="watchb" data-go="live">Live အစမ်းကြည့်</button></div>
+  </div>
+  <button class="mode m1" data-go="solo"><span class="ic"><svg width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-6 8-6s8 2 8 6"/></svg></span><span><h3>တစ်ယောက်တည်း</h3><p>အမျိုးအစားရွေး · မေးခွန်း ၁၀ ခု · offline ရသည်</p></span><span class="go">›</span></button>
+  <button class="mode m2" data-go="friends"><span class="ic"><svg width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.5 3-5 6.5-5s6.5 1.5 6.5 5M16 5.5a3.5 3.5 0 0 1 0 6"/></svg></span><span><h3>သူငယ်ချင်းနဲ့ ပြိုင်<span class="soon-tag">မကြာမီ</span></h3><p>ရှာဖွေ · စိန်ခေါ် · အခန်းဖွင့်</p></span><span class="go">›</span></button>
+  <button class="mode m3" data-go="tour"><span class="ic"><svg width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><path d="M7 4h10v5a5 5 0 0 1-10 0V4zM7 5H4a3 3 0 0 0 3 4M17 5h3a3 3 0 0 1-3 4M12 14v3M8.5 21h7"/></svg></span><span><h3>ပြိုင်ပွဲကြီး<span class="soon-tag">မကြာမီ</span></h3><p>အပတ်စဉ် · ဆုကြီး ◉ ၁၀,၀၀၀</p></span><span class="go">›</span></button>
+  <div class="banner"><div><b>နေ့စဉ်ဆု</b><span id="homeDailySub">နေ့တိုင်း ဝင်ပြီး coin ဆုယူပါ</span></div><button data-go="daily">ယူမယ်</button></div>
+  <div class="sec">အမျိုးအစားများ</div>
+  <div class="cats" id="homeCats"></div>
+</section>
+
+<!-- Solo ရွေးချယ် -->
+<section class="screen" id="s-solo">
+  <div class="top"><button class="backbtn" data-go="home">‹ ပြန်</button><div><h1 class="pg">တစ်ယောက်တည်း ကစားမယ်</h1></div></div>
+  <p class="sub" style="margin-top:6px">အမျိုးအစားနဲ့ ခက်ခဲမှုအဆင့် ရွေးပါ။ အမျိုးအစားတစ်ခုတည်းမှာ မေးခွန်း ၆ ခုရှိလို့ ၁၀ ခုရွေးရင် ကျန်တာ တခြားအမျိုးအစားက ဖြည့်ပေးပါမယ်။</p>
+  <div class="sec" style="margin-top:2px">အမျိုးအစား</div>
+  <div class="cats" id="soloCats"></div>
+  <div class="sec">ခက်ခဲမှုအဆင့်</div>
+  <div class="chips" id="soloDiff">
+    <button data-diff="easy">လွယ်</button><button data-diff="medium" class="sel">အလယ်အလတ်</button><button data-diff="hard">ခက်</button><button data-diff="all">အားလုံး</button>
+  </div>
+  <div class="sec">မေးခွန်းအရေအတွက်</div>
+  <div class="chips" id="soloCount">
+    <button data-count="5">၅ ခု</button><button data-count="10" class="sel">၁၀ ခု</button>
+  </div>
+  <div class="banner"><div><b>အကောင်းဆုံး မှတ်တမ်း</b><span id="soloBest">မကစားရသေးပါ</span></div></div>
+  <div class="banner"><div><b>အကူအညီကတ်များ</b><span id="soloLifelines">၅၀:၅၀ · အချိန်တိုး</span></div><button data-go="shop">ဆိုင်</button></div>
+  <button class="bigbtn" id="startSoloBtn" style="margin-top:16px">ကစားမယ် စတင်ပါ</button>
+</section>
+
+<!-- မေးခွန်း -->
+<section class="screen" id="s-quiz">
+  <div class="qhead">
+    <div class="vs"><span class="av"><img id="quizAvatar" data-img="char-taikpon" alt=""></span><span><b id="quizName">ဧည့်သည်</b><span id="quizScore">၀ မှတ်</span></span></div>
+    <button class="backbtn" id="quitQuizBtn">ထွက်</button>
+  </div>
+  <div class="timer" id="quizTimer"><i id="quizTimerNum">၁၅</i></div>
+  <div class="qmeta" id="quizMeta">မေးခွန်း ၁ / ၁၀ · မြန်မြန်ဖြေရင် အမှတ်ပိုရမယ်</div>
+  <div class="qcard"><div class="cat2" id="quizCat">မြန်မာ့သမိုင်း</div><h2 id="quizQ"></h2></div>
+  <div class="ans" id="quizAns"></div>
+  <div id="fb"></div>
+  <div class="explain" id="quizExplain"><button class="rep" id="reportBtn">မေးခွန်းမှား report</button><b>ရှင်းပြချက်</b> · <span id="quizExplainText"></span></div>
+  <div class="life">
+    <button id="life5050">၅၀ : ၅၀</button>
+    <button id="lifeTime">အချိန်တိုး +၅ စက္ကန့်</button>
+  </div>
+  <button class="nextbtn" id="nextQBtn">နောက်မေးခွန်း ›</button>
+</section>
+
+<!-- ရလဒ် -->
+<section class="screen" id="s-result">
+  <div class="trophy"><svg width="46" height="46" viewBox="0 0 24 24" fill="none" stroke="#3a2403" stroke-width="1.8"><path d="M7 4h10v5a5 5 0 0 1-10 0V4zM7 5H4a3 3 0 0 0 3 4M17 5h3a3 3 0 0 1-3 4M12 14v3M8.5 21h7M10 17h4l.7 4H9.3L10 17z"/></svg></div>
+  <div class="winname" id="resultTitle">ကောင်းပါတယ်</div>
+  <div class="winsub" id="resultSub">တစ်ယောက်တည်း ကစားပွဲ ပြီးပါပြီ</div>
+  <img class="result-char" id="resultChar" data-img="char-taikpon" alt="">
+  <div class="stats">
+    <div class="stat"><b id="resultCorrect">၀/၁၀</b><span>အဖြေမှန်</span></div>
+    <div class="stat"><b id="resultCoins">+၀</b><span>ဆုငွေ ◉</span></div>
+    <div class="stat"><b id="resultXp">+၀</b><span>အတွေ့အကြုံ</span></div>
+  </div>
+  <div class="speech" style="margin-top:12px;text-align:center" id="resultSpeech">နောက်တစ်ပွဲ ထပ်ကြိုးစားကြည့်ပါ။</div>
+  <button class="bigbtn gold" id="playAgainBtn" style="margin-top:14px">နောက်တစ်ပွဲ ထပ်ကစားမယ်</button>
+  <button class="guestbtn" id="shareBtn">ရလဒ်ကို မျှဝေမယ်</button>
+  <button class="guestbtn" data-go="home">ပင်မသို့ ပြန်မယ်</button>
+</section>
+
+<!-- Lobby (Phase ၂ အစမ်း) -->
+<section class="screen" id="s-lobby">
+  <div class="top"><span class="live">LIVE</span><div><div class="pname">ရှင်သန်ဉာဏ်စမ်း</div><div class="psub">စင်မြင့်အစမ်းကြည့် · ဆု ◉ ၅,၀၀၀</div></div><div class="pill">မကြာမီ</div></div>
+  <div class="stage"><div class="beam l"></div><div class="beam r"></div>
+    <div class="sign"><b>ရှင်သန်ဉာဏ်စမ်း</b><span>LIVE SHOW</span></div>
+    <div class="hostrow">
+      <img data-img="host-wave" alt="">
+      <div class="speech">ကစားသူတွေ စင်ပေါ် တက်လာကြပါပြီ။ Live ပွဲတွေ မကြာမီ စတင်ပါမယ်၊ အခုတော့ စင်မြင့်ပုံစံကို အစမ်းကြည့်ထားပါ။</div>
+    </div>
+    <div class="podiums back" id="podBack"></div>
+    <div class="podiums" id="podFront"></div>
+    <div class="floor"></div>
+  </div>
+  <div class="count">ပွဲချိန်များ · ည ၇ နာရီ · ည ၈ နာရီ · ည ၉ နာရီ<br><b>မကြာမီ စတင်မည်</b></div>
+  <div class="banner"><div><b>တန်းစီစနစ် မကြာမီ လာမည်</b><span>အခုအချိန်မှာ တစ်ယောက်တည်း ကစားပြီး လေ့ကျင့်ထားပါ</span></div><button data-go="solo">ကစားမယ်</button></div>
+  <button class="bigbtn pink" data-go="live" style="margin-top:14px">Live အစမ်းကြည့်မယ်</button>
+</section>
+
+<!-- Live (Phase ၂ အစမ်း) -->
+<section class="screen" id="s-live">
+  <div class="top"><span class="live">LIVE</span><div><div class="pname">ရှင်သန်ဉာဏ်စမ်း</div><div class="psub">အစမ်းပြသမှု · တကယ့်ပွဲ မကြာမီ</div></div><div class="pill">မကြာမီ</div></div>
+  <div class="speech" style="margin-top:11px">မေးခွန်းလာရင် မှန်တယ်ထင်တဲ့ဘက်ကို ရွှေ့ရပါမယ်။ မှားတဲ့ဘက်က လူတွေ ထွက်ရပြီး နောက်ဆုံးကျန်သူ ချန်ပီယံ ဖြစ်ပါမယ်။</div>
+  <div class="qcard" style="padding:13px"><div class="cat2">မြန်မာ့သမိုင်း · အလယ်အလတ်</div><h2 style="font-size:16.5px">ပုဂံခေတ်ကို စတင်တည်ထောင်ခဲ့သော မင်းမှာ မည်သူနည်း။</h2></div>
+  <div class="arena">
+    <div class="zone L"><div class="zlab"><b>က · ကျန်စစ်သား</b></div></div>
+    <div class="zone R"><div class="zlab"><b>ခ · အနော်ရထာ</b></div></div>
+    <div class="mid"></div>
+    <div id="arenaChars"></div>
+  </div>
+  <div class="sec" style="margin-bottom:2px">ကြည့်ရှုသူများ ခန့်မှန်းချက် (အစမ်းပုံစံ)</div>
+  <div class="poll"><div class="pl" style="width:38%">က · ၃၈%</div><div class="pr" style="width:62%">ခ · ၆၂%</div></div>
+  <div class="chatbox"><span class="sys">Room chat နှင့် ခန့်မှန်းချက်များ မကြာမီ လာမည်</span><br>တကယ့်ပွဲမှာ ကြည့်ရှုသူတွေ chat ပြောပြီး အဖြေ ခန့်မှန်းကစားနိုင်ပါမယ်။</div>
+  <button class="bigbtn" data-go="solo" style="margin-top:14px">အခုတော့ တစ်ယောက်တည်း ကစားမယ်</button>
+</section>
+
+<!-- သူငယ်ချင်း (Phase ၃) -->
+<section class="screen" id="s-friends">
+  <h1 class="pg">သူငယ်ချင်းများ<span class="soon-tag">မကြာမီ</span></h1>
+  <p class="sub">အမည် သို့မဟုတ် ID နဲ့ ရှာပြီး စိန်ခေါ်တဲ့စနစ် မကြာမီ လာပါမယ်။ အခုတော့ ကိုယ့်အခန်းကုဒ်ကို မှတ်ထားပါ။</p>
+  <div class="search"><input id="friendSearch" placeholder="အမည် / ID ရိုက်ရှာပါ"><button id="friendSearchBtn">ရှာမယ်</button></div>
+  <div class="roomcode"><b id="roomCode">QZ-0000</b><span>ကျွန်တော့်အခန်းကုဒ် · သူငယ်ချင်းကို ပို့ပေးရန်</span></div>
+  <div class="sec">မကြာမီ ရလာမယ့်အရာများ</div>
+  <div class="row"><span><b>သူငယ်ချင်း ရှာဖွေ/ထည့်သွင်းခြင်း</b><span>အကောင့်စနစ်နဲ့အတူ လာမည်</span></span><span class="sc">မကြာမီ</span></div>
+  <div class="row"><span><b>စိန်ခေါ်မှု ပို့ခြင်း</b><span>အားတဲ့အချိန် ပြန်ဖြေနိုင်တဲ့ ပုံစံ အရင်</span></span><span class="sc">မကြာမီ</span></div>
+  <div class="row"><span><b>တိုက်ရိုက် ၁ ယောက် ၁ ယောက် ပွဲ</b><span>နောက်အဆင့်မှာ ထည့်မည်</span></span><span class="sc">မကြာမီ</span></div>
+  <button class="bigbtn" data-go="solo" style="margin-top:16px">တစ်ယောက်တည်း ကစားမယ်</button>
+</section>
+
+<!-- ပြိုင်ပွဲ (Phase ၃) -->
+<section class="screen" id="s-tour">
+  <h1 class="pg">အပတ်စဉ် ပြိုင်ပွဲကြီး<span class="soon-tag">မကြာမီ</span></h1>
+  <p class="sub">ဆုစုစုပေါင်း ◉ ၁၀,၀၀၀ · ပြိုင်ပွဲစနစ် မကြာမီ လာပါမယ်။ အောက်ကပုံစံက အစမ်းပြသမှုသာ ဖြစ်သည်။</p>
+  <div class="podium">
+    <div class="pod"><img data-img="char-modern" alt=""><b>နမူနာ</b><span>၈,၄၂၀</span><div class="base" style="height:42px;background:linear-gradient(180deg,#9aa3cc,#5d6699)">၂</div></div>
+    <div class="pod"><img data-img="char-acheik" alt=""><b>နမူနာ</b><span>၉,၁၅၀</span><div class="base" style="height:60px;background:linear-gradient(180deg,#f6c453,#c47f1d);color:#3a2403">၁</div></div>
+    <div class="pod"><img data-img="char-shan" alt=""><b>နမူနာ</b><span>၇,၉၈၀</span><div class="base" style="height:32px;background:linear-gradient(180deg,#c98a5a,#8a5a34)">၃</div></div>
+  </div>
+  <div class="count">ဝင်ကြေး ◉ ၁၀၀ · တနင်္ဂနွေ ည ၈ နာရီ ပိတ်မည်<br><b>မကြာမီ စတင်မည်</b></div>
+  <div class="banner"><div><b>အခုတော့ လေ့ကျင့်ထားပါ</b><span>တစ်ယောက်တည်း ကစားပြီး coin နဲ့ အတွေ့အကြုံ စုထားပါ</span></div><button data-go="solo">ကစားမယ်</button></div>
+</section>
+
+<!-- ဆိုင် -->
+<section class="screen" id="s-shop">
+  <div class="top"><div><h1 class="pg">ဆိုင်</h1><p class="sub" style="margin:0">coin နှင့် ပစ္စည်းများ</p></div><div class="pill" id="shopCoins">◉ ၀</div></div>
+  <div class="sec">Coin ထုပ်များ<span class="soon-tag">မကြာမီ</span></div>
+  <div class="shopgrid" id="coinPacks"></div>
+  <p class="sub" style="text-align:center;margin-top:10px">ငွေပေးချေမှုစနစ် မကြာမီ လာမည် —<br>KBZPay / WavePay ဖြင့် လက်ခံပြီး admin က စစ်ဆေးအတည်ပြုပေးမည်</p>
+  <div class="sec">အကူအညီ ပစ္စည်းများ (Solo သာ)</div>
+  <div id="lifelineShop"></div>
+  <div class="sec">Character အလှဆင်ပစ္စည်းများ</div>
+  <div class="trybox">
+    <div class="tryframe" id="tryFrame"><div class="spark" id="trySpark" style="display:none"></div><img id="tryChar" data-img="char-taikpon" alt=""></div>
+    <div class="tryinfo"><b id="tryName">စမ်းဝတ်ကြည့်ရန် ပစ္စည်းရွေးပါ</b><span id="tryDesc">အောက်က ပစ္စည်းတစ်ခုကို နှိပ်ရင် ကိုယ့် character ပေါ်မှာ စမ်းပြပေးပါမယ်။</span></div>
+  </div>
+  <div id="cosmeticShop"></div>
+  <div class="fair"><b>အလှဆင်ပစ္စည်းများ</b> · ဝယ်ခင် စမ်းဝတ်ကြည့်နိုင်ပြီး ဝယ်ပြီးရင် အိတ်ထဲမှာ သိမ်းထားကာ အချိန်မရွေး လဲဝတ်နိုင်ပါတယ်။ အလှအပအတွက်သာ ဖြစ်ပြီး ကစားရာမှာ အသာစီး မရပါ။</div>
+  <div class="fair"><b>တရားမျှတမှု စည်းကမ်း</b> · အကူအညီကတ်များကို Solo မှာသာ သုံးနိုင်ပြီး Live ပွဲနှင့် ပြိုင်ပွဲမှာ သုံးခွင့်မရှိပါ။ ပိုက်ဆံနဲ့ အနိုင်ဝယ်လို့ မရပါ။</div>
+</section>
+
+<!-- နေ့စဉ်ဆု -->
+<section class="screen" id="s-daily">
+  <h1 class="pg">နေ့စဉ်ဆု</h1><p class="sub" id="dailySub">နေ့တိုင်း ဝင်ပြီး ဆုယူပါ</p>
+  <div class="rewards" id="dailyRewards"></div>
+  <button class="bigbtn gold" id="claimDailyBtn" style="margin-top:14px">ဒီနေ့ဆု ယူမယ်</button>
+  <div class="sec">ဒီနေ့ တာဝန်များ</div>
+  <div id="missions"></div>
+</section>
+
+<!-- အဆင့်ဇယား -->
+<section class="screen" id="s-board">
+  <h1 class="pg">အဆင့်ဇယား</h1><p class="sub">အမှတ်အများဆုံး ကစားသူများ · နမူနာစာရင်း (online စနစ် မကြာမီ)</p>
+  <div class="chips" id="boardTabs"><button class="sel" data-board="week">ဒီအပတ်</button><button data-board="month">တစ်လလုံး</button><button data-board="friends">သူငယ်ချင်းများ</button></div>
+  <div id="boardList" style="margin-top:6px"></div>
+  <div class="banner"><div><b>ကိုယ့်အမှတ် တက်လာအောင်</b><span>တစ်ယောက်တည်း ကစားပြီး အမှတ်စုပါ</span></div><button data-go="solo">ကစားမယ်</button></div>
+</section>
+
+<!-- ပရိုဖိုင် -->
+<section class="screen" id="s-profile">
+  <div class="top"><div class="avatar" style="width:54px;height:54px"><img id="profileAvatar" data-img="char-taikpon" alt="" style="height:52px"></div>
+    <div><div class="pname" style="font-size:17px" id="profileName">ဧည့်သည်</div><div class="psub" id="profileSub">ID QZ-0000 · အဆင့် ၁</div></div>
+    <div class="pill" id="profileCoins">◉ ၀</div></div>
+  <div class="stats">
+    <div class="stat"><b id="statGames">၀</b><span>ကစားပွဲ</span></div>
+    <div class="stat"><b id="statAcc">၀%</b><span>အဖြေမှန်နှုန်း</span></div>
+    <div class="stat"><b id="statBest">၀</b><span>အကောင်းဆုံး မှတ်</span></div>
+  </div>
+  <div class="sec">ကျွန်တော့် character ရွေးပါ</div>
+  <div class="chars" id="charSelect"></div>
+  <div class="sec">အမည်ပြောင်းရန်</div>
+  <div class="search"><input id="nameInput" placeholder="အမည်အသစ် ရိုက်ပါ" maxlength="24"><button id="saveNameBtn">သိမ်းမယ်</button></div>
+  <div class="sec">ဆက်တင်များ</div>
+  <button class="row" id="soundRow"><span><b>အသံ</b><span>ဂီတနှင့် အသံအကျိုးသက်ရောက်မှု</span></span><span class="sc" id="soundState">ဖွင့်ထား</span></button>
+  <button class="row" id="notifRow"><span><b>အကြောင်းကြားစာ</b><span>ပွဲစချိန် သတိပေးရန်</span></span><span class="sc" id="notifState">ဖွင့်ထား</span></button>
+  <div class="row"><span><b>ဘာသာစကား</b><span>မြန်မာ</span></span><span class="sc">›</span></div>
+  <button class="guestbtn" id="logoutBtn">ထွက်မယ် (တိုးတက်မှု သိမ်းထားမည်)</button>
+</section>
+
+<nav class="nav" id="mainNav" style="display:none">
+  <button data-nav="home"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 11l9-8 9 8M5 10v10h5v-6h4v6h5V10"/></svg>ပင်မ</button>
+  <button data-nav="live"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M5.6 5.6a9 9 0 0 0 0 12.8M18.4 5.6a9 9 0 0 1 0 12.8M8.5 8.5a5 5 0 0 0 0 7M15.5 8.5a5 5 0 0 1 0 7"/></svg>Live</button>
+  <button data-nav="friends"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.5 3-5 6.5-5s6.5 1.5 6.5 5M16 5.5a3.5 3.5 0 0 1 0 6"/></svg>သူငယ်ချင်း</button>
+  <button data-nav="tour"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M7 4h10v5a5 5 0 0 1-10 0V4zM7 5H4a3 3 0 0 0 3 4M17 5h3a3 3 0 0 1-3 4M12 14v3M8.5 21h7"/></svg>ပြိုင်ပွဲ</button>
+  <button data-nav="profile"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-6 8-6s8 2 8 6"/></svg>ပရိုဖိုင်</button>
+</nav>
+<div class="toast" id="toast"></div>
+</div>
+<script src="data/questions.js"></script>
+<script src="assets/js/images.js"></script>
+<script>document.querySelectorAll("[data-img]").forEach(function(el){var s=window.SQ_IMG&&SQ_IMG[el.getAttribute("data-img")];if(s)el.src=s;});</script>
+<script src="assets/js/app.js"></script>
+</body>
+</html>
