@@ -23,6 +23,25 @@ const COSMETICS = [
   { id: "outfit-thingyan", name: "သင်္ကြန် ဝတ်စုံ အထူး", desc: "ရာသီအလိုက် ဝတ်စုံ — မကြာမီ ပုံအသစ် လာမည်", price: 800, kind: "sparkle" },
   { id: "victory-dance", name: "အောင်ပွဲခံ အက animation", desc: "နိုင်တဲ့အခါ အထူးအောင်ပွဲခံ လှုပ်ရှားမှု — မကြာမီ", price: 700, kind: "sparkle" }
 ];
+/* Live Show profile pose ဆိုင် (live show အပြင် ဝယ်ရန်) — အလှအပအတွက်သာ */
+const POSES = [
+  { id: "wave", name: "လက်ဝှေ့ယမ်း", seq: "idle", price: 0 },
+  { id: "celebrate", name: "အောင်ပွဲခံ", seq: "celebrate", price: 500 },
+  { id: "think", name: "စဉ်းစား", seq: "think", price: 500 }
+];
+const POSE_FRAMES = [
+  { id: "gold", name: "ရွှေဘောင်", price: 0 },
+  { id: "teal", name: "ကျောက်စိမ်းဘောင်", price: 300 },
+  { id: "pink", name: "ပန်းရောင်ဘောင်", price: 300 },
+  { id: "violet", name: "ခရမ်းဘောင်", price: 400 },
+  { id: "rainbow", name: "သက်တံ့ဘောင်", price: 800 }
+];
+const POSE_BGS = [
+  { id: "indigo", name: "စင်မြင့် ခရမ်းပြာ", price: 0 },
+  { id: "sunset", name: "နေဝင်ရောင်", price: 300 },
+  { id: "jade", name: "ကျောက်စိမ်း ည", price: 300 },
+  { id: "royal", name: "ရွှေနန်းတော်", price: 600 }
+];
 const DAILY_REWARDS = [100, 150, 200, 300, 400, 500, 1000];
 const COIN_PACKS = [
   { amt: 500, label: "အစမ်းထုပ်", price: "၁,၀၀၀ ကျပ်", hot: false },
@@ -40,6 +59,9 @@ function defaultState() {
     coins: 500, xp: 0, games: 0, correctTotal: 0, answeredTotal: 0, bestScore: 0,
     lifelines: { fifty: 1, time: 1 },
     ownedCosmetics: [], equippedCosmetic: null,
+    ownedPoses: ["wave"], equippedPose: "wave",
+    ownedFrames: ["gold"], equippedFrame: "gold",
+    ownedBgs: ["indigo"], equippedBg: "indigo",
     daily: { lastClaim: null, streakDay: 0 },
     missions: { date: yangonToday(), games: 0, correct: 0, claimed: [] },
     reported: [], sound: true, notif: true,
@@ -50,6 +72,28 @@ let S;
 try { S = Object.assign(defaultState(), JSON.parse(localStorage.getItem("shwequiz-v1") || "{}")); }
 catch (e) { S = defaultState(); }
 S.lifelines = Object.assign({ fifty: 1, time: 1 }, S.lifelines);
+if (!Array.isArray(S.ownedPoses) || !S.ownedPoses.length) S.ownedPoses = ["wave"];
+if (!Array.isArray(S.ownedFrames) || !S.ownedFrames.length) S.ownedFrames = ["gold"];
+if (!Array.isArray(S.ownedBgs) || !S.ownedBgs.length) S.ownedBgs = ["indigo"];
+if (!POSES.some(x => x.id === S.equippedPose)) S.equippedPose = "wave";
+if (!POSE_FRAMES.some(x => x.id === S.equippedFrame)) S.equippedFrame = "gold";
+if (!POSE_BGS.some(x => x.id === S.equippedBg)) S.equippedBg = "indigo";
+/* pose/frame/bg ကို server cosmetic field (30 chars) ထဲ compact code အဖြစ် ပို့သည် */
+function poseCode() {
+  const pi = Math.max(0, POSES.findIndex(x => x.id === S.equippedPose));
+  const fi = Math.max(0, POSE_FRAMES.findIndex(x => x.id === S.equippedFrame));
+  const bi = Math.max(0, POSE_BGS.findIndex(x => x.id === S.equippedBg));
+  return "p" + pi + "f" + fi + "b" + bi;
+}
+function parsePoseCode(code) {
+  const m = /^p(\d)f(\d)b(\d)$/.exec(String(code || ""));
+  if (!m) return { pose: POSES[0], frame: POSE_FRAMES[0], bg: POSE_BGS[0] };
+  return {
+    pose: POSES[Math.min(+m[1], POSES.length - 1)],
+    frame: POSE_FRAMES[Math.min(+m[2], POSE_FRAMES.length - 1)],
+    bg: POSE_BGS[Math.min(+m[3], POSE_BGS.length - 1)]
+  };
+}
 S.daily = Object.assign({ lastClaim: null, streakDay: 0 }, S.daily);
 S.missions = Object.assign({ date: yangonToday(), games: 0, correct: 0, claimed: [] }, S.missions);
 if (S.missions.date !== yangonToday()) S.missions = { date: yangonToday(), games: 0, correct: 0, claimed: [] };
@@ -83,7 +127,7 @@ let current = "login";
 function go(name) {
   current = name;
   $$(".screen").forEach(s => s.classList.toggle("on", s.id === "s-" + name));
-  $("#mainNav").style.display = name === "login" ? "none" : "flex";
+  $("#mainNav").style.display = ["login", "lobby", "live"].includes(name) ? "none" : "flex";
   $$("#mainNav button").forEach(b => b.classList.toggle("on", NAV_SCREENS[name] === b.dataset.nav));
   const scr = $("#s-" + name); if (scr) scr.scrollTop = 0;
   if (name !== "quiz") stopTimer();
@@ -117,6 +161,8 @@ function renderAll() {
     ? "ဒီနေ့ဆု ယူပြီးပါပြီ · ဆက်တိုက် " + mm(S.daily.streakDay) + " ရက်"
     : "ဒီနေ့ဆု မယူရသေးပါ · နှိပ်ပြီး ယူပါ";
   renderChars(); renderDaily(); renderMissions(); renderShop(); renderBoard();
+  const muteBtn = $("#lvMuteBtn");
+  if (muteBtn) muteBtn.textContent = S.sound ? "အသံ ဖွင့်" : "အသံ ပိတ်";
   if (window.SQ_LIVE && SQ_LIVE.onRender) SQ_LIVE.onRender();
   applyMotion();
 }
@@ -387,6 +433,69 @@ function renderShop() {
     toast(S.equippedCosmetic ? c.name + " လဲဝတ်ထားပါပြီ" : c.name + " ချွတ်ထားပါပြီ");
   });
   drawTry();
+  renderPoseShop();
+}
+let poseTab = "pose", tryPose = null, tryFrame = null, tryBg = null;
+function renderPoseShop() {
+  const grid = $("#poseGrid"); if (!grid) return;
+  $$("#poseTabs button").forEach(b => {
+    b.classList.toggle("sel", b.dataset.ptab === poseTab);
+    b.onclick = () => { poseTab = b.dataset.ptab; renderPoseShop(); };
+  });
+  const ch = myChar();
+  const selPose = tryPose || POSES.find(x => x.id === S.equippedPose) || POSES[0];
+  const selFrame = tryFrame || POSE_FRAMES.find(x => x.id === S.equippedFrame) || POSE_FRAMES[0];
+  const selBg = tryBg || POSE_BGS.find(x => x.id === S.equippedBg) || POSE_BGS[0];
+  const prev = $("#posePreview");
+  prev.className = "pose-preview bg-" + selBg.id + " f-" + selFrame.id;
+  const pimg = $("#posePreviewImg");
+  pimg.src = ch.img;
+  pimg.dataset.motion = S.character + ":" + selPose.seq;
+  pimg.dataset.motionH = "190";
+  if (window.SQMotion) SQMotion.syncContainer(prev);
+  $("#posePreviewName").textContent = S.name;
+  $("#posePreviewTag").textContent =
+    (S.equippedPose === selPose.id && S.equippedFrame === selFrame.id && S.equippedBg === selBg.id)
+      ? "တပ်ထားသည်" : "စမ်းကြည့်နေသည်";
+  const sets = {
+    pose: { items: POSES, owned: S.ownedPoses, equipped: S.equippedPose,
+      thumb: it => `<img src="${ch.img}" alt="" data-motion="${S.character}:${it.seq}" data-motion-h="120">` },
+    frame: { items: POSE_FRAMES, owned: S.ownedFrames, equipped: S.equippedFrame,
+      thumb: it => `<span class="pose-thumb-frame f-${it.id}"><img src="${ch.img}" alt=""></span>` },
+    bg: { items: POSE_BGS, owned: S.ownedBgs, equipped: S.equippedBg,
+      thumb: it => `<span class="pose-thumb-bg bg-${it.id}"><img src="${ch.img}" alt=""></span>` }
+  };
+  const set = sets[poseTab];
+  grid.innerHTML = set.items.map(it => {
+    const owned = set.owned.includes(it.id), equipped = set.equipped === it.id;
+    const btn = equipped ? "တပ်ထားသည်" : owned ? "တပ်မယ်" : "◉ " + mmNum(it.price);
+    return `<div class="pose-item ${equipped ? "sel" : ""}" data-pose-item="${it.id}">
+      <div class="pose-ph">${set.thumb(it)}</div>
+      <div class="pose-pn">${it.name}</div>
+      <button class="pose-buy ${equipped ? "own" : ""}" data-pose-buy="${it.id}">${btn}</button></div>`;
+  }).join("");
+  if (window.SQMotion) SQMotion.syncContainer(grid);
+  const applyTry = id => {
+    if (poseTab === "pose") tryPose = POSES.find(x => x.id === id);
+    else if (poseTab === "frame") tryFrame = POSE_FRAMES.find(x => x.id === id);
+    else tryBg = POSE_BGS.find(x => x.id === id);
+  };
+  $$("#poseGrid [data-pose-item]").forEach(el => el.onclick = () => { applyTry(el.dataset.poseItem); renderPoseShop(); });
+  $$("#poseGrid [data-pose-buy]").forEach(b => b.onclick = ev => {
+    ev.stopPropagation();
+    const id = b.dataset.poseBuy;
+    applyTry(id);
+    const ownedKey = poseTab === "pose" ? "ownedPoses" : poseTab === "frame" ? "ownedFrames" : "ownedBgs";
+    const equipKey = poseTab === "pose" ? "equippedPose" : poseTab === "frame" ? "equippedFrame" : "equippedBg";
+    const item = set.items.find(x => x.id === id);
+    if (!S[ownedKey].includes(id)) {
+      if (S.coins < item.price) { toast("coin မလုံလောက်ပါ — စမ်းပြထားပါတယ်"); renderPoseShop(); return; }
+      S.coins -= item.price; S[ownedKey].push(id);
+      toast(item.name + " ဝယ်ပြီးပါပြီ");
+    }
+    S[equipKey] = id; save(); renderAll();
+    toast(item.name + " တပ်ထားပါပြီ — Live lobby မှာ ပေါ်ပါမယ်");
+  });
 }
 function drawTry() {
   const c = tryCosmetic || COSMETICS.find(x => x.id === S.equippedCosmetic);
@@ -429,7 +538,11 @@ $("#saveNameBtn").onclick = () => {
   if (!name) { toast("အမည်အသစ် ရိုက်ထည့်ပါ"); return; }
   S.name = name; save(); renderAll(); toast("အမည် ပြောင်းပြီးပါပြီ");
 };
-$("#soundRow").onclick = () => { S.sound = !S.sound; save(); renderAll(); if (S.sound) beep(880, 0.15); };
+$("#soundRow").onclick = () => {
+  S.sound = !S.sound; save(); renderAll();
+  if (window.SQBgm) SQBgm.setMuted(!S.sound);
+  if (S.sound) beep(880, 0.15);
+};
 $("#notifRow").onclick = () => { S.notif = !S.notif; save(); renderAll(); toast(S.notif ? "အကြောင်းကြားစာ ဖွင့်ထားပါပြီ" : "အကြောင်းကြားစာ ပိတ်ထားပါပြီ"); };
 $("#friendSearchBtn").onclick = () => toast("သူငယ်ချင်း ရှာဖွေမှုစနစ် မကြာမီ လာပါမယ်");
 
@@ -441,4 +554,4 @@ go(["home", "solo", "lobby", "live", "friends", "tour", "shop", "daily", "board"
 if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
   navigator.serviceWorker.register("sw.js").catch(() => {});
 }
-window.SQ = { get state() { return S; }, go, startSolo, answer, save, toast, beep, mm, mmNum, myChar, CHARACTERS, renderAll, shuffle };
+window.SQ = { get state() { return S; }, go, startSolo, answer, save, toast, beep, mm, mmNum, myChar, CHARACTERS, renderAll, shuffle, POSES, POSE_FRAMES, POSE_BGS, poseCode, parsePoseCode };

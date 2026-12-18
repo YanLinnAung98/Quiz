@@ -1,8 +1,7 @@
 "use strict";
-/* ရွှေဉာဏ်စမ်း Live preview v2 — animation-movie sequence (real code, buildable only)
-   Shot ၁ မှောင်စင် + ဆိုင်း/spotlight လင်း · Shot ၂ အလယ် spotlight host ပေါ် + wave
-   Shot ၃ host close-up talk + speech · Shot ၄ ကစားသူများ podium သို့ တစ်ယောက်ချင်း ဝင်
-   Shot ၅ ဆုကြေညာ + confetti · Shot ၆ countdown → waiting lobby
+/* ရွှေဉာဏ်စမ်း Live preview v3 — Yan approved preview v5 sequence (real code)
+   Lobby profile cards (ကိုယ်တစ်ပိုင်း pose + နာမည်) → မီးမှိတ် →
+   stage spotlight + host close-up → zoom out (ပြိုင်ပွဲဝင် + ပရိသတ်) → ပွဲစ
    Host လူနာမည် မပါ။ ကျော်သွားနိုင်သည် (skip)။ */
 (function () {
   const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -17,119 +16,111 @@
     const speed = opts.speed || 1;
     const onDone = opts.onDone || function () {};
     const root = document.createElement("div");
-    root.className = "pv2";
+    root.className = "pv3";
+    const seats = [];
+    for (let i = 0; i < 10; i++) seats.push(players[i] || null);
+    const cards = seats.map((p, i) => {
+      if (!p) return `<div class="lv-card empty pv3-card"><div class="ph">?</div><div class="nm">နေရာလွတ်</div></div>`;
+      const st = window.SQ && SQ.parsePoseCode ? SQ.parsePoseCode(p.cosmetic)
+        : { pose: { seq: "idle" }, frame: { id: "gold" }, bg: { id: "indigo" } };
+      const img = (window.SQ_IMG && SQ_IMG["char-" + (p.char || "taikpon")]) || "";
+      return `<div class="lv-card bg-${st.bg.id} f-${st.frame.id} pv3-card" data-i="${i}">
+        <span class="ready">✓</span>
+        <div class="ph"><img src="${img}" alt="" data-motion="${esc(p.char || "taikpon")}:${st.pose.seq}" data-motion-h="158"></div>
+        <div class="nm">${esc(p.name || "")}</div></div>`;
+    }).join("");
+    const actors = seats.filter(Boolean).map((p, i) => {
+      const img = (window.SQ_IMG && SQ_IMG["char-" + (p.char || "taikpon")]) || "";
+      const x = 50 + ((i % 5) - 2) * 12, y = i < 5 ? 0 : 54;
+      return `<div class="pv3-actor" style="left:${x}%;top:${y}px">
+        <img src="${img}" alt="" data-motion="${esc(p.char || "taikpon")}:idle" data-motion-h="66">
+        <span>${esc(p.name || "")}</span></div>`;
+    }).join("");
     root.innerHTML = `
-      <div class="pv2-beam l"></div><div class="pv2-beam r"></div><div class="pv2-beam c"></div>
-      <div class="pv2-pool"></div>
-      <div class="pv2-sign"><b>ရှင်သန်ဉာဏ်စမ်း</b><span>LIVE SHOW</span></div>
-      <div class="pv2-host"><img alt=""></div>
-      <div class="pv2-speech"></div>
-      <div class="pv2-pods"></div>
-      <div class="pv2-prize"><span>ဆုကြေး</span><b>◉ ${mmNum(prize)}</b><span>နောက်ဆုံးကျန်သူ အကုန်ရမယ်</span></div>
-      <div class="pv2-confetti"></div>
-      <div class="pv2-count"></div>
-      <div class="pv2-floor"></div>
-      <div class="pv2-caption"></div>
-      <div class="pv2-progress"><i></i></div>
-      <button class="pv2-skip" type="button">ကျော်သွားမယ် ›</button>`;
+      <div class="lv-arch"><div class="lv-curtain l"></div><div class="lv-curtain r"></div>
+        <div class="lv-pillar l"></div><div class="lv-pillar r"></div>
+        <div class="lv-lantern" style="left:16px"><i></i><b></b></div>
+        <div class="lv-lantern" style="right:16px"><i></i><b></b></div>
+        <div class="lv-bulbs"></div></div>
+      <div class="beam l"></div><div class="beam r"></div><div class="beam c pv3-beamc"></div>
+      <div class="sign pv3-sign"><b>ရှင်သန်ဉာဏ်စမ်း</b><span>LIVE SHOW</span></div>
+      <div class="pv3-lobby">
+        <div class="lv-lobby-head"><h2>ပါဝင်သူများ</h2><p>ဆု ◉ ${mmNum(prize)} · နောက်ဆုံးကျန်သူ အကုန်ရမယ်</p></div>
+        <div class="lv-cards pv3-cards">${cards}</div>
+      </div>
+      <div class="pv3-stage">
+        <div class="pv3-host"><img alt=""></div>
+        <div class="pv3-bubble">ရှင်သန်ဉာဏ်စမ်း Live Show မှ ကြိုဆိုပါတယ်။</div>
+        <div class="lv-woodstage"><i></i></div>
+      </div>
+      <div class="pv3-wide">
+        <div class="lv-pole l" style="top:0;left:26px"><span class="lv-badge">က</span><div class="lv-polehead"><i class="lv-lens red"></i><i class="lv-lens amber on"></i><i class="lv-lens green"></i></div><div class="lv-shaft"></div><div class="lv-polebase"></div></div>
+        <div class="lv-pole r" style="top:0;right:26px"><span class="lv-badge">ခ</span><div class="lv-polehead"><i class="lv-lens red"></i><i class="lv-lens amber on"></i><i class="lv-lens green"></i></div><div class="lv-shaft"></div><div class="lv-polebase"></div></div>
+        <div class="pv3-plot l"><span>က</span></div>
+        <div class="pv3-plot r"><span>ခ</span></div>
+        <div class="pv3-actors">${actors}</div>
+      </div>
+      <svg class="lv-audience pv3-aud" viewBox="0 0 430 118" preserveAspectRatio="none" aria-hidden="true">${
+        [[8,58,17],[50,71,18],[92,68,19],[134,65,20],[176,62,21],[218,59,22],[260,72,17],[302,69,18],[344,66,19],[386,63,20],[428,60,21]]
+        .map(([x,y,r],i)=>`<circle cx="${x}" cy="${y}" r="${r}" fill="#0a0630"/><ellipse cx="${x}" cy="${y+44}" rx="${r+13}" ry="30" fill="#0a0630"/>`+
+          (i%2===0?`<rect x="${x+14}" y="${y-44}" width="9" height="42" rx="4.5" fill="#0a0630" transform="rotate(14 ${x+16} ${y})"/>`
+                  :`<rect x="${x-23}" y="${y-40}" width="9" height="38" rx="4.5" fill="#0a0630" transform="rotate(-14 ${x-18} ${y})"/>`)).join("")
+      }</svg>
+      <div class="pv3-dark"></div>
+      <div class="pv3-progress"><i></i></div>
+      <button class="pv3-skip" type="button">ကျော်သွားမယ် ›</button>`;
     container.appendChild(root);
     const q = s => root.querySelector(s);
-    const hostImg = q(".pv2-host img");
+    const hostImg = q(".pv3-host img");
     if (window.SQ_IMG) hostImg.src = SQ_IMG["host-wave"];
     let hostHandle = null;
-    if (window.SQMotion) hostHandle = SQMotion.mount(hostImg, "host", "wave", { height: 210 });
+    if (window.SQMotion) {
+      hostHandle = SQMotion.mount(hostImg, "host", "wave", { height: 210 });
+      SQMotion.syncContainer(root);
+    }
     const timers = [];
     const later = (fn, ms) => timers.push(setTimeout(fn, ms * speed));
     let done = false;
     function finish() {
       if (done) return; done = true;
       timers.forEach(clearTimeout);
-      root.classList.add("pv2-out");
+      root.classList.add("pv3-out");
       setTimeout(() => { root.remove(); onDone(); }, 420 * speed);
     }
-    q(".pv2-skip").onclick = finish;
-    const caption = t => { q(".pv2-caption").textContent = t; };
-    const speech = t => { const s = q(".pv2-speech"); s.textContent = t; s.classList.add("on"); };
-    const TOTAL = 15000;
-    const bar = q(".pv2-progress i");
+    q(".pv3-skip").onclick = finish;
+    const TOTAL = 12000;
+    const bar = q(".pv3-progress i");
     bar.style.transition = `transform ${TOTAL * speed}ms linear`;
     requestAnimationFrame(() => { bar.style.transform = "scaleX(1)"; });
 
-    /* Shot ၁ — မှောင်စင်၊ ဆိုင်းနဲ့ spotlight လင်း */
-    caption("Shot ၁ · စင်မြင့် မီးလင်းလာပြီ");
-    later(() => { q(".pv2-sign").classList.add("on"); q(".pv2-beam.l").classList.add("on"); q(".pv2-beam.r").classList.add("on"); }, 650);
-    /* Shot ၂ — အလယ် spotlight ထဲ host ပေါ်၊ wave */
+    /* ၁ — lobby profile cards တစ်ယောက်ချင်း ဝင် */
+    seats.forEach((p, i) => later(() => {
+      const card = root.querySelector(`.pv3-card[data-i="${i}"]`);
+      if (card) card.classList.add("in");
+    }, 250 + i * 260));
+    /* ၂ — လူပြည့်၊ မီးမှိတ် */
     later(() => {
-      caption("Shot ၂ · Host စင်ပေါ် ရောက်လာပြီ");
-      q(".pv2-beam.c").classList.add("on"); q(".pv2-pool").classList.add("on");
-      q(".pv2-host").classList.add("on");
+      q(".pv3-dark").classList.add("on");
+      q(".pv3-lobby").classList.add("gone");
+    }, 3400);
+    /* ၃ — stage spotlight ပြန်ဖွင့်၊ host close-up */
+    later(() => {
+      q(".pv3-dark").classList.remove("on");
+      q(".pv3-beamc").classList.add("on");
+      q(".pv3-stage").classList.add("closeup");
+      q(".pv3-bubble").classList.add("on");
       if (window.SQMotion && hostHandle) SQMotion.setSeq(hostImg, "wave", { restart: true });
-      if (window.SQ && SQ.beep) SQ.beep(784, 0.25);
-    }, 2200);
-    /* Shot ၃ — host close-up talk */
+    }, 4700);
+    /* ၄ — zoom out: ပြိုင်ပွဲဝင်များ + ပရိသတ် + တိုင်/မြေကွက် */
     later(() => {
-      caption("Shot ၃ · Host ကြေညာနေပြီ");
-      root.classList.add("pv2-closeup");
+      q(".pv3-stage").classList.remove("closeup");
+      q(".pv3-stage").classList.add("wide");
+      q(".pv3-bubble").classList.remove("on");
+      q(".pv3-wide").classList.add("on");
+      q(".pv3-aud").classList.add("on");
       if (window.SQMotion && hostHandle) SQMotion.setSeq(hostImg, "talk");
       else if (window.SQ_IMG) hostImg.src = SQ_IMG["host-talk"];
-      speech("ရှင်သန်ဉာဏ်စမ်း Live Show မှ ကြိုဆိုပါတယ်။ ကစားသူ ၁၀ ယောက်၊ အဖြေမှန်တဲ့ဘက်မှာ ရပ်နိုင်မှ ရှင်သန်မယ်။");
-    }, 4900);
-    /* Shot ၄ — ကစားသူများ podium သို့ ဝင် */
-    later(() => {
-      caption("Shot ၄ · ကစားသူတွေ စင်ပေါ် တက်လာပြီ");
-      root.classList.remove("pv2-closeup");
-      root.classList.add("pv2-wide");
-      q(".pv2-speech").classList.remove("on");
-      if (window.SQMotion && hostHandle) SQMotion.setSeq(hostImg, "idle");
-      const pods = q(".pv2-pods");
-      const seats = [];
-      for (let i = 0; i < 10; i++) seats.push(players[i] || null);
-      const rowHtml = (list, off) => `<div class="pv2-row">${list.map((p, i) => p
-        ? `<div class="pv2-pod" data-seat="${off + i}"><img alt="" data-char="${esc(p.char || "taikpon")}"><div class="pv2-desk"><span class="pv2-num">${mm(off + i + 1)}</span><span class="pv2-nm">${esc(p.name || "")}</span></div></div>`
-        : `<div class="pv2-pod empty" data-seat="${off + i}"><div class="pv2-empty">?</div><div class="pv2-desk"><span class="pv2-num">${mm(off + i + 1)}</span><span class="pv2-nm">နေရာလွတ်</span></div></div>`).join("")}</div>`;
-      pods.innerHTML = rowHtml(seats.slice(0, 5), 0) + rowHtml(seats.slice(5), 5);
-      pods.querySelectorAll(".pv2-pod img").forEach(img => {
-        const charId = img.dataset.char;
-        if (window.SQ_IMG) img.src = SQ_IMG["char-" + charId] || SQ_IMG["char-taikpon"];
-        img.dataset.motion = charId + ":idle";
-        img.dataset.motionH = "66";
-      });
-      if (window.SQMotion) SQMotion.syncContainer(pods);
-      seats.forEach((p, i) => {
-        later(() => {
-          const pod = pods.querySelector(`[data-seat="${i}"]`);
-          if (pod) pod.classList.add("in");
-        }, i * 300);
-      });
     }, 7900);
-    /* Shot ၅ — ဆုကြေညာ + confetti */
-    later(() => {
-      caption("Shot ၅ · ဆုကြေး ကြေညာပြီ");
-      q(".pv2-prize").classList.add("on");
-      if (window.SQMotion && hostHandle) SQMotion.setSeq(hostImg, "celebrate", { then: "idle" });
-      const box = q(".pv2-confetti");
-      const colors = ["#f6c453", "#e05a8a", "#2ee59d", "#9fe8dd", "#7b3fe4"];
-      for (let i = 0; i < 40; i++) {
-        const d = document.createElement("i");
-        d.style.left = Math.random() * 100 + "%";
-        d.style.background = colors[i % colors.length];
-        d.style.animationDelay = (Math.random() * 0.8) + "s";
-        box.appendChild(d);
-      }
-      if (window.SQ && SQ.beep) { SQ.beep(1046, 0.2); setTimeout(() => SQ.beep(1318, 0.3), 180); }
-    }, 11700);
-    /* Shot ၆ — countdown */
-    later(() => {
-      caption("Shot ၆ · ပွဲ စတော့မယ်");
-      q(".pv2-prize").classList.remove("on");
-      const c = q(".pv2-count");
-      c.classList.add("on");
-      [3, 2, 1].forEach((n, i) => later(() => {
-        c.textContent = mm(n);
-        c.classList.remove("pop"); void c.offsetWidth; c.classList.add("pop");
-        if (window.SQ && SQ.beep) SQ.beep(n === 1 ? 1046 : 660, 0.15);
-      }, i * 600));
-    }, 13400);
     later(finish, TOTAL);
     return { skip: finish, root };
   }

@@ -11,6 +11,13 @@ Free plan ဖြင့် လည်ပတ်ရန် ဒီဇိုင်း�
 24fps (optical-flow in-between၊ ဆွဲထားသော pose မှ ဖြည့်စွက်ထားခြင်း) နှင့်
 Shot ၆ ခု preview sequence (`design/preview-v2.html` တွင် သီးသန့် ကြည့်နိုင်သည်)။
 Yan ဖုန်းစစ်ဆေးမှု စောင့်ဆိုင်းဆဲ။
+**Live Show v6 (Yan approved preview v5 + BGM v3, 2026-12-18)** — TV stage
+environment အဆင့်မြှင့် (ရွှေတိုင်၊ မီးပုံး၊ အချိတ်အနားသတ်၊ သစ်သားစင်၊ ကော်ဇောနီ၊
+ပန်းအိုး၊ မြူ၊ ပရိသတ်)၊ lobby ကိုယ်တစ်ပိုင်း profile pose card များ၊ signal-light
+တိုင် ၂ တိုင် + မြေကွက်လပ် ၂ ခု (မှန်စိမ်း/မှားနီ)၊ မှားသူ စင်အောက်ဆင်းထွက်၊
+ကျန်သူ အလယ်ပြန်စု၊ profile pose/frame/နောက်ခံ ဆိုင်မှာ ဝယ်/တပ် (live ထဲ မဝယ်ရ)၊
+TV show BGM cue များ WebAudio synthesis (`assets/js/bgm.js`၊ mute ခလုတ်ပါ)။
+Yan ဖုန်းစစ်ဆေးမှု စောင့်ဆိုင်းဆဲ။
 သူငယ်ချင်း / ပြိုင်ပွဲ / ငွေပေးချေမှုတို့သည် Phase ၃ အတွက် "မကြာမီ" ဖြစ်သည်။
 
 ## Phase ၁ ပါဝင်မှုများ

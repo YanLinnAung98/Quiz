@@ -19,7 +19,8 @@
     guess: { pctLeft: 50, pctRight: 50, total: 0 }, myGuess: null,
     chat: [], reactions: { clap: 0, heart: 0, wow: 0, laugh: 0 },
     champion: null, phaseEndsAt: null, myId: null, matchId: 0,
-    enteredMatch: null, hostEnteredFor: null, connected: false
+    enteredMatch: null, hostEnteredFor: null, connected: false,
+    revealAt: 0, regroup: false
   };
   let ws = null, wsRetry = 0, demo = null, tickId = null, lastChatSent = 0;
 
@@ -47,10 +48,12 @@
     });
   }
   function setSpeech(text) {
-    const a = $("#lvHostSpeech"), b = $("#lvSpeech2");
+    const a = $("#lvHostSpeech"), b = $("#lvSpeech2"), c = $("#lvBubble");
     if (a) a.textContent = text;
     if (b) b.textContent = text;
+    if (c) c.textContent = text;
   }
+  const bgm = () => window.SQBgm || null;
   const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const charImg = id => (SQ.CHARACTERS.find(c => c.id === id) || SQ.CHARACTERS[0]).img;
   const me = () => V.players.find(p => p.id === V.myId) || null;
@@ -103,11 +106,13 @@
         break;
       case "readyCheck":
         V.phase = "ready"; V.phaseEndsAt = msg.endsAt; hostPose("wave"); setSpeech(HOST_LINES.ready);
+        if (bgm()) bgm().lobbyGroove();
         break;
       case "lobby":
         V.phase = "lobby"; V.phaseEndsAt = msg.endsAt; V.prize = msg.prize;
         V.reveal = null; V.champion = null; V.myChoice = null; V.positions = {};
         hostPose("wave"); setSpeech(HOST_LINES.lobby); spotlightEntrance();
+        if (bgm()) bgm().lightsOutFanfare();
         SQ.go("lobby");
         break;
       case "entry": applyEntry(msg); break;
@@ -118,7 +123,9 @@
         V.reactions = { clap: 0, heart: 0, wow: 0, laugh: 0 };
         V.aliveCount = msg.aliveCount || V.aliveCount;
         hostPose("talk"); setSpeech(HOST_LINES.question);
-        if (V.intent !== "watch" || true) SQ.go("live");
+        V.regroup = false;
+        if (bgm()) { if (msg.round > 1) bgm().nextRound(); bgm().question(msg.durationMs || 10000); }
+        SQ.go("live");
         break;
       case "positions": V.positions = msg.choices || {}; break;
       case "myChoice": V.myChoice = msg.side; V.positions[V.myId] = msg.side; break;
@@ -128,7 +135,12 @@
         if (msg.reactions) V.reactions = msg.reactions;
         V.aliveCount = (msg.alive || []).length;
         V.players.forEach(p => { p.alive = (msg.alive || []).includes(p.id); if ((msg.eliminated || []).includes(p.id)) p.eliminated = msg.round; });
-        hostPose("idle");
+        hostPose("celebrate");
+        V.revealAt = Date.now(); V.regroup = false;
+        if (bgm()) bgm().reveal({
+          wrongSide: !msg.revive,
+          eliminated: (msg.eliminated || []).includes(V.myId)
+        });
         setSpeech(msg.revive ? HOST_LINES.revive
           : (msg.eliminated || []).includes(V.myId) ? HOST_LINES.eliminated : HOST_LINES.revealRight);
         if ((msg.eliminated || []).includes(V.myId)) { SQ.beep(220, 0.3); SQ.toast("ထွက်လိုက်ရပါပြီ — ကြည့်သူအဖြစ် ဆက်ကြည့်ပါ"); }
@@ -137,6 +149,7 @@
       case "champion":
         V.phase = "champion"; V.champion = msg; V.prize = msg.prize;
         hostPose("celebrate"); setSpeech(HOST_LINES.champion);
+        if (bgm()) bgm().champion();
         applyChampion(msg); confetti();
         SQ.go("live");
         break;
@@ -163,20 +176,18 @@
     const key = V.mode + "-" + V.matchId;
     if (V.hostEnteredFor === key) return;
     V.hostEnteredFor = key;
-    const beam = $("#lvBeamC"), pool = $("#lvSpotPool"), img = $("#lvHostImg"), sign = $("#lvSign");
-    if (!beam) return;
-    beam.classList.remove("on"); pool.classList.remove("on");
-    const hostCanvas = img && img.parentElement ? img.parentElement.querySelector(".motion-canvas") : null;
-    if (hostCanvas) hostCanvas.style.opacity = "0";
-    if (img) img.style.opacity = "0";
+    const dark = $("#lvDark"), beam = $("#lvBeamC"), pool = $("#lvSpotPool"), sign = $("#lvSign");
+    if (dark) dark.classList.add("on");
+    if (beam) beam.classList.remove("on");
+    if (pool) pool.classList.remove("on");
     if (sign) sign.classList.remove("on");
-    setTimeout(() => { if (sign) sign.classList.add("on"); }, 60 * speedScale());
-    setTimeout(() => { beam.classList.add("on"); pool.classList.add("on"); }, 450 * speedScale());
     setTimeout(() => {
-      if (img) { img.style.transition = "opacity .7s"; img.style.opacity = "1"; }
-      if (hostCanvas) { hostCanvas.style.transition = "opacity .7s"; hostCanvas.style.opacity = "1"; }
-    }, 800 * speedScale());
-    setTimeout(() => { beam.classList.remove("on"); }, 2600 * speedScale());
+      if (dark) dark.classList.remove("on");
+      if (sign) sign.classList.add("on");
+      if (beam) beam.classList.add("on");
+      if (pool) pool.classList.add("on");
+    }, 1150 * speedScale());
+    setTimeout(() => { if (beam) beam.classList.remove("on"); }, 3600 * speedScale());
   }
   function speedScale() { return window.SQ_LIVE && SQ_LIVE.speed ? SQ_LIVE.speed : 1; }
   function confetti() {
@@ -191,14 +202,14 @@
       box.appendChild(d);
     }
   }
-  function seatHtml(p, i) {
-    if (!p) return `<div class="pod empty"><div class="pod-empty">?</div><div class="desk"><span class="num">${mm(i + 1)}</span><span class="nm">နေရာလွတ်</span><span class="ready">စောင့်နေသည်</span></div></div>`;
-    const readyTxt = V.phase === "ready" ? (p.ready ? "အဆင်သင့်" : "စောင့်နေသည်")
-      : p.eliminated ? "ထွက်ပြီး" : p.connected === false ? "ချိတ်ဆက်မှု ပြတ်" : "အဆင်သင့်";
-    return `<div class="pod ${p.id === V.myId ? "me" : ""} ${p.eliminated ? "empty" : ""}">
-      <img src="${charImg(p.char)}" alt="" data-motion="${esc(p.char || "taikpon")}:idle">
-      <div class="desk"><span class="num">${mm(i + 1)}</span><span class="nm">${esc(p.name)}${p.id === V.myId ? " (ကျွန်တော်)" : ""}</span>
-      <span class="ready">${readyTxt}</span></div></div>`;
+  function cardHtml(p, i) {
+    if (!p) return `<div class="lv-card empty"><div class="ph">?</div><div class="nm">နေရာလွတ်</div></div>`;
+    const st = SQ.parsePoseCode(p.cosmetic);
+    const ready = V.phase === "ready" ? p.ready : !p.eliminated;
+    return `<div class="lv-card bg-${st.bg.id} f-${st.frame.id} ${p.id === V.myId ? "me" : ""}">
+      <span class="${ready ? "ready" : "wait"}">${ready ? "✓" : "…"}</span>
+      <div class="ph"><img src="${charImg(p.char)}" alt="" data-motion="${esc(p.char || "taikpon")}:${st.pose.seq}" data-motion-h="158"></div>
+      <div class="nm">${esc(p.name)}${p.id === V.myId ? " (ကျွန်တော်)" : ""}</div></div>`;
   }
   function renderLobby() {
     const tag = $("#lvModeTag");
@@ -209,12 +220,15 @@
     $("#lvCoins").textContent = "◉ " + mmNum(SQ.state.coins);
     const seats = [];
     for (let i = 0; i < 10; i++) seats.push(V.players[i] || null);
-    const seatKey = V.phase + "|" + seats.map(p => p ? p.id + p.char + (p.ready ? 1 : 0) + (p.eliminated ? 1 : 0) : "-").join(",");
+    const countEl = $("#lvLobbyCount");
+    if (countEl) countEl.textContent = V.players.length >= 10
+      ? "လူပြည့်ပါပြီ · ၁၀/၁၀"
+      : "စုနေပါတယ် · " + mm(V.players.length) + "/၁၀ (အနည်းဆုံး ၆ ယောက်)";
+    const seatKey = V.phase + "|" + seats.map(p => p ? p.id + p.char + (p.cosmetic || "") + (p.ready ? 1 : 0) + (p.eliminated ? 1 : 0) : "-").join(",");
     if (renderLobby._seatKey !== seatKey) {
       renderLobby._seatKey = seatKey;
-      $("#lvPodBack").innerHTML = seats.slice(0, 5).map((p, i) => seatHtml(p, i)).join("");
-      $("#lvPodFront").innerHTML = seats.slice(5).map((p, i) => seatHtml(p, i + 5)).join("");
-      if (window.SQMotion) { SQMotion.syncContainer($("#lvPodBack")); SQMotion.syncContainer($("#lvPodFront")); }
+      $("#lvCards").innerHTML = seats.map((p, i) => cardHtml(p, i)).join("");
+      if (window.SQMotion) SQMotion.syncContainer($("#lvCards"));
     }
     const readyBtn = $("#lvReadyBtn");
     const showReady = V.role === "player" && (V.phase === "ready" || V.phase === "idle") && !(me() && me().ready);
@@ -265,12 +279,30 @@
     $("#lvRound").textContent = "အကျော့ " + mm(Math.max(V.round, 1));
     $("#lvAlive").textContent = "ကျန်သူ " + mm(V.aliveCount) + " ယောက်";
     $("#lvPrize").textContent = "ဆု ◉ " + mmNum(V.prize);
-    // zones reveal coloring
+    // plots + signal poles reveal coloring
     const zl = $("#lvZoneL"), zr = $("#lvZoneR");
-    zl.classList.toggle("correct", !!(V.reveal && V.reveal.correct === 0));
-    zr.classList.toggle("correct", !!(V.reveal && V.reveal.correct === 1));
+    const revealed = !!(V.reveal && V.phase === "reveal" && !V.reveal.revive);
+    zl.classList.toggle("correct", revealed && V.reveal.correct === 0);
+    zr.classList.toggle("correct", revealed && V.reveal.correct === 1);
+    zl.classList.toggle("wrong", revealed && V.reveal.correct === 1);
+    zr.classList.toggle("wrong", revealed && V.reveal.correct === 0);
     zl.classList.toggle("chosen", V.myChoice === 0);
     zr.classList.toggle("chosen", V.myChoice === 1);
+    const setPole = (id, state) => {
+      const pole = $(id); if (!pole) return;
+      pole.className = "lv-pole " + (id === "#lvPoleL" ? "l" : "r") +
+        (state === "green" ? " glow-green" : state === "red" ? " glow-red" : "");
+      pole.querySelector(".lv-lens.red").classList.toggle("on", state === "red");
+      pole.querySelector(".lv-lens.amber").classList.toggle("on", state === "amber");
+      pole.querySelector(".lv-lens.green").classList.toggle("on", state === "green");
+    };
+    if (revealed) {
+      setPole("#lvPoleL", V.reveal.correct === 0 ? "green" : "red");
+      setPole("#lvPoleR", V.reveal.correct === 1 ? "green" : "red");
+    } else { setPole("#lvPoleL", "amber"); setPole("#lvPoleR", "amber"); }
+    // host bubble never covers the question: only reveal/champion
+    const bubble = $("#lvBubble");
+    if (bubble) bubble.classList.toggle("on", V.phase === "reveal" || V.phase === "champion");
     // characters on sides
     const bySide = { "-1": [], "0": [], "1": [] };
     V.players.forEach(p => {
@@ -278,25 +310,39 @@
       bySide[side == null ? "-1" : String(side)].push(p);
     });
     const slot = (side, idx, total) => {
-      if (side === -1) return total <= 3 ? { x: 50, y: 50 + idx * 42 } : { x: idx % 2 ? 55 : 45, y: 50 + Math.floor(idx / 2) * 42 };
+      if (side === -1) { // gathered in the center between the two answers
+        const cols = Math.min(total, 5);
+        const col = idx % 5, row = Math.floor(idx / 5);
+        return { x: 50 + (col - (cols - 1) / 2) * 11, y: 46 + row * 48 };
+      }
       const baseX = side === 0 ? 25 : 75;
       const cols = Math.min(total, 3);
       const col = idx % 3, row = Math.floor(idx / 3);
-      return { x: baseX + (col - (cols - 1) / 2) * 13.5, y: 48 + row * 43 };
+      return { x: baseX + (col - (cols - 1) / 2) * 13, y: 122 + row * 47 };
+    };
+    const placeOf = p => {
+      const side = V.positions[p.id];
+      const out = p.eliminated || !p.alive;
+      if (V.regroup && V.phase === "reveal" && !V.reveal?.revive) {
+        if (out) return { exit: true, s: { x: (side === 0 ? 14 : 86), y: 292 } };
+        const aliveList = V.players.filter(x => x.alive && !x.eliminated);
+        return { exit: false, s: slot(-1, aliveList.indexOf(p), aliveList.length) };
+      }
+      const list = bySide[side == null ? "-1" : String(side)];
+      return { exit: false, s: slot(side == null ? -1 : side, list.indexOf(p), list.length) };
     };
     let html = "";
-    [-1, 0, 1].forEach(side => {
-      bySide[String(side)].forEach((p, idx) => {
-        const s = slot(side, idx, bySide[String(side)].length);
-        const out = p.eliminated || !p.alive;
-        const seq = out ? "think"
-          : V.phase === "reveal" && V.reveal && !V.reveal.revive && side === V.reveal.correct ? "celebrate"
-          : V.phase === "question" ? "think" : "idle";
-        html += `<div class="p ${out ? "out" : ""} ${p.id === V.myId ? "me" : ""}" data-pid="${esc(p.id)}" style="transform:translate3d(calc(${s.x}cqw - 22px),${s.y}px,0)">
-          <img src="${charImg(p.char)}" alt="" data-motion="${esc(p.char || "taikpon")}:${seq}"><span class="nm">${esc(p.name)}${out ? " · ထွက်" : ""}</span></div>`;
-      });
+    V.players.forEach(p => {
+      const side = V.positions[p.id];
+      const { exit, s } = placeOf(p);
+      const out = p.eliminated || !p.alive;
+      const seq = out ? "think"
+        : V.phase === "reveal" && V.reveal && !V.reveal.revive && side === V.reveal.correct ? "celebrate"
+        : V.phase === "question" ? "think" : "idle";
+      html += `<div class="p ${out ? "out" : ""} ${exit ? "exit" : ""} ${p.id === V.myId ? "me" : ""}" data-pid="${esc(p.id)}" style="transform:translate3d(calc(${s.x}cqw - 20px),${s.y}px,0)">
+        <img src="${charImg(p.char)}" alt="" data-motion="${esc(p.char || "taikpon")}:${seq}"><span class="nm">${esc(p.name)}${out ? " · ထွက်" : ""}</span></div>`;
     });
-    const charsKey = V.phase + "|" + V.round + "|" +
+    const charsKey = V.phase + "|" + V.round + "|" + (V.regroup ? "R" : "") + "|" +
       V.players.map(p => p.id + (p.alive ? 1 : 0)).join(",");
     if (renderLive._charsKey !== charsKey) {
       renderLive._charsKey = charsKey;
@@ -305,11 +351,14 @@
     } else {
       // နေရာသာ ရွှေ့ — motion frame မပြတ်စေရန် DOM မပြန်ဆောက်
       const els = $$("#lvChars .p");
-      const ordered = [];
-      [-1, 0, 1].forEach(side => bySide[String(side)].forEach((p, idx) => ordered.push({ p, s: slot(side, idx, bySide[String(side)].length) })));
-      const byPid = {}; ordered.forEach(o => { byPid[o.p.id] = o.s; });
-      els.forEach(el => { const s2 = byPid[el.dataset.pid];
-        if (s2) el.style.transform = `translate3d(calc(${s2.x}cqw - 22px),${s2.y}px,0)`; });
+      const byPid = {}; V.players.forEach(p => { byPid[p.id] = placeOf(p); });
+      els.forEach(el => {
+        const pl = byPid[el.dataset.pid];
+        if (pl) {
+          el.style.transform = `translate3d(calc(${pl.s.x}cqw - 20px),${pl.s.y}px,0)`;
+          el.classList.toggle("exit", !!pl.exit);
+        }
+      });
       if (window.SQMotion) SQMotion.syncContainer($("#lvChars"));
     }
     // side buttons
@@ -373,6 +422,10 @@
   function render() { renderLobby(); renderLive(); }
   function tick() {
     if (!V.active) return;
+    if (V.phase === "reveal" && !V.regroup && V.reveal && !V.reveal.revive &&
+        Date.now() - V.revealAt > 1900 * speedScale()) {
+      V.regroup = true; renderLive();
+    }
     updateStatus();
     const sec = secondsLeft();
     const num = $("#lvTimerNum"), fill = $("#lvTimerFill");
@@ -401,7 +454,7 @@
     ws = new WebSocket(ONLINE_URL);
     ws.onopen = () => {
       wsRetry = 0;
-      sendOnline({ type: "join", name: S.name, char: S.character, cosmetic: S.equippedCosmetic, token, spectate: intent === "watch" });
+      sendOnline({ type: "join", name: S.name, char: S.character, cosmetic: SQ.poseCode(), token, spectate: intent === "watch" });
     };
     ws.onmessage = ev => { try { handleMsg(JSON.parse(ev.data)); } catch (e) {} };
     ws.onclose = () => {
@@ -431,10 +484,11 @@
     const myId = "me";
     const botCount = intent === "watch" ? 10 : 9;
     const bots = BOT_NAMES.slice(0, botCount).map((name, i) => ({
-      id: "bot" + i, name, char: SQ.CHARACTERS[(i + 1) % 6].id, cosmetic: null,
+      id: "bot" + i, name, char: SQ.CHARACTERS[(i + 1) % 6].id,
+      cosmetic: "p" + (i % 3) + "f" + (i % 5) + "b" + (i % 4),
       ready: false, alive: true, connected: true, eliminated: null, skill: 0.5 + Math.random() * 0.3
     }));
-    const mine = { id: myId, name: S.name, char: S.character, cosmetic: S.equippedCosmetic, ready: false, alive: true, connected: true, eliminated: null };
+    const mine = { id: myId, name: S.name, char: S.character, cosmetic: SQ.poseCode(), ready: false, alive: true, connected: true, eliminated: null };
     const players = intent === "watch" ? bots : [mine, ...bots];
     const D = {
       timers, players, alive: new Set(players.map(p => p.id)), round: 0, matchId: Date.now() % 100000,
@@ -622,6 +676,7 @@
       intent = "watch";
     }
     V.active = true; V.intent = intent;
+    if (bgm()) { bgm().unlock(); bgm().opening(); }
     V.phase = "idle"; V.players = []; V.question = null; V.reveal = null; V.champion = null;
     V.chat = []; V.myChoice = null; V.positions = {}; V.hostEnteredFor = null;
     hostPose("wave"); setSpeech(intent === "watch" ? "ကြည့်သူအဖြစ် ကြိုဆိုပါတယ်။ ပွဲကို ကြည့်ပြီး အဖြေ ခန့်မှန်းကစားပါ။" : HOST_LINES.idle);
@@ -638,14 +693,15 @@
     if (previewHandle) previewHandle.skip();
     const sampleNames = ["အောင်လေး", "သီရိ", "ကိုဇော်", "မေသူ", "သူရ", "နန္ဒာ", "မင်းခန့်", "ဖြူဖြူ", "ကျော်စွာ"];
     const players = V.players.length >= 6 ? V.players
-      : [{ name: SQ.state.name, char: SQ.state.character }].concat(
-          sampleNames.map((name, i) => ({ name, char: SQ.CHARACTERS[(i + 1) % 6].id })));
+      : [{ name: SQ.state.name, char: SQ.state.character, cosmetic: SQ.poseCode() }].concat(
+          sampleNames.map((name, i) => ({ name, char: SQ.CHARACTERS[(i + 1) % 6].id, cosmetic: "p" + (i % 3) + "f" + (i % 5) + "b" + (i % 4) })));
     previewHandle = SQPreview.play($("#phone"), {
-      players, prize: V.prize, speed: 0.78 * speedScale(),
+      players, prize: V.prize, speed: 0.62 * speedScale(),
       onDone: () => { previewHandle = null; render(); }
     });
   }
   function leaveLive() {
+    if (bgm()) bgm().stop();
     if (previewHandle) { previewHandle.skip(); previewHandle = null; }
     V.active = false;
     stopDemo();
@@ -704,6 +760,12 @@
   $("#lvChatSend").onclick = sendChat;
   $("#lvChatInput").addEventListener("keydown", e => { if (e.key === "Enter") sendChat(); });
   $("#lvAgainBtn").onclick = () => enterLive("play");
+  const muteBtn = $("#lvMuteBtn");
+  if (muteBtn) muteBtn.onclick = () => {
+    SQ.state.sound = !SQ.state.sound; SQ.save(); SQ.renderAll();
+    if (bgm()) { bgm().setMuted(!SQ.state.sound); if (SQ.state.sound) bgm().lobbyGroove(); }
+    SQ.toast(SQ.state.sound ? "အသံ ဖွင့်ထားပါပြီ" : "အသံ ပိတ်ထားပါပြီ");
+  };
 
   window.SQ_LIVE = {
     enter: enterLive, leave: leaveLive,

@@ -9,7 +9,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/svg+xml" href="assets/img/icon.svg">
 <link rel="apple-touch-icon" href="assets/img/icon.svg">
-<link rel="stylesheet" href="assets/css/app.css">
+<link rel="stylesheet" href="assets/css/app.css?v=6">
 </head>
 <body>
 <div class="phone" id="phone">
@@ -105,18 +105,29 @@
   <button class="guestbtn" data-go="home">ပင်မသို့ ပြန်မယ်</button>
 </section>
 
-<!-- Lobby — Live survival show (Phase ၂) -->
+<!-- Lobby — Live survival show: profile pose cards + TV stage -->
 <section class="screen" id="s-lobby">
-  <div class="top"><span class="live">LIVE</span><div><div class="pname">ရှင်သန်ဉာဏ်စမ်း</div><div class="psub" id="lvLobbySub">စင်မြင့် · ဆု ◉ ၅,၀၀၀</div></div><div class="pill" id="lvModeTag">အစမ်းပွဲ</div></div>
-  <div class="stage" id="lvStage"><div class="beam l"></div><div class="beam r"></div><div class="beam c" id="lvBeamC"></div><div class="spotpool" id="lvSpotPool"></div>
+  <div class="top"><span class="live">LIVE</span><div><div class="pname">ရှင်သန်ဉာဏ်စမ်း</div><div class="psub" id="lvLobbySub">စင်မြင့် · ဆု ◉ ၅,၀၀၀</div></div><button class="lv-mute" id="lvMuteBtn" type="button">အသံ ဖွင့်</button><div class="pill" id="lvModeTag" style="display:none">အစမ်းပွဲ</div></div>
+  <div class="stage lv-stage" id="lvStage">
+    <div class="lv-arch"><div class="lv-curtain l"></div><div class="lv-curtain r"></div>
+      <div class="lv-pillar l"></div><div class="lv-pillar r"></div>
+      <div class="lv-lantern" style="left:16px"><i></i><b></b></div>
+      <div class="lv-lantern" style="right:16px"><i></i><b></b></div>
+      <div class="lv-bulbs"></div></div>
+    <div class="beam l"></div><div class="beam r"></div><div class="beam c" id="lvBeamC"></div><div class="spotpool" id="lvSpotPool"></div>
     <div class="sign" id="lvSign"><b>ရှင်သန်ဉာဏ်စမ်း</b><span>LIVE SHOW</span></div>
-    <div class="hostrow">
+    <div class="lv-lobby-head"><h2>ပါဝင်သူများ</h2><p id="lvLobbyCount">စုနေပါတယ်…</p></div>
+    <div class="lv-cards" id="lvCards"></div>
+    <div class="lv-hostline-lobby">
       <img id="lvHostImg" data-img="host-wave" alt="">
-      <div class="speech" id="lvHostSpeech">ကြိုဆိုပါတယ်။ ကစားသူတွေ စင်ပေါ် တက်လာကြပါပြီ။</div>
+      <div class="speech" id="lvHostSpeech">ကြိုဆိုပါတယ်။ ကစားသူတွေ စုလာကြပါပြီ။</div>
     </div>
-    <div class="podiums back" id="lvPodBack"></div>
-    <div class="podiums" id="lvPodFront"></div>
-    <div class="floor"></div>
+    <div class="lv-woodstage"><i></i></div>
+    <div class="lv-flowers" style="left:12px"><span><i style="background:#f0527a"></i><i style="background:#ffb84d"></i><i style="background:#f78fb0"></i><i style="background:#19c2b8"></i><i style="background:#e8437c"></i></span><em></em></div>
+    <div class="lv-flowers" style="right:12px"><span><i style="background:#ffb84d"></i><i style="background:#f0527a"></i><i style="background:#19c2b8"></i><i style="background:#f78fb0"></i><i style="background:#e8437c"></i></span><em></em></div>
+    <div class="lv-carpet"></div>
+    <svg class="lv-audience" viewBox="0 0 430 118" preserveAspectRatio="none" aria-hidden="true"><circle cx="8" cy="58" r="17" fill="#0a0630"/><ellipse cx="8" cy="102" rx="30" ry="30" fill="#0a0630"/><rect x="22" y="14" width="9" height="42" rx="4.5" fill="#0a0630" transform="rotate(14 24 58)"/><circle cx="26" cy="12" r="3" fill="#ffe9ad"/><circle cx="50" cy="71" r="18" fill="#0a0630"/><ellipse cx="50" cy="115" rx="31" ry="30" fill="#0a0630"/><rect x="27" y="31" width="9" height="38" rx="4.5" fill="#0a0630" transform="rotate(-14 32 71)"/><circle cx="92" cy="68" r="19" fill="#0a0630"/><ellipse cx="92" cy="112" rx="32" ry="30" fill="#0a0630"/><rect x="106" y="24" width="9" height="42" rx="4.5" fill="#0a0630" transform="rotate(14 108 68)"/><circle cx="134" cy="65" r="20" fill="#0a0630"/><ellipse cx="134" cy="109" rx="33" ry="30" fill="#0a0630"/><rect x="111" y="25" width="9" height="38" rx="4.5" fill="#0a0630" transform="rotate(-14 116 65)"/><circle cx="152" cy="19" r="3" fill="#ffe9ad"/><circle cx="176" cy="62" r="21" fill="#0a0630"/><ellipse cx="176" cy="106" rx="34" ry="30" fill="#0a0630"/><rect x="190" y="18" width="9" height="42" rx="4.5" fill="#0a0630" transform="rotate(14 192 62)"/><circle cx="218" cy="59" r="22" fill="#0a0630"/><ellipse cx="218" cy="103" rx="35" ry="30" fill="#0a0630"/><rect x="195" y="19" width="9" height="38" rx="4.5" fill="#0a0630" transform="rotate(-14 200 59)"/><circle cx="260" cy="72" r="17" fill="#0a0630"/><ellipse cx="260" cy="116" rx="30" ry="30" fill="#0a0630"/><rect x="274" y="28" width="9" height="42" rx="4.5" fill="#0a0630" transform="rotate(14 276 72)"/><circle cx="278" cy="26" r="3" fill="#ffe9ad"/><circle cx="302" cy="69" r="18" fill="#0a0630"/><ellipse cx="302" cy="113" rx="31" ry="30" fill="#0a0630"/><rect x="279" y="29" width="9" height="38" rx="4.5" fill="#0a0630" transform="rotate(-14 284 69)"/><circle cx="344" cy="66" r="19" fill="#0a0630"/><ellipse cx="344" cy="110" rx="32" ry="30" fill="#0a0630"/><rect x="358" y="22" width="9" height="42" rx="4.5" fill="#0a0630" transform="rotate(14 360 66)"/><circle cx="386" cy="63" r="20" fill="#0a0630"/><ellipse cx="386" cy="107" rx="33" ry="30" fill="#0a0630"/><rect x="363" y="23" width="9" height="38" rx="4.5" fill="#0a0630" transform="rotate(-14 368 63)"/><circle cx="404" cy="17" r="3" fill="#ffe9ad"/><circle cx="428" cy="60" r="21" fill="#0a0630"/><ellipse cx="428" cy="104" rx="34" ry="30" fill="#0a0630"/><rect x="442" y="16" width="9" height="42" rx="4.5" fill="#0a0630" transform="rotate(14 444 60)"/></svg>
+    <div class="lv-dark" id="lvDark"></div>
   </div>
   <div class="count" id="lvStatus">ပွဲ ပြင်ဆင်နေပါတယ်…</div>
   <button class="bigbtn gold" id="lvReadyBtn" style="margin-top:12px;display:none">အဆင်သင့်ဖြစ်ပြီ</button>
@@ -127,19 +138,40 @@
   <div class="banner"><div><b>ဝင်ကြေး ◉ ၁၀၀ · ဆု ကစားသူ × ◉ ၅၀၀</b><span id="lvEntryNote">ပွဲစမှ ဝင်ကြေး နှုတ်ပါမယ် · လက်ရှိ coin စစ်ပါ</span></div><div class="pill" id="lvCoins">◉ ၀</div></div>
 </section>
 
-<!-- Live ပွဲ — arena + ကြည့်သူ (Phase ၂) -->
+<!-- Live ပွဲ — TV stage + signal poles + ground plots + audience -->
 <section class="screen" id="s-live">
   <div class="top"><span class="live">LIVE</span><div><div class="pname">ရှင်သန်ဉာဏ်စမ်း</div><div class="psub" id="lvLiveSub">ပွဲ စတင်နေပါတယ်</div></div><div class="pill" id="lvWatching">ကြည့်သူ ၀</div></div>
-  <div class="lv-hostline"><img id="lvHostImg2" data-img="host-talk" alt=""><div class="speech" id="lvSpeech2">မေးခွန်း လာပါပြီ။ မှန်တယ်ထင်တဲ့ဘက်ကို ရွေးပါ။</div></div>
-  <div class="qcard lv-q"><div class="cat2" id="lvCat">မေးခွန်း</div><h2 id="lvQ">စောင့်ပါ…</h2>
-    <div class="lv-timerbar"><i id="lvTimerFill"></i></div>
-    <div class="lv-meta"><span id="lvRound">အကျော့ ၁</span><span id="lvAlive">ကျန်သူ ၁၀</span><span id="lvPrize">ဆု ◉ ၅,၀၀၀</span><span id="lvTimerNum">၁၀ စက္ကန့်</span></div>
+  <div class="lv-stagebox" id="lvStageBox">
+    <div class="lv-arch"><div class="lv-curtain l"></div><div class="lv-curtain r"></div>
+      <div class="lv-pillar l"></div><div class="lv-pillar r"></div>
+      <div class="lv-lantern" style="left:16px"><i></i><b></b></div>
+      <div class="lv-lantern" style="right:16px"><i></i><b></b></div>
+      <div class="lv-bulbs"></div></div>
+    <div class="beam l"></div><div class="beam r"></div><div class="beam c" id="lvBeamC2"></div>
+    <div class="sign lv-sign-sm"><b>ရှင်သန်ဉာဏ်စမ်း</b><span>LIVE SHOW</span></div>
+    <div class="lv-qscreen">
+      <div class="cat2" id="lvCat">မေးခွန်း</div><h2 id="lvQ">စောင့်ပါ…</h2>
+      <div class="lv-timerbar"><i id="lvTimerFill"></i></div>
+    </div>
+    <div class="lv-host-onstage">
+      <img id="lvHostImg2" data-img="host-talk" alt="">
+      <div class="lv-bubble" id="lvBubble"></div>
+    </div>
+    <div class="lv-woodstage"><i></i></div>
+    <div class="lv-flowers" style="left:12px"><span><i style="background:#f0527a"></i><i style="background:#ffb84d"></i><i style="background:#f78fb0"></i><i style="background:#19c2b8"></i><i style="background:#e8437c"></i></span><em></em></div>
+    <div class="lv-flowers" style="right:12px"><span><i style="background:#ffb84d"></i><i style="background:#f0527a"></i><i style="background:#19c2b8"></i><i style="background:#f78fb0"></i><i style="background:#e8437c"></i></span><em></em></div>
   </div>
-  <div class="arena" id="lvArena">
-    <button class="zone L" id="lvZoneL" aria-label="က ဘက် ရွေးမယ်"><span class="zlab"><b id="lvLabL">က</b></span></button>
-    <button class="zone R" id="lvZoneR" aria-label="ခ ဘက် ရွေးမယ်"><span class="zlab"><b id="lvLabR">ခ</b></span></button>
-    <div class="mid"></div>
+  <div class="lv-speechbar" id="lvSpeech2">မေးခွန်း လာပါပြီ။ မှန်တယ်ထင်တဲ့ဘက်ကို ရွေးပါ။</div>
+  <div class="lv-statuspill"><span id="lvRound">အကျော့ ၁</span><span id="lvAlive">ကျန်သူ ၁၀ ယောက်</span><span id="lvPrize">ဆု ◉ ၅,၀၀၀</span><span id="lvTimerNum">၁၀ စက္ကန့်</span></div>
+  <div class="arena lv-arena" id="lvArena">
+    <div class="lv-carpet"></div>
+    <div class="lv-haze" style="left:-30px;top:36%"></div><div class="lv-haze" style="right:-40px;top:56%"></div>
+    <div class="lv-pole l" id="lvPoleL"><span class="lv-badge">က</span><div class="lv-polehead"><i class="lv-lens red"></i><i class="lv-lens amber on"></i><i class="lv-lens green"></i></div><div class="lv-shaft"></div><div class="lv-polebase"></div></div>
+    <div class="lv-pole r" id="lvPoleR"><span class="lv-badge">ခ</span><div class="lv-polehead"><i class="lv-lens red"></i><i class="lv-lens amber on"></i><i class="lv-lens green"></i></div><div class="lv-shaft"></div><div class="lv-polebase"></div></div>
+    <button class="lv-plot l" id="lvZoneL" aria-label="က ဘက် ရွေးမယ်"><span class="lv-ring"></span><span class="lv-wm">က</span><span class="lv-tag" id="lvLabL">က</span></button>
+    <button class="lv-plot r" id="lvZoneR" aria-label="ခ ဘက် ရွေးမယ်"><span class="lv-ring"></span><span class="lv-wm">ခ</span><span class="lv-tag" id="lvLabR">ခ</span></button>
     <div id="lvChars"></div>
+    <svg class="lv-audience" viewBox="0 0 430 118" preserveAspectRatio="none" aria-hidden="true"><circle cx="8" cy="58" r="17" fill="#0a0630"/><ellipse cx="8" cy="102" rx="30" ry="30" fill="#0a0630"/><rect x="22" y="14" width="9" height="42" rx="4.5" fill="#0a0630" transform="rotate(14 24 58)"/><circle cx="26" cy="12" r="3" fill="#ffe9ad"/><circle cx="50" cy="71" r="18" fill="#0a0630"/><ellipse cx="50" cy="115" rx="31" ry="30" fill="#0a0630"/><rect x="27" y="31" width="9" height="38" rx="4.5" fill="#0a0630" transform="rotate(-14 32 71)"/><circle cx="92" cy="68" r="19" fill="#0a0630"/><ellipse cx="92" cy="112" rx="32" ry="30" fill="#0a0630"/><rect x="106" y="24" width="9" height="42" rx="4.5" fill="#0a0630" transform="rotate(14 108 68)"/><circle cx="134" cy="65" r="20" fill="#0a0630"/><ellipse cx="134" cy="109" rx="33" ry="30" fill="#0a0630"/><rect x="111" y="25" width="9" height="38" rx="4.5" fill="#0a0630" transform="rotate(-14 116 65)"/><circle cx="152" cy="19" r="3" fill="#ffe9ad"/><circle cx="176" cy="62" r="21" fill="#0a0630"/><ellipse cx="176" cy="106" rx="34" ry="30" fill="#0a0630"/><rect x="190" y="18" width="9" height="42" rx="4.5" fill="#0a0630" transform="rotate(14 192 62)"/><circle cx="218" cy="59" r="22" fill="#0a0630"/><ellipse cx="218" cy="103" rx="35" ry="30" fill="#0a0630"/><rect x="195" y="19" width="9" height="38" rx="4.5" fill="#0a0630" transform="rotate(-14 200 59)"/><circle cx="260" cy="72" r="17" fill="#0a0630"/><ellipse cx="260" cy="116" rx="30" ry="30" fill="#0a0630"/><rect x="274" y="28" width="9" height="42" rx="4.5" fill="#0a0630" transform="rotate(14 276 72)"/><circle cx="278" cy="26" r="3" fill="#ffe9ad"/><circle cx="302" cy="69" r="18" fill="#0a0630"/><ellipse cx="302" cy="113" rx="31" ry="30" fill="#0a0630"/><rect x="279" y="29" width="9" height="38" rx="4.5" fill="#0a0630" transform="rotate(-14 284 69)"/><circle cx="344" cy="66" r="19" fill="#0a0630"/><ellipse cx="344" cy="110" rx="32" ry="30" fill="#0a0630"/><rect x="358" y="22" width="9" height="42" rx="4.5" fill="#0a0630" transform="rotate(14 360 66)"/><circle cx="386" cy="63" r="20" fill="#0a0630"/><ellipse cx="386" cy="107" rx="33" ry="30" fill="#0a0630"/><rect x="363" y="23" width="9" height="38" rx="4.5" fill="#0a0630" transform="rotate(-14 368 63)"/><circle cx="404" cy="17" r="3" fill="#ffe9ad"/><circle cx="428" cy="60" r="21" fill="#0a0630"/><ellipse cx="428" cy="104" rx="34" ry="30" fill="#0a0630"/><rect x="442" y="16" width="9" height="42" rx="4.5" fill="#0a0630" transform="rotate(14 444 60)"/></svg>
   </div>
   <div class="lv-sides" id="lvSides">
     <button id="lvSideL">က ဘက် သွားမယ်</button>
@@ -205,6 +237,19 @@
   <p class="sub" style="text-align:center;margin-top:10px">ငွေပေးချေမှုစနစ် မကြာမီ လာမည် —<br>KBZPay / WavePay ဖြင့် လက်ခံပြီး admin က စစ်ဆေးအတည်ပြုပေးမည်</p>
   <div class="sec">အကူအညီ ပစ္စည်းများ (Solo သာ)</div>
   <div id="lifelineShop"></div>
+  <div class="sec">Live Show Profile Pose ဆိုင်</div>
+  <div class="pose-preview bg-indigo f-gold" id="posePreview">
+    <span class="pose-tag" id="posePreviewTag">တပ်ထားသည်</span>
+    <img id="posePreviewImg" data-img="char-taikpon" alt="">
+    <span class="pose-name" id="posePreviewName">ဧည့်သည်</span>
+  </div>
+  <div class="chips pose-tabs" id="poseTabs">
+    <button data-ptab="pose" class="sel">Pose ပုံစံ</button>
+    <button data-ptab="frame">Frame အရောင်</button>
+    <button data-ptab="bg">နောက်ခံ</button>
+  </div>
+  <div class="pose-grid" id="poseGrid"></div>
+  <p class="sub" style="text-align:center;margin-top:10px">ဝယ်ထားတဲ့ pose ကို Live Show lobby မှာ ကိုယ်တစ်ပိုင်း profile ပုံစံနဲ့ ပြပေးပါမယ်။<br>အလှအပအတွက်သာ ဖြစ်ပြီး ကစားရာမှာ အသာစီး မရပါ။</p>
   <div class="sec">Character အလှဆင်ပစ္စည်းများ</div>
   <div class="trybox">
     <div class="tryframe" id="tryFrame"><div class="spark" id="trySpark" style="display:none"></div><img id="tryChar" data-img="char-taikpon" alt=""></div>
@@ -265,11 +310,12 @@
 <script src="data/questions.js"></script>
 <script src="assets/js/images.js"></script>
 <script>document.querySelectorAll("[data-img]").forEach(function(el){var s=window.SQ_IMG&&SQ_IMG[el.getAttribute("data-img")];if(s)el.src=s;});</script>
-<script src="assets/js/motion.js"></script>
-<script src="assets/js/motion-player.js"></script>
-<script src="assets/js/preview.js"></script>
-<script src="assets/js/config.js"></script>
-<script src="assets/js/app.js"></script>
-<script src="assets/js/live.js"></script>
+<script src="assets/js/motion.js?v=6"></script>
+<script src="assets/js/motion-player.js?v=6"></script>
+<script src="assets/js/preview.js?v=6"></script>
+<script src="assets/js/config.js?v=6"></script>
+<script src="assets/js/bgm.js?v=6"></script>
+<script src="assets/js/app.js?v=6"></script>
+<script src="assets/js/live.js?v=6"></script>
 </body>
 </html>
