@@ -3,6 +3,11 @@
 // DO name = "acct:" + nameKey မို့ အမည်ထပ်မှုကို DO တစ်ခုတည်းက ဆုံးဖြတ်သည်။
 // PIN / recovery code / session token အားလုံး hash သာ သိမ်းသည် (raw မသိမ်း)။
 // Storage adapter: { get(key), put(key, value), delete(key) } (async)
+// Step 2 (v20): online friends + async challenge. Directory/challenge data
+// lives in ONE extra AccountStore DO instance ("directory:main") — same
+// class/binding, no new deploy binding. Internal actions (int- / dir- ) are
+// reachable only DO-to-DO; worker/src/index.js allowlists public actions.
+import { QUESTIONS } from "./questions.js";
 
 export const ACCT_CFG = {
   pinMin: 4, pinMax: 6,
@@ -335,6 +340,8 @@ export class AccountCore {
     this.now = opts.now || (() => Date.now());
     this.rng = opts.rng || null;
     this.iterations = opts.iterations || 60000;
+    this.callAccount = opts.callAccount || null;     /* (nameKey, action, body) => result */
+    this.callDirectory = opts.callDirectory || null; /* (action, body) => result */
   }
   async _load() { return (await this.storage.get("account")) || null; }
   /* DO ကို အမည်အလိုက် route လုပ်ထားသော်လည်း အမည်လွဲနေရင် မပေးပါ */
@@ -393,8 +400,10 @@ export class AccountCore {
       ledger: [{ at: now, delta: 0, why: "register:" + profile.coins }],
       loginFails: 0, lockUntil: 0, lastSyncAt: 0
     };
+    rec.lastActive = now;
     const token = await this._newSession(rec);
     await this._save(rec);
+    await this._touchDirectory(rec);
     return { status: 200, token, recoveryCode, profile: rec.profile };
   }
 
@@ -413,9 +422,10 @@ export class AccountCore {
       await this._save(rec);
       return { status: 401, error: "wrong_pin" };
     }
-    rec.loginFails = 0; rec.lockUntil = 0;
+    rec.loginFails = 0; rec.lockUntil = 0; rec.lastActive = now;
     const token = await this._newSession(rec);
     await this._save(rec);
+    await this._touchDirectory(rec);
     return { status: 200, token, profile: rec.profile };
   }
 
@@ -450,6 +460,11 @@ export class AccountCore {
     const rec = await this._load();
     if (!rec || this._nameMismatch(rec, body)) return { status: 404, error: "no_account" };
     if (!(await this._auth(rec, body && body.token))) return { status: 401, error: "bad_token" };
+    if (this.now() - (rec.lastActive || 0) > 5 * 60 * 1000) {
+      rec.lastActive = this.now();
+      await this._save(rec);
+      await this._touchDirectory(rec);
+    }
     return { status: 200, profile: rec.profile };
   }
 
@@ -463,13 +478,14 @@ export class AccountCore {
     const next = sanitizeProfile(body.profile, rec.profile);
     const { profile, coinDelta, clamped } = clampSync(rec.profile, next, rec.ledger, now);
     rec.profile = profile;
-    rec.lastSyncAt = now;
+    rec.lastSyncAt = now; rec.lastActive = now;
     if (coinDelta !== 0) {
       rec.ledger = (rec.ledger || []).filter(e => e.at > now - 24 * 3600 * 1000);
       rec.ledger.push({ at: now, delta: coinDelta, why: str(body.why, 24) || "sync" });
       if (rec.ledger.length > 200) rec.ledger = rec.ledger.slice(-200);
     }
     await this._save(rec);
+    await this._touchDirectory(rec);
     return { status: 200, profile: rec.profile, coinDelta, clamped };
   }
 
@@ -485,6 +501,522 @@ export class AccountCore {
     return { status: 200, ok: true };
   }
 
+  /* ---------- Step 2: online friends + async challenge ---------- */
+  _social(rec) {
+    if (!rec.social || typeof rec.social !== "object")
+      rec.social = { friends: [], incoming: [], outgoing: [], blocked: [], tally: {} };
+    ["friends", "incoming", "outgoing", "blocked"].forEach(k => {
+      if (!Array.isArray(rec.social[k])) rec.social[k] = [];
+    });
+    if (!rec.social.tally || typeof rec.social.tally !== "object") rec.social.tally = {};
+    return rec.social;
+  }
+  _publicOf(rec) {
+    return { name: rec.name, level: Math.floor((rec.profile.xp || 0) / 500) + 1,
+             character: rec.profile.character, lastActive: rec.lastActive || rec.createdAt };
+  }
+  async _touchDirectory(rec) {
+    if (!this.callDirectory) return;
+    try {
+      await this.callDirectory("dir-upsert", { nameKey: rec.nameKey, ...this._publicOf(rec) });
+    } catch (e) { /* directory မရလည်း account အလုပ်မပျက် */ }
+  }
+  async _authed(body) {
+    const rec = await this._load();
+    if (!rec || this._nameMismatch(rec, body)) return { err: { status: 404, error: "no_account" } };
+    if (!(await this._auth(rec, body && body.token))) return { err: { status: 401, error: "bad_token" } };
+    return { rec };
+  }
+  _relStatus(soc, key) {
+    if (soc.blocked.includes(key)) return "blocked";
+    if (soc.friends.includes(key)) return "friend";
+    if (soc.incoming.includes(key)) return "incoming";
+    if (soc.outgoing.includes(key)) return "outgoing";
+    return "none";
+  }
+
+  async friendsSearch(body) {
+    const { rec, err } = await this._authed(body); if (err) return err;
+    const q = nameKey(body && body.query);
+    if (q.length < 2) return { status: 400, error: "query_short" };
+    if (!this.callDirectory) return { status: 501, error: "friends_not_deployed" };
+    const r = await this.callDirectory("dir-search", { q });
+    const soc = this._social(rec);
+    const out = [];
+    for (const e of (r.entries || [])) {
+      if (e.nameKey === rec.nameKey) continue;
+      /* ကိုယ့်ကို block ထားသူကို မပြပါ (privacy) */
+      if (this.callAccount) {
+        const chk = await this.callAccount(e.nameKey, "int-check-block", { fromKey: rec.nameKey });
+        if (chk && chk.blocked) continue;
+      }
+      out.push({ name: e.name, level: e.level, character: e.character,
+                 lastActive: e.lastActive, status: this._relStatus(soc, e.nameKey) });
+      if (out.length >= 10) break;
+    }
+    return { status: 200, results: out };
+  }
+
+  async friendRequest(body) {
+    const { rec, err } = await this._authed(body); if (err) return err;
+    const targetKey = nameKey(body && body.target);
+    if (!targetKey || targetKey === rec.nameKey) return { status: 400, error: "bad_target" };
+    const soc = this._social(rec);
+    if (soc.blocked.includes(targetKey)) return { status: 403, error: "you_blocked" };
+    if (soc.friends.includes(targetKey)) return { status: 409, error: "already_friends" };
+    if (soc.incoming.includes(targetKey)) return { status: 409, error: "already_incoming" };
+    if (soc.outgoing.includes(targetKey)) return { status: 409, error: "already_sent" };
+    if (soc.outgoing.length >= 50) return { status: 429, error: "too_many_requests" };
+    if (!this.callAccount || !this.callDirectory) return { status: 501, error: "friends_not_deployed" };
+    const dir = await this.callDirectory("dir-get", { nameKey: targetKey });
+    if (!dir.entry) return { status: 404, error: "target_not_found" };
+    const add = await this.callAccount(targetKey, "int-request-add", { fromKey: rec.nameKey });
+    if (!add || add.status !== 200) return add || { status: 502, error: "peer_failed" };
+    soc.outgoing.push(targetKey);
+    rec.lastActive = this.now();
+    await this._save(rec);
+    return { status: 200, ok: true, target: dir.entry.name };
+  }
+
+  async friendRespond(body) {
+    const { rec, err } = await this._authed(body); if (err) return err;
+    const fromKey = nameKey(body && body.from);
+    const accept = !!(body && body.accept);
+    const soc = this._social(rec);
+    if (!soc.incoming.includes(fromKey)) return { status: 404, error: "no_request" };
+    soc.incoming = soc.incoming.filter(k => k !== fromKey);
+    if (accept) {
+      if (soc.friends.length >= 100) return { status: 429, error: "friends_full" };
+      if (!soc.friends.includes(fromKey)) soc.friends.push(fromKey);
+      if (this.callAccount) {
+        await this.callAccount(fromKey, "int-friend-accept", { fromKey: rec.nameKey });
+      }
+    } else if (this.callAccount) {
+      await this.callAccount(fromKey, "int-request-remove", { fromKey: rec.nameKey });
+    }
+    rec.lastActive = this.now();
+    await this._save(rec);
+    return { status: 200, ok: true, accepted: accept };
+  }
+
+  async friendRemove(body) {
+    const { rec, err } = await this._authed(body); if (err) return err;
+    const targetKey = nameKey(body && body.target);
+    const soc = this._social(rec);
+    soc.friends = soc.friends.filter(k => k !== targetKey);
+    soc.outgoing = soc.outgoing.filter(k => k !== targetKey);
+    soc.incoming = soc.incoming.filter(k => k !== targetKey);
+    await this._save(rec);
+    if (this.callAccount)
+      await this.callAccount(targetKey, "int-friend-remove", { fromKey: rec.nameKey });
+    return { status: 200, ok: true };
+  }
+
+  async friendBlock(body) {
+    const { rec, err } = await this._authed(body); if (err) return err;
+    const targetKey = nameKey(body && body.target);
+    if (!targetKey || targetKey === rec.nameKey) return { status: 400, error: "bad_target" };
+    const soc = this._social(rec);
+    soc.friends = soc.friends.filter(k => k !== targetKey);
+    soc.incoming = soc.incoming.filter(k => k !== targetKey);
+    soc.outgoing = soc.outgoing.filter(k => k !== targetKey);
+    if (!soc.blocked.includes(targetKey)) soc.blocked.push(targetKey);
+    await this._save(rec);
+    if (this.callAccount)
+      await this.callAccount(targetKey, "int-friend-remove", { fromKey: rec.nameKey });
+    return { status: 200, ok: true };
+  }
+
+  async friendUnblock(body) {
+    const { rec, err } = await this._authed(body); if (err) return err;
+    const targetKey = nameKey(body && body.target);
+    const soc = this._social(rec);
+    soc.blocked = soc.blocked.filter(k => k !== targetKey);
+    await this._save(rec);
+    return { status: 200, ok: true };
+  }
+
+  async _publicList(keys) {
+    if (!keys.length || !this.callDirectory) return keys.map(k => ({ name: k, level: 1, character: "taikpon", lastActive: 0 }));
+    const r = await this.callDirectory("dir-get-many", { nameKeys: keys });
+    const byKey = {};
+    (r.entries || []).forEach(e => { byKey[e.nameKey] = e; });
+    return keys.map(k => {
+      const e = byKey[k];
+      return e ? { name: e.name, level: e.level, character: e.character, lastActive: e.lastActive }
+               : { name: k, level: 1, character: "taikpon", lastActive: 0 };
+    });
+  }
+
+  async friendsState(body) {
+    const { rec, err } = await this._authed(body); if (err) return err;
+    const soc = this._social(rec);
+    const [friends, incoming, outgoing, blocked] = await Promise.all([
+      this._publicList(soc.friends), this._publicList(soc.incoming),
+      this._publicList(soc.outgoing), this._publicList(soc.blocked)
+    ]);
+    friends.forEach((f, i) => { f.tally = soc.tally[soc.friends[i]] || { w: 0, l: 0, d: 0 }; });
+    let challenges = [];
+    if (this.callDirectory) {
+      const r = await this.callDirectory("dir-challenges-for",
+        { nameKey: rec.nameKey, markSeen: !!(body && body.markSeen) });
+      challenges = r.challenges || [];
+    }
+    return { status: 200, me: this._publicOf(rec), friends, incoming, outgoing, blocked, challenges };
+  }
+
+  async notifications(body) {
+    const { rec, err } = await this._authed(body); if (err) return err;
+    const soc = this._social(rec);
+    let awaiting = 0, unseen = 0;
+    if (this.callDirectory) {
+      const r = await this.callDirectory("dir-notifications", { nameKey: rec.nameKey });
+      awaiting = r.awaiting || 0; unseen = r.unseen || 0;
+    }
+    return { status: 200, requests: soc.incoming.length, awaiting, unseen,
+             total: soc.incoming.length + awaiting + unseen };
+  }
+
+  async challengeCreate(body) {
+    const { rec, err } = await this._authed(body); if (err) return err;
+    const targetKey = nameKey(body && body.target);
+    const soc = this._social(rec);
+    if (!soc.friends.includes(targetKey)) return { status: 403, error: "not_friends" };
+    if (!this.callDirectory) return { status: 501, error: "friends_not_deployed" };
+    const dir = await this.callDirectory("dir-get", { nameKey: targetKey });
+    if (!dir.entry) return { status: 404, error: "target_not_found" };
+    const r = await this.callDirectory("dir-challenge-create", {
+      fromKey: rec.nameKey, fromName: rec.name,
+      toKey: targetKey, toName: dir.entry.name
+    });
+    return r;
+  }
+
+  async challengePlay(body) {
+    const { rec, err } = await this._authed(body); if (err) return err;
+    if (!this.callDirectory) return { status: 501, error: "friends_not_deployed" };
+    return this.callDirectory("dir-challenge-play",
+      { id: String(body && body.id || ""), nameKey: rec.nameKey });
+  }
+
+  async challengeSubmit(body) {
+    const { rec, err } = await this._authed(body); if (err) return err;
+    if (!this.callDirectory) return { status: 501, error: "friends_not_deployed" };
+    const r = await this.callDirectory("dir-challenge-submit", {
+      id: String(body && body.id || ""), nameKey: rec.nameKey,
+      answers: Array.isArray(body && body.answers) ? body.answers.slice(0, 10) : []
+    });
+    /* ဆုရရင် ကိုယ့် profile coin အသစ်ကို ပြန်ပေးသည် (client sync) */
+    if (r && r.status === 200 && r.settled && r.rewardFor === rec.nameKey && r.reward > 0) {
+      const fresh = await this._load();
+      if (fresh) r.profile = fresh.profile;
+    }
+    return r;
+  }
+
+  async challengeDecline(body) {
+    const { rec, err } = await this._authed(body); if (err) return err;
+    if (!this.callDirectory) return { status: 501, error: "friends_not_deployed" };
+    return this.callDirectory("dir-challenge-decline",
+      { id: String(body && body.id || ""), nameKey: rec.nameKey });
+  }
+
+  async liveInviteCreate(body) {
+    const { rec, err } = await this._authed(body); if (err) return err;
+    if (!this.callDirectory) return { status: 501, error: "friends_not_deployed" };
+    return this.callDirectory("dir-invite-create",
+      { hostKey: rec.nameKey, hostName: rec.name });
+  }
+
+  /* invite code ဖြင့် ဝင်သူက guest လည်း ဖြစ်နိုင်သည် — auth မလို၊ code က လျှို့ဝှက်ချက် */
+  async liveInviteRedeem(body) {
+    if (!this.callDirectory) return { status: 501, error: "friends_not_deployed" };
+    return this.callDirectory("dir-invite-redeem",
+      { code: String(body && body.code || "").toUpperCase().trim() });
+  }
+
+  /* ---------- internal (DO-to-DO only; index.js က public route မှာ ပိတ်ထားသည်) ---------- */
+  async intCheckBlock(body) {
+    const rec = await this._load();
+    if (!rec) return { status: 200, blocked: false, exists: false };
+    return { status: 200, blocked: this._social(rec).blocked.includes(body && body.fromKey), exists: true };
+  }
+  async intRequestAdd(body) {
+    const rec = await this._load();
+    if (!rec) return { status: 404, error: "target_not_found" };
+    const soc = this._social(rec);
+    const fromKey = body && body.fromKey;
+    if (soc.blocked.includes(fromKey)) return { status: 403, error: "blocked_by_target" };
+    if (soc.friends.includes(fromKey)) return { status: 409, error: "already_friends" };
+    if (soc.incoming.length >= 100) return { status: 429, error: "inbox_full" };
+    if (!soc.incoming.includes(fromKey)) soc.incoming.push(fromKey);
+    await this._save(rec);
+    return { status: 200, ok: true };
+  }
+  async intRequestRemove(body) {
+    const rec = await this._load(); if (!rec) return { status: 200, ok: true };
+    const soc = this._social(rec);
+    soc.outgoing = soc.outgoing.filter(k => k !== (body && body.fromKey));
+    soc.incoming = soc.incoming.filter(k => k !== (body && body.fromKey));
+    await this._save(rec);
+    return { status: 200, ok: true };
+  }
+  async intFriendAccept(body) {
+    const rec = await this._load(); if (!rec) return { status: 200, ok: true };
+    const soc = this._social(rec);
+    const fromKey = body && body.fromKey;
+    soc.outgoing = soc.outgoing.filter(k => k !== fromKey);
+    soc.incoming = soc.incoming.filter(k => k !== fromKey);
+    if (!soc.friends.includes(fromKey) && soc.friends.length < 100) soc.friends.push(fromKey);
+    await this._save(rec);
+    return { status: 200, ok: true };
+  }
+  async intFriendRemove(body) {
+    const rec = await this._load(); if (!rec) return { status: 200, ok: true };
+    const soc = this._social(rec);
+    const fromKey = body && body.fromKey;
+    soc.friends = soc.friends.filter(k => k !== fromKey);
+    soc.incoming = soc.incoming.filter(k => k !== fromKey);
+    soc.outgoing = soc.outgoing.filter(k => k !== fromKey);
+    await this._save(rec);
+    return { status: 200, ok: true };
+  }
+  /* server coin ဆု — ref တစ်ခုကို တစ်ကြိမ်သာ (idempotent) */
+  async intCredit(body) {
+    const rec = await this._load();
+    if (!rec) return { status: 404, error: "no_account" };
+    const amount = Math.max(0, Math.min(10000, Math.floor(Number(body && body.amount) || 0)));
+    const ref = String(body && body.ref || "").slice(0, 64);
+    rec.creditedRefs = Array.isArray(rec.creditedRefs) ? rec.creditedRefs : [];
+    if (ref && rec.creditedRefs.includes(ref))
+      return { status: 200, ok: true, already: true, coins: rec.profile.coins };
+    rec.profile.coins = Math.min(ACCT_CFG.coinsHardCap, rec.profile.coins + amount);
+    if (ref) { rec.creditedRefs.push(ref); if (rec.creditedRefs.length > 200) rec.creditedRefs = rec.creditedRefs.slice(-200); }
+    const now = this.now();
+    rec.ledger = (rec.ledger || []).filter(e => e.at > now - 24 * 3600 * 1000);
+    rec.ledger.push({ at: now, delta: amount, why: str(body && body.why, 24) || "reward" });
+    await this._save(rec);
+    return { status: 200, ok: true, coins: rec.profile.coins };
+  }
+  async intTally(body) {
+    const rec = await this._load(); if (!rec) return { status: 200, ok: true };
+    const soc = this._social(rec);
+    const oppKey = body && body.oppKey, result = body && body.result;
+    const t = soc.tally[oppKey] || { w: 0, l: 0, d: 0 };
+    if (result === "win") t.w++; else if (result === "lose") t.l++; else if (result === "draw") t.d++;
+    soc.tally[oppKey] = t;
+    await this._save(rec);
+    return { status: 200, ok: true };
+  }
+
+  /* ---------- directory DO (directory:main) ---------- */
+  async _dirLoad() {
+    return (await this.storage.get("directory")) ||
+      { index: {}, challenges: {}, invites: {} };
+  }
+  async _dirSave(d) { await this.storage.put("directory", d); }
+  _challengeView(c, myKey) {
+    const me = c.players[myKey];
+    const oppKey = Object.keys(c.players).find(k => k !== myKey);
+    const opp = c.players[oppKey];
+    const expired = c.status === "open" && this.now() > c.expiresAt;
+    return {
+      id: c.id, status: expired ? "expired" : c.status,
+      createdAt: c.createdAt, expiresAt: c.expiresAt,
+      fromMe: c.fromKey === myKey,
+      opponent: { name: opp.name },
+      myScore: me.score, myCorrect: me.correct, myPlayed: me.score != null,
+      oppScore: (c.status === "settled" || me.score != null) ? opp.score : null,
+      oppCorrect: (c.status === "settled" || me.score != null) ? opp.correct : null,
+      oppPlayed: opp.score != null,
+      result: c.status === "settled"
+        ? (c.winnerKey === myKey ? "win" : c.winnerKey ? "lose" : "draw") : null,
+      reward: c.reward
+    };
+  }
+  async dirUpsert(body) {
+    const d = await this._dirLoad();
+    d.index[body.nameKey] = { nameKey: body.nameKey, name: body.name,
+      level: body.level, character: body.character, lastActive: body.lastActive };
+    await this._dirSave(d);
+    return { status: 200, ok: true };
+  }
+  async dirSearch(body) {
+    const d = await this._dirLoad();
+    const q = body.q;
+    const all = Object.values(d.index);
+    const exact = all.filter(e => e.nameKey === q);
+    const prefix = all.filter(e => e.nameKey !== q && e.nameKey.startsWith(q))
+      .sort((a, b) => (b.lastActive || 0) - (a.lastActive || 0));
+    return { status: 200, entries: exact.concat(prefix).slice(0, 20) };
+  }
+  async dirGet(body) {
+    const d = await this._dirLoad();
+    return { status: 200, entry: d.index[body.nameKey] || null };
+  }
+  async dirGetMany(body) {
+    const d = await this._dirLoad();
+    return { status: 200, entries: (body.nameKeys || []).map(k => d.index[k]).filter(Boolean) };
+  }
+  _genId(prefix) {
+    const bytes = randomBytes(6, this.rng);
+    return prefix + Array.from(bytes, b => CODE_CHARS[b % CODE_CHARS.length]).join("");
+  }
+  async dirChallengeCreate(body) {
+    const d = await this._dirLoad();
+    const now = this.now();
+    const active = Object.values(d.challenges).filter(c =>
+      c.status === "open" && now <= c.expiresAt &&
+      (c.fromKey === body.fromKey || c.toKey === body.fromKey));
+    if (active.length >= 20) return { status: 429, error: "too_many_challenges" };
+    let id = this._genId("CH-");
+    while (d.challenges[id]) id = this._genId("CH-");
+    /* မေးခွန်း ၁၀ ခု — server က ရွေးပြီး seed နဲ့အတူ သိမ်းသည် */
+    const pool = QUESTIONS.map(q => q.id);
+    for (let i = pool.length - 1; i > 0; i--) {
+      const j = Math.floor((this.rng ? this.rng() : Math.random()) * (i + 1));
+      [pool[i], pool[j]] = [pool[j], pool[i]];
+    }
+    const c = {
+      id, seed: id, fromKey: body.fromKey, toKey: body.toKey,
+      questionIds: pool.slice(0, 10), status: "open",
+      createdAt: now, expiresAt: now + 7 * 24 * 3600 * 1000, reward: 200,
+      winnerKey: null, seenBy: [],
+      players: {
+        [body.fromKey]: { name: body.fromName, score: null, correct: null, playedAt: null },
+        [body.toKey]: { name: body.toName, score: null, correct: null, playedAt: null }
+      }
+    };
+    d.challenges[id] = c;
+    /* အဟောင်းများ ရှင်းသည် (settled/declined/expired ၃၀ ရက်ကျော်) */
+    Object.keys(d.challenges).forEach(k => {
+      const x = d.challenges[k];
+      if (x.status !== "open" && now - x.createdAt > 30 * 24 * 3600 * 1000) delete d.challenges[k];
+    });
+    await this._dirSave(d);
+    return { status: 200, challenge: this._challengeView(c, body.fromKey) };
+  }
+  async dirChallengePlay(body) {
+    const d = await this._dirLoad();
+    const c = d.challenges[body.id];
+    if (!c || !c.players[body.nameKey]) return { status: 404, error: "challenge_not_found" };
+    if (c.status !== "open") return { status: 409, error: "challenge_closed" };
+    if (this.now() > c.expiresAt) return { status: 409, error: "challenge_expired" };
+    if (c.players[body.nameKey].score != null) return { status: 409, error: "already_played" };
+    const oppKey = Object.keys(c.players).find(k => k !== body.nameKey);
+    return { status: 200, id: c.id, seed: c.seed, questionIds: c.questionIds,
+             opponent: { name: c.players[oppKey].name } };
+  }
+  async dirChallengeSubmit(body) {
+    const d = await this._dirLoad();
+    const c = d.challenges[body.id];
+    if (!c || !c.players[body.nameKey]) return { status: 404, error: "challenge_not_found" };
+    if (c.status !== "open") return { status: 409, error: "challenge_closed" };
+    if (this.now() > c.expiresAt) return { status: 409, error: "challenge_expired" };
+    const me = c.players[body.nameKey];
+    if (me.score != null) return { status: 409, error: "already_played" };
+    /* အမှတ်ကို server က အဖြေများမှ ပြန်တွက်သည် (client ပို့သော score မယူပါ) */
+    const byId = {};
+    QUESTIONS.forEach(q => { byId[q.id] = q; });
+    const ansById = {};
+    (body.answers || []).forEach(a => { if (a && a.id != null) ansById[a.id] = a; });
+    let score = 0, correct = 0;
+    c.questionIds.forEach(qid => {
+      const q = byId[qid], a = ansById[qid];
+      if (!q || !a || a.choice == null) return;
+      if (String(a.choice) === String(q.correct)) {
+        correct++;
+        const base = q.difficulty === "easy" ? 20 : q.difficulty === "hard" ? 10 : 15;
+        const tl = Math.max(0, Math.min(base, Number(a.timeLeft) || 0));
+        score += 100 + Math.round(tl) * 10;
+      }
+    });
+    me.score = score; me.correct = correct; me.playedAt = this.now();
+    const oppKey = Object.keys(c.players).find(k => k !== body.nameKey);
+    const opp = c.players[oppKey];
+    let settled = false, reward = 0, rewardFor = null;
+    if (opp.score != null) {
+      settled = true;
+      c.status = "settled";
+      c.winnerKey = me.score > opp.score ? body.nameKey
+                  : opp.score > me.score ? oppKey : null;
+      /* အနိုင်ရသူ ◉၂၀၀ · သရေ တစ်ယောက် ◉၅၀ စီ (server ledger) */
+      const credits = c.winnerKey
+        ? [{ key: c.winnerKey, amount: c.reward }]
+        : [{ key: body.nameKey, amount: 50 }, { key: oppKey, amount: 50 }];
+      if (this.callAccount) {
+        for (const cr of credits) {
+          await this.callAccount(cr.key, "int-credit",
+            { amount: cr.amount, why: "challenge", ref: "challenge:" + c.id + ":" + cr.key });
+          if (cr.key === body.nameKey) { reward = cr.amount; rewardFor = cr.key; }
+        }
+        await this.callAccount(body.nameKey, "int-tally",
+          { oppKey, result: c.winnerKey === body.nameKey ? "win" : c.winnerKey ? "lose" : "draw" });
+        await this.callAccount(oppKey, "int-tally",
+          { oppKey: body.nameKey, result: c.winnerKey === oppKey ? "win" : c.winnerKey ? "lose" : "draw" });
+      }
+    }
+    await this._dirSave(d);
+    return { status: 200, challenge: this._challengeView(c, body.nameKey),
+             settled, reward, rewardFor };
+  }
+  async dirChallengeDecline(body) {
+    const d = await this._dirLoad();
+    const c = d.challenges[body.id];
+    if (!c || !c.players[body.nameKey]) return { status: 404, error: "challenge_not_found" };
+    if (c.status !== "open") return { status: 409, error: "challenge_closed" };
+    if (c.players[body.nameKey].score != null) return { status: 409, error: "already_played" };
+    c.status = body.nameKey === c.fromKey ? "cancelled" : "declined";
+    await this._dirSave(d);
+    return { status: 200, ok: true, challenge: this._challengeView(c, body.nameKey) };
+  }
+  async dirChallengesFor(body) {
+    const d = await this._dirLoad();
+    const mine = Object.values(d.challenges)
+      .filter(c => c.players[body.nameKey])
+      .sort((a, b) => b.createdAt - a.createdAt).slice(0, 20);
+    if (body.markSeen) {
+      let changed = false;
+      mine.forEach(c => {
+        if (c.status === "settled" && !c.seenBy.includes(body.nameKey)) {
+          c.seenBy.push(body.nameKey); changed = true;
+        }
+      });
+      if (changed) await this._dirSave(d);
+    }
+    return { status: 200, challenges: mine.map(c => this._challengeView(c, body.nameKey)) };
+  }
+  async dirNotifications(body) {
+    const d = await this._dirLoad();
+    const now = this.now();
+    let awaiting = 0, unseen = 0;
+    Object.values(d.challenges).forEach(c => {
+      if (!c.players[body.nameKey]) return;
+      if (c.status === "open" && now <= c.expiresAt &&
+          c.players[body.nameKey].score == null) awaiting++;
+      if (c.status === "settled" && !c.seenBy.includes(body.nameKey)) unseen++;
+    });
+    return { status: 200, awaiting, unseen };
+  }
+  async dirInviteCreate(body) {
+    const d = await this._dirLoad();
+    const now = this.now();
+    Object.keys(d.invites).forEach(k => { if (d.invites[k].expiresAt < now) delete d.invites[k]; });
+    let code = this._genId("LV-");
+    while (d.invites[code]) code = this._genId("LV-");
+    d.invites[code] = { hostKey: body.hostKey, hostName: body.hostName,
+                        createdAt: now, expiresAt: now + 2 * 3600 * 1000 };
+    await this._dirSave(d);
+    return { status: 200, code, expiresAt: d.invites[code].expiresAt };
+  }
+  async dirInviteRedeem(body) {
+    const d = await this._dirLoad();
+    const inv = d.invites[body.code];
+    if (!inv || inv.expiresAt < this.now())
+      return { status: 404, error: "invite_expired" };
+    return { status: 200, hostName: inv.hostName };
+  }
+
   async handle(action, body) {
     switch (action) {
       case "register": return this.register(body);
@@ -493,6 +1025,41 @@ export class AccountCore {
       case "me": return this.me(body);
       case "sync": return this.sync(body);
       case "logout": return this.logout(body);
+      /* Step 2 public */
+      case "friends-search": return this.friendsSearch(body);
+      case "friends-state": return this.friendsState(body);
+      case "friend-request": return this.friendRequest(body);
+      case "friend-respond": return this.friendRespond(body);
+      case "friend-remove": return this.friendRemove(body);
+      case "friend-block": return this.friendBlock(body);
+      case "friend-unblock": return this.friendUnblock(body);
+      case "notifications": return this.notifications(body);
+      case "challenge-create": return this.challengeCreate(body);
+      case "challenge-play": return this.challengePlay(body);
+      case "challenge-submit": return this.challengeSubmit(body);
+      case "challenge-decline": return this.challengeDecline(body);
+      case "live-invite-create": return this.liveInviteCreate(body);
+      case "live-invite-redeem": return this.liveInviteRedeem(body);
+      /* internal DO-to-DO only */
+      case "int-check-block": return this.intCheckBlock(body);
+      case "int-request-add": return this.intRequestAdd(body);
+      case "int-request-remove": return this.intRequestRemove(body);
+      case "int-friend-accept": return this.intFriendAccept(body);
+      case "int-friend-remove": return this.intFriendRemove(body);
+      case "int-credit": return this.intCredit(body);
+      case "int-tally": return this.intTally(body);
+      case "dir-upsert": return this.dirUpsert(body);
+      case "dir-search": return this.dirSearch(body);
+      case "dir-get": return this.dirGet(body);
+      case "dir-get-many": return this.dirGetMany(body);
+      case "dir-challenge-create": return this.dirChallengeCreate(body);
+      case "dir-challenge-play": return this.dirChallengePlay(body);
+      case "dir-challenge-submit": return this.dirChallengeSubmit(body);
+      case "dir-challenge-decline": return this.dirChallengeDecline(body);
+      case "dir-challenges-for": return this.dirChallengesFor(body);
+      case "dir-notifications": return this.dirNotifications(body);
+      case "dir-invite-create": return this.dirInviteCreate(body);
+      case "dir-invite-redeem": return this.dirInviteRedeem(body);
       default: return { status: 404, error: "unknown_action" };
     }
   }

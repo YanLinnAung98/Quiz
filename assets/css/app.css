@@ -1984,3 +1984,14 @@ body.v18-entrance-goldrain .fx-card.me{animation:fxcardin .55s both,v18spot 1.4s
 .acct-recovery-card p{margin:0;font-size:13px;line-height:1.7;color:#e8e4ff}
 .acct-recovery-code{margin:16px 0 6px;font-size:26px;font-weight:900;letter-spacing:2px;color:#fff;background:rgba(255,255,255,.08);border:1.5px dashed rgba(246,196,83,.8);border-radius:16px;padding:16px 8px;font-family:ui-monospace,Menlo,Consolas,monospace}
 #acctBox .hbtns{margin-top:10px}
+
+/* Step 2 v20 — online friends */
+.fr-row{align-items:center}
+.fr-ava{width:44px;height:44px;object-fit:contain;border-radius:50%;background:rgba(255,255,255,.08);flex:0 0 auto}
+.fr-btns{display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:flex-end}
+#mainNav button{position:relative}
+.fr-badge{position:absolute;top:2px;right:calc(50% - 22px);min-width:18px;height:18px;padding:0 5px;border-radius:999px;background:#e23a5a;color:#fff;font-size:11px;font-weight:800;line-height:18px;text-align:center;box-shadow:0 2px 8px rgba(0,0,0,.4)}
+#frOnline .fx-form{margin-bottom:6px}
+.fr-row{flex-wrap:wrap}
+.fr-row>span[style]{min-width:150px}
+.fr-btns{flex-basis:100%;justify-content:flex-start;margin-top:8px}

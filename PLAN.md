@@ -117,7 +117,13 @@ Live survival show (၁၀ ယောက်၊ အဖြေဘက်ရွေး�
    အမည်+PIN register/login၊ recovery code တစ်ကြိမ်သာ၊ account တစ်ခုချင်းစီ
    AccountStore Durable Object၊ PIN/token hash သာ သိမ်း၊ guest migration cap၊
    sync delta clamp + တစ်နာရီ ledger cap၊ server profile အမှန်။
-2. Step 2 — online သူငယ်ချင်း (ရှာ/ထည့်/server sync challenge)
+2. **Step 2 — online သူငယ်ချင်း (v20, ဆောက်ပြီး deploy စောင့်)**
+   အမည်ရှာ (exact+prefix)၊ friend request လက်ခံ/ငြင်း၊ server သိမ်း
+   စာရင်း (level/character/last active)၊ remove/block၊ async online
+   စိန်ခေါ်မှု (မေးခွန်း ၁၀ ခုအတူတူ၊ server အမှတ်တွက်၊ အနိုင်ဆု ◉၂၀၀
+   server ledger၊ W/L tally)၊ Live ဖိတ်ခေါ် link/code၊ notification badge။
+   Directory/challenge ကို "directory:main" AccountStore DO ထဲ သိမ်းသည်
+   (binding အသစ် မလို)။
 3. Step 3 — မေးခွန်း ၁,၀၀၀ အထိ တိုး
 4. Step 4 — ငွေပေးချေမှု (KBZPay/WavePay + admin) + admin panel
 5. Step 5 — Android APK

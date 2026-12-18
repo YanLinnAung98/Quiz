@@ -46,14 +46,33 @@ export class QuizRoom {
   }
 }
 
-/* Account တစ်ခုအတွက် DO တစ်ခု — storage ထဲ "account" key တစ်ခုသာ */
+/* Account တစ်ခုအတွက် DO တစ်ခု — storage ထဲ "account" key တစ်ခုသာ။
+   Step 2: directory/challenge များအတွက် "directory:main" DO တစ်ခု
+   ထပ်သုံးသည် (class/binding အတူတူပဲ၊ deploy binding အသစ် မလို)။
+   Internal action (int- / dir- ) များကို DO အချင်းချင်းသာ stub fetch
+   ဖြင့် ခေါ်ပြီး public route က allowlist ဖြင့် ပိတ်ထားသည်။ */
 export class AccountStore {
   constructor(state, env) {
     this.state = state;
+    const callDO = async (doName, action, body) => {
+      if (!env.ACCOUNT_STORE) return { status: 501, error: "friends_not_deployed" };
+      const stub = env.ACCOUNT_STORE.get(env.ACCOUNT_STORE.idFromName(doName));
+      const resp = await stub.fetch(new Request("https://internal/internal/" + action, {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body || {})
+      }));
+      let data = {};
+      try { data = await resp.json(); } catch (e) { /* ignore */ }
+      data.status = resp.status;
+      return data;
+    };
     this.core = new AccountCore({
       get: k => state.storage.get(k),
       put: (k, v) => state.storage.put(k, v),
       delete: k => state.storage.delete(k)
+    }, {
+      callAccount: (key, action, body) => callDO("acct:" + key, action, body),
+      callDirectory: (action, body) => callDO("directory:main", action, body)
     });
   }
   async fetch(request) {
@@ -82,7 +101,8 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     if (url.pathname === "/health") {
-      return Response.json({ ok: true, game: "shwequiz-live", room: "main", account: !!env.ACCOUNT_STORE });
+      return Response.json({ ok: true, game: "shwequiz-live", room: "main",
+        account: !!env.ACCOUNT_STORE, friends: !!env.ACCOUNT_STORE });
     }
     if (url.pathname.startsWith("/account/")) {
       if (request.method === "OPTIONS")
@@ -91,6 +111,15 @@ export default {
         return withCors(Response.json({ ok: false, error: "method" }, { status: 405 }));
       if (!env.ACCOUNT_STORE)
         return withCors(Response.json({ ok: false, error: "account_not_deployed" }, { status: 501 }));
+      /* public action allowlist — int- / dir-  internal များကို အပြင်က ခေါ်မရပါ */
+      const action = url.pathname.split("/").pop();
+      const PUBLIC_ACTIONS = ["register", "login", "recover", "me", "sync", "logout",
+        "friends-search", "friends-state", "friend-request", "friend-respond",
+        "friend-remove", "friend-block", "friend-unblock", "notifications",
+        "challenge-create", "challenge-play", "challenge-submit", "challenge-decline",
+        "live-invite-create", "live-invite-redeem"];
+      if (!PUBLIC_ACTIONS.includes(action))
+        return withCors(Response.json({ ok: false, error: "unknown_action" }, { status: 404 }));
       let body = {};
       try { body = await request.clone().json(); } catch (e) { /* အောက်မှာ စစ်မည် */ }
       if (!validName(body && body.name))

@@ -215,7 +215,7 @@ function loadIntroArt() {
     const i = $(sel); if (i && window.SQ_INTRO_IMG) i.src = window.SQ_INTRO_IMG; }); };
   if (window.SQ_INTRO_IMG) { set(); return; }
   if (introArtLoading) return; introArtLoading = true;
-  const s = document.createElement("script"); s.src = "assets/js/intro.js?v=19";
+  const s = document.createElement("script"); s.src = "assets/js/intro.js?v=20";
   s.onload = set; document.head.appendChild(s);
 }
 function applyMotion() {
@@ -315,8 +315,9 @@ function updateLifelines() {
   const f = $("#life5050"), t = $("#lifeTime");
   f.textContent = "၅၀ : ၅၀ (×" + mm(S.lifelines.fifty) + ")";
   t.textContent = "အချိန်တိုး +၅ စက္ကန့် (×" + mm(S.lifelines.time) + ")";
-  f.disabled = quiz.locked || quiz.used5050 || S.lifelines.fifty <= 0;
-  t.disabled = quiz.locked || quiz.usedTime || S.lifelines.time <= 0;
+  const noLife = quiz.mode === "online-challenge"; /* တရားမျှတမှုအရ online စိန်ခေါ်မှုမှာ lifeline မသုံး */
+  f.disabled = noLife || quiz.locked || quiz.used5050 || S.lifelines.fifty <= 0;
+  t.disabled = noLife || quiz.locked || quiz.usedTime || S.lifelines.time <= 0;
 }
 function answer(i) {
   if (!quiz || quiz.locked) return;
@@ -328,6 +329,10 @@ function answer(i) {
     if (bi === q.answerIdx) b.classList.add("right");
     else if (bi === i) b.classList.add("wrong");
   });
+  /* Step 2: online challenge အဖြေများကို server အမှတ်တွက်ရန် မှတ်သည် */
+  quiz.answers = quiz.answers || [];
+  quiz.answers[quiz.idx] = { id: q.id, choice: i >= 0 ? q.shuffled[i].c : null,
+                             timeLeft: Math.round(quiz.timeLeft * 10) / 10 };
   const fb = $("#fb");
   if (i === q.answerIdx) {
     const gained = 100 + Math.round(Math.min(quiz.timeLeft, quiz.baseTotal || quiz.timeTotal)) * 10;
@@ -788,6 +793,17 @@ window.SQ = { get state() { return S; }, go, startSolo, answer, save, toast, bee
         "ဒီကုဒ်ကို သူငယ်ချင်းများ စာမျက်နှာမှာ ရိုက်ထည့်ပြီး မေးခွန်းအတူတူ ဖြေကာ အမှတ် နှိုင်းယှဉ်ပါ။";
       again.textContent = "သူငယ်ချင်းများ စာမျက်နှာသို့";
       again.onclick = () => go("friends");
+    } else if (mode === "online-challenge") {
+      $("#resultTitle").textContent = "Online စိန်ခေါ်မှု ရလဒ်";
+      $("#resultSub").textContent = (meta.opponentName ? meta.opponentName + " နှင့် စိန်ခေါ်မှု · " : "စိန်ခေါ်မှု · ") + mmNum(score) + " မှတ်";
+      extra.innerHTML = `<div class="fx-verdict" id="fxOnlineVerdict">အမှတ်ကို server သို့ ပို့နေပါတယ်…</div>`;
+      extra.style.display = "block";
+      lastShareText = "ရွှေဉာဏ်စမ်း Online စိန်ခေါ်မှု\n" + S.name + " ရမှတ်: " + score +
+        " မှတ် (" + correct + "/" + total + " မှန်)";
+      again.textContent = "သူငယ်ချင်းများ စာမျက်နှာသို့";
+      again.onclick = () => go("friends");
+      if (window.SQ_FRIENDS && SQ_FRIENDS.onChallengeFinish)
+        SQ_FRIENDS.onChallengeFinish(meta, quiz.answers || []);
     } else if (mode === "tour") {
       const today = yangonToday();
       const board = tourBoard(today, score);
@@ -1086,7 +1102,7 @@ window.SQ = { get state() { return S; }, go, startSolo, answer, save, toast, bee
 
   /* home mode cards: friends/tournament are real now — drop မကြာမီ tags */
   $$(".mode[data-go='friends'] .soon-tag, .mode[data-go='tour'] .soon-tag").forEach(t => t.remove());
-  const fm = $(".mode[data-go='friends'] p"); if (fm) fm.textContent = "ကုဒ်ဖြင့် ထည့် · စိန်ခေါ် · အမှတ်နှိုင်းယှဉ်";
+  const fm = $(".mode[data-go='friends'] p"); if (fm) fm.textContent = "အမည်ရှာ · သူငယ်ချင်းထည့် · Online စိန်ခေါ်";
   const tm = $(".mode[data-go='tour'] p"); if (tm) tm.textContent = "နေ့စဉ် မေးခွန်း ၁၀ ခု · ဆု ◉ ၄၀၀ အထိ";
 
   /* ---------- live match stats + reveal vibration (poll SQ_LIVE view) ---------- */
@@ -1126,7 +1142,25 @@ window.SQ = { get state() { return S; }, go, startSolo, answer, save, toast, bee
   renderAll = function () { _renderAll(); renderProfileStats(); };
   if (window.SQ) {
     SQ.go = go; SQ.renderAll = renderAll;
-    SQ.features = { state: F, renderFriends, renderTour, renderSettings, shareText, seededQuestions };
+    /* Step 2: server ရွေးပေးသော မေးခွန်း id များဖြင့် online challenge စသည်။
+       အဖြေရွေးချယ်စရာအစဉ်ကို seed ဖြင့် shuffle လုပ်လို့ နှစ်ယောက်လုံး တူသည်။ */
+    function startOnlineChallenge(questionIds, seed, meta) {
+      const rnd = seedRng("online-" + seed);
+      const byId = {};
+      window.SQ_QUESTIONS.forEach(q => { byId[q.id] = q; });
+      const qs = questionIds.map(id => byId[id]).filter(Boolean).map(q => {
+        const order = seededShuffle(q.choices.map((c, i) => ({ c, ok: i === q.answer })), rnd);
+        return { ...q, shuffled: order, answerIdx: order.findIndex(o => o.ok) };
+      });
+      if (!qs.length) { toast("မေးခွန်းများ မရပါ — ထပ်ကြိုးစားပါ"); return false; }
+      quiz = { qs, idx: 0, score: 0, correct: 0, locked: false, used5050: false,
+               usedTime: false, timeLeft: 0, timeTotal: 0, mode: "online-challenge",
+               seed, meta: meta || {}, answers: [] };
+      go("quiz"); showQuestion();
+      toast("Online စိန်ခေါ်မှု စတင်ပါပြီ — မေးခွန်း ၁၀ ခု · lifeline မသုံးရပါ");
+      return true;
+    }
+    SQ.features = { state: F, renderFriends, renderTour, renderSettings, shareText, seededQuestions, startOnlineChallenge };
   }
   applyAudio();
   renderFeatures();
@@ -1669,7 +1703,7 @@ window.SQ = { get state() { return S; }, go, startSolo, answer, save, toast, bee
     V.counters.date = today;
     V.counters.games++; V.countersDay.games++;
     V.counters.correct += correct; V.countersDay.correct += correct;
-    if (mode === "challenge") { V.counters.challengeGames++; V.countersDay.challengeGames++; }
+    if (mode === "challenge" || mode === "online-challenge") { V.counters.challengeGames++; V.countersDay.challengeGames++; }
     if (mode === "solo" && total > 0 && correct / total >= 0.7) {
       V.counters.soloWins++; V.countersDay.soloWins++;
     }
