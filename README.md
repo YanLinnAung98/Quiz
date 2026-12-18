@@ -15,6 +15,15 @@ blur/ခေါင်းမူးသည်ဟု ငြင်းပြီး movi
 ping-pong x2; idle/think = ပုံဆွဲ ၁ ပုံ hold (မျက်တောင်/အသက်ရှူ မပါ);
 မျက်မှန်ဦး celebrate = pose hold (sheet စောင့်ဆိုင်း)။ Generator:
 `tools/make_motion_movie.py`။ Game ထဲ ထည့်ပြီး Yan ဖုန်းစစ်ဆေးမှု စောင့်ဆိုင်းဆဲ။
+**Live Show v8 TV studio staging (Yan approved, 2026-12-18)** — ဘုရားပုံ မပါ၊
+TV studio ခန်း သက်သက်: lobby စောင့်ဆိုင်းခန်း + မျက်နှာပြင်ကြီး + တံခါးမီးနီ +
+ကိုယ်တစ်ပိုင်း profile pose card များ; studio စင် LED wall၊ Host စင်အလယ်
+အဝိုင်း platform ပေါ်၊ ပြိုင်ပွဲဝင်များ ကော်ဇောနီပေါ်၊ အဖြေကွက် က/ခ ကော်ဇောနီ
+ဘေးနှစ်ဖက် + signal တိုင် (မှန်စိမ်း/မှားနီ)၊ မှားသူ ထွက်၊ ကျန်သူ ကော်ဇောနီ
+အလယ် ပြန်စု၊ champion platform ရှေ့ confetti။ Preview = world-camera
+(wide → Host dolly-in → pull-back၊ စင်+လူ+ပတ်ဝန်းကျင် အတူကြီး/အတူဝေး)။
+Backdrop များ `assets/js/stage.js` တွင် lazy load (live ဝင်မှသာ)။
+Yan ဖုန်းစစ်ဆေးမှု စောင့်ဆိုင်းဆဲ။
 **Live Show v6 (Yan approved preview v5 + BGM v3, 2026-12-18)** — TV stage
 environment အဆင့်မြှင့် (ရွှေတိုင်၊ မီးပုံး၊ အချိတ်အနားသတ်၊ သစ်သားစင်၊ ကော်ဇောနီ၊
 ပန်းအိုး၊ မြူ၊ ပရိသတ်)၊ lobby ကိုယ်တစ်ပိုင်း profile pose card များ၊ signal-light

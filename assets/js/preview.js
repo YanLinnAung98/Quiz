@@ -1,13 +1,18 @@
 "use strict";
-/* ရွှေဉာဏ်စမ်း Live preview v3 — Yan approved preview v5 sequence (real code)
-   Lobby profile cards (ကိုယ်တစ်ပိုင်း pose + နာမည်) → မီးမှိတ် →
-   stage spotlight + host close-up → zoom out (ပြိုင်ပွဲဝင် + ပရိသတ်) → ပွဲစ
-   Host လူနာမည် မပါ။ ကျော်သွားနိုင်သည် (skip)။ */
+/* ရွှေဉာဏ်စမ်း Live preview v8 — TV studio world-camera (Yan approved staging)
+   Fixed stage world; camera (focus+zoom) only moves, so stage + host +
+   environment grow/recede together. Host on center round platform,
+   contestants on red carpet, zones က/ခ flanking carpet. No pagoda.
+   Host လူနာမည် မပါ။ Skip ရသည်။ */
 (function () {
   const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const MM = "၀၁၂၃၄၅၆၇၈၉";
-  const mm = n => String(n).replace(/\d/g, d => MM[d]);
-  const mmNum = n => mm(Number(n).toLocaleString("en-US"));
+  const mmNum = n => String(Number(n).toLocaleString("en-US")).replace(/\d/g, d => MM[d]);
+  const CARPET = [
+    { x: 318, y: 1272 }, { x: 428, y: 1258 }, { x: 572, y: 1258 }, { x: 682, y: 1272 },
+    { x: 352, y: 1448 }, { x: 462, y: 1462 }, { x: 562, y: 1462 }, { x: 660, y: 1448 },
+    { x: 258, y: 1252 }, { x: 742, y: 1252 }
+  ];
 
   function play(container, opts) {
     opts = opts || {};
@@ -16,67 +21,65 @@
     const speed = opts.speed || 1;
     const onDone = opts.onDone || function () {};
     const root = document.createElement("div");
-    root.className = "pv3";
-    const seats = [];
-    for (let i = 0; i < 10; i++) seats.push(players[i] || null);
-    const cards = seats.map((p, i) => {
-      if (!p) return `<div class="lv-card empty pv3-card"><div class="ph">?</div><div class="nm">နေရာလွတ်</div></div>`;
-      const st = window.SQ && SQ.parsePoseCode ? SQ.parsePoseCode(p.cosmetic)
-        : { pose: { seq: "idle" }, frame: { id: "gold" }, bg: { id: "indigo" } };
+    root.className = "pv8";
+    const actors = players.map((p, i) => {
       const img = (window.SQ_IMG && SQ_IMG["char-" + (p.char || "taikpon")]) || "";
-      return `<div class="lv-card bg-${st.bg.id} f-${st.frame.id} pv3-card" data-i="${i}">
-        <span class="ready">✓</span>
-        <div class="ph"><img src="${img}" alt="" data-motion="${esc(p.char || "taikpon")}:${st.pose.seq}" data-motion-h="158"></div>
-        <div class="nm">${esc(p.name || "")}</div></div>`;
-    }).join("");
-    const actors = seats.filter(Boolean).map((p, i) => {
-      const img = (window.SQ_IMG && SQ_IMG["char-" + (p.char || "taikpon")]) || "";
-      const x = 50 + ((i % 5) - 2) * 12, y = i < 5 ? 0 : 54;
-      return `<div class="pv3-actor" style="left:${x}%;top:${y}px">
-        <img src="${img}" alt="" data-motion="${esc(p.char || "taikpon")}:idle" data-motion-h="66">
+      const sp = CARPET[i] || CARPET[0];
+      return `<div class="pv8-actor" style="left:${sp.x}px;top:${sp.y}px">
+        <img src="${img}" alt="" data-motion="${esc(p.char || "taikpon")}:idle">
         <span>${esc(p.name || "")}</span></div>`;
     }).join("");
     root.innerHTML = `
-      <div class="lv-arch"><div class="lv-curtain l"></div><div class="lv-curtain r"></div>
-        <div class="lv-pillar l"></div><div class="lv-pillar r"></div>
-        <div class="lv-lantern" style="left:16px"><i></i><b></b></div>
-        <div class="lv-lantern" style="right:16px"><i></i><b></b></div>
-        <div class="lv-bulbs"></div></div>
-      <div class="beam l"></div><div class="beam r"></div><div class="beam c pv3-beamc"></div>
-      <div class="sign pv3-sign"><b>ရှင်သန်ဉာဏ်စမ်း</b><span>LIVE SHOW</span></div>
-      <div class="pv3-lobby">
-        <div class="lv-lobby-head"><h2>ပါဝင်သူများ</h2><p>ဆု ◉ ${mmNum(prize)} · နောက်ဆုံးကျန်သူ အကုန်ရမယ်</p></div>
-        <div class="lv-cards pv3-cards">${cards}</div>
+      <div class="pv8-world">
+        <img class="pv8-bg" alt="">
+        <div class="pv8-sign"><b>ရွှေဉာဏ်စမ်း</b><span>LIVE SHOW</span></div>
+        <div class="pv8-zone a"><b>က</b></div>
+        <div class="pv8-zone b"><b>ခ</b></div>
+        <div class="pv8-host"><img alt=""></div>
+        <div class="pv8-bubble">ရွှေဉာဏ်စမ်း Live Show မှ ကြိုဆိုပါတယ်။ ဆု ◉ ${mmNum(prize)}</div>
+        ${actors}
       </div>
-      <div class="pv3-stage">
-        <div class="pv3-host"><img alt=""></div>
-        <div class="pv3-bubble">ရှင်သန်ဉာဏ်စမ်း Live Show မှ ကြိုဆိုပါတယ်။</div>
-        <div class="lv-woodstage"><i></i></div>
-      </div>
-      <div class="pv3-wide">
-        <div class="lv-pole l" style="top:0;left:26px"><span class="lv-badge">က</span><div class="lv-polehead"><i class="lv-lens red"></i><i class="lv-lens amber on"></i><i class="lv-lens green"></i></div><div class="lv-shaft"></div><div class="lv-polebase"></div></div>
-        <div class="lv-pole r" style="top:0;right:26px"><span class="lv-badge">ခ</span><div class="lv-polehead"><i class="lv-lens red"></i><i class="lv-lens amber on"></i><i class="lv-lens green"></i></div><div class="lv-shaft"></div><div class="lv-polebase"></div></div>
-        <div class="pv3-plot l"><span>က</span></div>
-        <div class="pv3-plot r"><span>ခ</span></div>
-        <div class="pv3-actors">${actors}</div>
-      </div>
-      <svg class="lv-audience pv3-aud" viewBox="0 0 430 118" preserveAspectRatio="none" aria-hidden="true">${
-        [[8,58,17],[50,71,18],[92,68,19],[134,65,20],[176,62,21],[218,59,22],[260,72,17],[302,69,18],[344,66,19],[386,63,20],[428,60,21]]
-        .map(([x,y,r],i)=>`<circle cx="${x}" cy="${y}" r="${r}" fill="#0a0630"/><ellipse cx="${x}" cy="${y+44}" rx="${r+13}" ry="30" fill="#0a0630"/>`+
-          (i%2===0?`<rect x="${x+14}" y="${y-44}" width="9" height="42" rx="4.5" fill="#0a0630" transform="rotate(14 ${x+16} ${y})"/>`
-                  :`<rect x="${x-23}" y="${y-40}" width="9" height="38" rx="4.5" fill="#0a0630" transform="rotate(-14 ${x-18} ${y})"/>`)).join("")
-      }</svg>
-      <div class="pv3-dark"></div>
-      <div class="pv3-progress"><i></i></div>
-      <button class="pv3-skip" type="button">ကျော်သွားမယ် ›</button>`;
+      <div class="pv8-dim"></div>
+      <div class="pv8-progress"><i></i></div>
+      <button class="pv8-skip" type="button">ကျော်သွားမယ် ›</button>`;
     container.appendChild(root);
     const q = s => root.querySelector(s);
-    const hostImg = q(".pv3-host img");
+    const world = q(".pv8-world"), bg = q(".pv8-bg");
+    const setBg = () => { if (window.SQ_STAGE) bg.src = SQ_STAGE.studio; };
+    if (window.SQ_STAGE) setBg();
+    else {
+      const sc = document.createElement("script");
+      sc.src = "assets/js/stage.js?v=8"; sc.onload = setBg;
+      document.head.appendChild(sc);
+    }
+    const hostImg = q(".pv8-host img");
     if (window.SQ_IMG) hostImg.src = SQ_IMG["host-wave"];
-    let hostHandle = null;
     if (window.SQMotion) {
-      hostHandle = SQMotion.mount(hostImg, "host", "wave", { height: 210 });
+      SQMotion.mount(hostImg, "host", "wave", { height: 330 });
       SQMotion.syncContainer(root);
+    }
+    /* world-camera: element world coords fixed; camera focus+zoom only.
+       Screen = centre + (world - focus) * k, k from container width. */
+    const cam = { fx: 500, fy: 1085, zoom: 1.55 };
+    let camFrom = { ...cam }, camTo = { ...cam }, camStart = 0, camDur = 1;
+    const ease = t => t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+    function renderCam(now) {
+      const t = Math.min(1, (now - camStart) / camDur);
+      const e = ease(t);
+      cam.fx = camFrom.fx + (camTo.fx - camFrom.fx) * e;
+      cam.fy = camFrom.fy + (camTo.fy - camFrom.fy) * e;
+      cam.zoom = camFrom.zoom + (camTo.zoom - camFrom.zoom) * e;
+      const W = container.clientWidth || 390, H = container.clientHeight || 844;
+      const k = (W / 1000) * cam.zoom;
+      // world box centre = local (500,675) at container centre;
+      // translate so camera focus lands at container centre
+      const tx = (500 - cam.fx) * k, ty = (675 - cam.fy) * k;
+      world.style.transform = `translate3d(${tx}px,${ty}px,0) scale(${k})`;
+      if (!done) requestAnimationFrame(renderCam);
+    }
+    function moveCam(to, durMs) {
+      camFrom = { ...cam }; camTo = to;
+      camStart = performance.now(); camDur = Math.max(1, durMs * speed);
     }
     const timers = [];
     const later = (fn, ms) => timers.push(setTimeout(fn, ms * speed));
@@ -84,43 +87,32 @@
     function finish() {
       if (done) return; done = true;
       timers.forEach(clearTimeout);
-      root.classList.add("pv3-out");
+      root.classList.add("pv8-out");
       setTimeout(() => { root.remove(); onDone(); }, 420 * speed);
     }
-    q(".pv3-skip").onclick = finish;
+    q(".pv8-skip").onclick = finish;
     const TOTAL = 12000;
-    const bar = q(".pv3-progress i");
+    const bar = q(".pv8-progress i");
     bar.style.transition = `transform ${TOTAL * speed}ms linear`;
-    requestAnimationFrame(() => { bar.style.transform = "scaleX(1)"; });
+    requestAnimationFrame(now => { bar.style.transform = "scaleX(1)"; renderCam(now); });
 
-    /* ၁ — lobby profile cards တစ်ယောက်ချင်း ဝင် */
-    seats.forEach((p, i) => later(() => {
-      const card = root.querySelector(`.pv3-card[data-i="${i}"]`);
-      if (card) card.classList.add("in");
-    }, 250 + i * 260));
-    /* ၂ — လူပြည့်၊ မီးမှိတ် */
+    /* ၁ — wide establishing: studio + host platform + carpet */
+    later(() => { q(".pv8-dim").classList.add("on"); }, 2600);
+    /* ၂ — lights dim, dolly-in host close-up on round platform */
     later(() => {
-      q(".pv3-dark").classList.add("on");
-      q(".pv3-lobby").classList.add("gone");
+      q(".pv8-dim").classList.remove("on");
+      moveCam({ fx: 500, fy: 1005, zoom: 2.3 }, 3000);
+      q(".pv8-bubble").classList.add("on");
+      if (window.SQMotion) SQMotion.setSeq(hostImg, "wave", { restart: true });
     }, 3400);
-    /* ၃ — stage spotlight ပြန်ဖွင့်၊ host close-up */
+    /* ၃ — pull-back: stage + host + contestants on carpet recede together */
     later(() => {
-      q(".pv3-dark").classList.remove("on");
-      q(".pv3-beamc").classList.add("on");
-      q(".pv3-stage").classList.add("closeup");
-      q(".pv3-bubble").classList.add("on");
-      if (window.SQMotion && hostHandle) SQMotion.setSeq(hostImg, "wave", { restart: true });
-    }, 4700);
-    /* ၄ — zoom out: ပြိုင်ပွဲဝင်များ + ပရိသတ် + တိုင်/မြေကွက် */
-    later(() => {
-      q(".pv3-stage").classList.remove("closeup");
-      q(".pv3-stage").classList.add("wide");
-      q(".pv3-bubble").classList.remove("on");
-      q(".pv3-wide").classList.add("on");
-      q(".pv3-aud").classList.add("on");
-      if (window.SQMotion && hostHandle) SQMotion.setSeq(hostImg, "talk");
+      moveCam({ fx: 500, fy: 1085, zoom: 1.45 }, 3200);
+      q(".pv8-bubble").classList.remove("on");
+      root.querySelectorAll(".pv8-zone").forEach(z => { z.style.opacity = 1; });
+      if (window.SQMotion) SQMotion.setSeq(hostImg, "talk");
       else if (window.SQ_IMG) hostImg.src = SQ_IMG["host-talk"];
-    }, 7900);
+    }, 7000);
     later(finish, TOTAL);
     return { skip: finish, root };
   }

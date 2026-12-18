@@ -682,3 +682,218 @@ h1.pg{font-size:21px;margin:2px 0 2px}.sub{font-size:12.5px;color:#c9c3f2;margin
 .lv-hostline-lobby img,.lv-hostline-lobby .motion-canvas{height:138px!important}
 .lv-hostline-lobby .speech{max-width:198px}
 @media(max-height:700px){.lv-hostline-lobby img,.lv-hostline-lobby .motion-canvas{height:104px!important}}
+
+/* ---------- v6 layout fix (2026-12-18, local only): no clipping / overlap ----------
+   Root cause of the squeezed arena: the old #lvArena{height:182px} ID rule beat
+   every later .lv-arena height, so poles/plots/contestants were crushed into
+   182px. Stage box is compacted and the arena given the height back, so the
+   whole live screen (question + arena + answer buttons) fits 390x844 and
+   360x640 without scrolling. Question and audience stay uncovered. */
+/* shop: flex-column scroll containers drop bottom padding, so the fixed nav
+   covered the last lines — a real spacer keeps content clear of the nav */
+#s-shop::after{content:"";display:block;flex:none;height:88px}
+/* lobby cards: long names (e.g. "Yan (ကျွန်တော်)") were centred + nowrap, so
+   they clipped at both edges. Wrap to two lines instead, fully visible. */
+.lv-card .nm{height:auto;min-height:25px;white-space:normal;overflow:visible;
+ line-height:1.3;font-size:9.5px;padding:2px 3px;overflow-wrap:anywhere}
+/* lobby host line: speech flex item could not shrink (min-width:auto), pushing
+   the bubble past the right edge. Let it shrink and wrap inside the stage. */
+.lv-hostline-lobby{justify-content:flex-start;padding:0 4px}
+.lv-hostline-lobby img,.lv-hostline-lobby .motion-canvas{height:112px!important;flex:none}
+.lv-hostline-lobby .speech{flex:1 1 auto;min-width:0;max-width:none;overflow-wrap:anywhere}
+.lv-stage{padding-bottom:62px}
+.lv-stage .lv-flowers{bottom:44px}
+/* live top bar: subtitle must not wrap and push the stage down */
+#s-live .top .psub,#s-lobby .top .psub{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#s-live .top .pill{flex:none}
+/* compact stage box: sign + question + host, arena gets the space */
+.lv-stagebox{padding:10px 12px 28px}
+.lv-sign-sm{max-width:210px;padding:4px 12px 3px}
+.lv-sign-sm b{font-size:15.5px;line-height:1.3}.lv-sign-sm span{font-size:8.5px;line-height:1.25;margin-top:0}
+#s-live .top .pname,#s-lobby .top .pname{line-height:1.3}
+#s-live .top .psub,#s-lobby .top .psub{line-height:1.3}
+.lv-stage .sign b{line-height:1.3}.lv-stage .sign span{line-height:1.25;margin-top:0}
+.lv-qscreen .cat2{line-height:1.3}
+.lv-qscreen{margin:7px 16px 0;padding:7px 12px 8px}
+.lv-qscreen h2{font-size:15.5px;line-height:1.45}
+.lv-qscreen .lv-timerbar{margin-top:6px}
+.lv-host-onstage img,.lv-host-onstage .motion-canvas{height:78px!important}
+.lv-stagebox .lv-woodstage{height:26px}
+.lv-stagebox .lv-flowers{bottom:16px}
+.lv-bubble{right:6px;top:2px;width:142px;font-size:11.5px;line-height:1.45;padding:7px 9px}
+.lv-speechbar{margin-top:7px;padding:6px 11px}
+.lv-statuspill{margin-top:7px;padding:5px 13px}
+/* arena: real height again; poles slimmed to the corners, plots tall,
+   answer tag clear below the front row, audience strip visible at bottom */
+#lvArena{height:292px;margin-top:8px}
+.lv-pole{top:6px;width:44px}
+.lv-pole.l{left:10px}.lv-pole.r{right:10px}
+.lv-badge{width:26px;height:26px;font-size:13.5px;margin-bottom:-9px}
+.lv-polehead{width:40px;padding:11px 0 8px;gap:5px}
+.lv-lens{width:19px;height:19px}
+.lv-shaft{height:22px}
+.lv-polebase{width:42px}
+.lv-plot{height:122px;bottom:34px}
+.lv-tag{bottom:5px;font-size:12px;padding:3px 11px;max-width:94%}
+.lv-arena .lv-audience{height:72px;bottom:-22px}
+#lvChars .p{width:48px;margin-left:-24px;z-index:6}
+#lvChars .p img,#lvChars .p .motion-canvas{height:54px!important}
+#lvChars .p .nm{position:relative;z-index:2;display:inline-block;margin-top:-7px;
+ font-size:8px;line-height:1.35;padding:1px 5px;border-radius:99px;
+ max-width:52px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;vertical-align:top}
+#lvArena.dense #lvChars .p img,#lvArena.dense #lvChars .p .motion-canvas{height:44px!important}
+.lv-sides{margin-top:8px}
+.lv-sides button{padding:10px 6px}
+/* short screens (360x640): everything scales down so nothing falls below fold */
+@media(max-height:700px){
+ .screen{padding-top:12px}
+ #s-live .top .psub{display:none}
+ .lv-sign-sm span{display:none} /* buffer so 3-line questions still fit */
+ #lvArena.dense #lvChars .p img,#lvArena.dense #lvChars .p .motion-canvas{height:38px!important}
+ #s-lobby,#s-live{padding-bottom:12px}
+ .lv-stage{padding:10px 10px 46px}
+ .lv-stage .sign b{font-size:18px}
+ .lv-lobby-head{margin-top:7px}.lv-lobby-head h2{font-size:16px}.lv-lobby-head p{font-size:11.5px}
+ .lv-cards{gap:6px;margin-top:7px}
+ .lv-card .ph{height:50px}
+ .lv-card .ph img,.lv-card .ph .motion-canvas{height:104px!important;top:-7px}
+ .lv-card .nm{min-height:22px;font-size:9px}
+ .lv-hostline-lobby{margin-top:6px}
+ .lv-hostline-lobby img,.lv-hostline-lobby .motion-canvas{height:76px!important}
+ .lv-hostline-lobby .speech{font-size:11px;padding:7px 9px}
+ .lv-stage .lv-woodstage{height:24px}
+ .lv-stage .lv-flowers{bottom:30px}
+ #s-lobby .count{padding:6px;margin-top:7px;font-size:11.5px}
+ #s-lobby .count b{font-size:15px}
+ .lv-actions{margin-top:7px}.lv-actions button{padding:8px 4px;font-size:12px}
+ #s-lobby .banner{margin-top:7px;padding:7px 11px}
+ .lv-stagebox{padding:6px 10px 12px}
+ .lv-sign-sm b{font-size:14px}
+ .lv-qscreen{margin:5px 12px 0;padding:6px 10px 7px}
+ .lv-qscreen h2{font-size:13.5px;line-height:1.4}
+ .lv-host-onstage img,.lv-host-onstage .motion-canvas{height:44px!important}
+ .lv-stagebox .lv-woodstage{height:16px}
+ .lv-stagebox .lv-flowers{bottom:8px}
+ .lv-bubble{width:112px;font-size:11px;padding:6px 8px}
+ .lv-speechbar{font-size:10.5px;line-height:1.4;padding:5px 9px;margin-top:6px}
+ .lv-statuspill{font-size:10.5px;padding:4px 11px;margin-top:6px;gap:8px}
+ #lvArena{height:216px;margin-top:6px}
+ .lv-pole{top:4px;width:38px}
+ .lv-pole.l{left:6px}.lv-pole.r{right:6px}
+ .lv-badge{width:22px;height:22px;font-size:12px}
+ .lv-polehead{width:34px;padding:9px 0 6px;gap:4px}
+ .lv-lens{width:15px;height:15px}
+ .lv-shaft{height:16px}
+ .lv-polebase{width:36px;height:11px}
+ .lv-plot{height:96px;bottom:26px}
+ .lv-tag{font-size:10.5px;padding:2px 9px;bottom:3px}
+ .lv-arena .lv-audience{height:60px;bottom:-24px}
+ #lvChars .p{width:40px;margin-left:-20px}
+ #lvChars .p img,#lvChars .p .motion-canvas{height:44px!important}
+ #lvChars .p .nm{font-size:8px;max-width:44px}
+ .lv-sides{margin-top:6px}
+ .lv-sides button{padding:8px 5px;font-size:12.5px}
+}
+
+/* ---------- Live Show v8: TV studio staging (Yan approved) ----------
+   Host on center round platform, contestants on red carpet,
+   answer zones က left / ခ right flanking carpet. No pagoda. */
+.lv-stage,.lv-stagebox{background:#141033 center/cover no-repeat}
+.lv-stage.studio-bg,.lv-stagebox.studio-bg{background-image:var(--studio-bg)}
+.lv-stage.lobby-bg{background-image:var(--lobby-bg)}
+.lv-stage .lv-arch,.lv-stagebox .lv-arch,.lv-stage .lv-flowers,.lv-stagebox .lv-flowers,
+.lv-stage .lv-woodstage,.lv-stagebox .lv-woodstage,.lv-stage .beam,.lv-stagebox .beam{display:none}
+.lv-stage:before,.lv-stagebox:before{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(10,6,40,.18),transparent 34%,transparent 62%,rgba(10,6,40,.42));pointer-events:none;z-index:1}
+.lv-stage .sign,.lv-stagebox .sign{position:relative;z-index:3;background:transparent;border:0;box-shadow:none;text-shadow:0 2px 0 #7c4a03,0 0 22px rgba(246,196,83,.85)}
+.lv-bigscreen{position:relative;z-index:3;text-align:center;margin:8px 26px 0;padding:10px 8px;border-radius:14px;
+  background:rgba(16,12,64,.55);border:1px solid rgba(255,217,130,.45);backdrop-filter:blur(2px)}
+.lv-bigscreen b{display:block;color:#ffe9a8;font-size:19px;text-shadow:0 0 18px rgba(245,158,11,.8)}
+.lv-bigscreen span{display:block;color:#e0e7ff;font-size:12px;margin-top:2px}
+.lv-bigscreen .cnt{display:inline-block;margin-top:6px;color:#fff;font-weight:900;font-size:14px;
+  background:rgba(246,196,83,.22);border:1px solid rgba(255,217,130,.6);border-radius:999px;padding:3px 14px}
+.lv-doorlight{position:absolute;top:14px;right:14px;z-index:4;width:44px;height:16px;border-radius:5px;
+  background:#3a0d18;border:1px solid rgba(255,120,140,.5);transition:background .4s,box-shadow .4s}
+.lv-doorlight.on{background:#e11d48;box-shadow:0 0 22px #e11d48;animation:lvdoor 1s ease-in-out infinite alternate}
+@keyframes lvdoor{from{filter:brightness(.85)}to{filter:brightness(1.35)}}
+.lv-stage .lv-lobby-head{margin-top:10px}
+.lv-stage .lv-cards{margin-top:8px}
+.lv-stage .lv-hostline-lobby{position:relative;z-index:3}
+.lv-stagebox{min-height:196px}
+.lv-stagebox .lv-qscreen{position:relative;z-index:3;margin:8px 14px 0;background:rgba(18,13,66,.78);
+  border:1px solid rgba(255,217,130,.5);border-radius:16px;padding:10px 12px;backdrop-filter:blur(2px)}
+.lv-host-onstage{position:absolute;left:50%;bottom:2px;transform:translateX(-50%);z-index:4;text-align:center;pointer-events:none}
+.lv-host-onstage img,.lv-host-onstage .motion-canvas{height:104px;object-fit:contain;display:block;margin:0 auto;
+  filter:drop-shadow(0 10px 10px rgba(0,0,0,.55))}
+.lv-host-onstage:after{content:"";display:block;width:110px;height:20px;margin:-12px auto 0;border-radius:50%;
+  background:radial-gradient(ellipse,rgba(255,214,120,.75),transparent 70%)}
+.lv-bubble{position:absolute;left:calc(50% + 44px);bottom:74px;width:150px;z-index:5;background:#fff;color:#241d5e;
+  border-radius:14px;padding:8px 10px;font-size:11.5px;font-weight:700;line-height:1.45;opacity:0;transform:translateY(6px);
+  transition:opacity .35s,transform .35s;pointer-events:none}
+.lv-bubble.on{opacity:1;transform:none}
+.lv-arena{background:#141033 center 78%/cover no-repeat}
+.lv-arena.studio-bg{background-image:var(--studio-bg)}
+.lv-arena:before{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(10,6,40,.30),transparent 40%,rgba(10,6,40,.35));pointer-events:none}
+.lv-arena .lv-carpet{left:50%;transform:translateX(-50%);bottom:-8px;width:118px;height:96%;opacity:.92;z-index:1;
+  background:linear-gradient(180deg,#c40f2e,#8f0a22);clip-path:polygon(34% 0,66% 0,100% 100%,0 100%);
+  box-shadow:inset 0 0 0 2px rgba(255,217,130,.5)}
+.lv-arena .lv-carpet:before{display:none}
+.lv-plot{position:absolute;bottom:26px;width:31%;height:62%;z-index:2;border-radius:14px;cursor:pointer;
+  transform:perspective(300px) rotateX(38deg);transform-origin:50% 100%}
+.lv-plot.l{left:2%}.lv-plot.r{right:2%}
+.lv-plot .lv-tag{position:absolute;left:50%;bottom:8px;transform:translateX(-50%);white-space:nowrap;max-width:96%;
+  overflow:hidden;text-overflow:ellipsis}
+#lvChars .p{transition:transform .9s cubic-bezier(.45,.05,.25,1);will-change:transform;z-index:3}
+#lvChars .p.exit{opacity:.25;filter:grayscale(.8)}
+#lvChars .p.out img,#lvChars .p.out .motion-canvas{filter:grayscale(.75) brightness(.75)}
+.lv-arena .lv-audience{z-index:5}
+/* preview v8 world-camera */
+.pv8{position:absolute;inset:0;z-index:60;overflow:hidden;background:#0d0b2e;border-radius:inherit}
+.pv8-world{position:absolute;left:50%;top:50%;width:1000px;height:1350px;margin:-675px 0 0 -500px;transform-origin:50% 50%;will-change:transform}
+.pv8-bg{position:absolute;left:-500px;top:399px;width:2000px;height:951px;object-fit:fill}
+.pv8-sign{position:absolute;left:500px;top:610px;transform:translate(-50%,-50%);text-align:center;white-space:nowrap}
+.pv8-sign b{display:block;font-size:74px;color:#ffe9a8;text-shadow:0 3px 0 #7c4a03,0 0 34px rgba(246,196,83,.9)}
+.pv8-sign span{font-size:30px;letter-spacing:8px;color:#fff;font-weight:800}
+.pv8-host{position:absolute;left:500px;top:1215px;transform:translate(-50%,-100%);text-align:center}
+.pv8-host img,.pv8-host .motion-canvas{height:330px;object-fit:contain;display:block;filter:drop-shadow(0 18px 16px rgba(0,0,0,.55))}
+.pv8-actor{position:absolute;transform:translate(-50%,-100%);text-align:center;transition:left 1.1s cubic-bezier(.45,.05,.25,1),top 1.1s cubic-bezier(.45,.05,.25,1)}
+.pv8-actor img,.pv8-actor .motion-canvas{height:250px;object-fit:contain;display:block;margin:0 auto;filter:drop-shadow(0 14px 12px rgba(0,0,0,.5))}
+.pv8-actor span{display:inline-block;background:rgba(10,8,36,.78);color:#fff;font-size:25px;font-weight:800;border-radius:10px;padding:2px 14px;margin-top:2px}
+.pv8-zone{position:absolute;top:1394px;width:320px;height:158px;text-align:center;opacity:0;transition:opacity .8s}
+.pv8-zone b{font-size:52px;color:#fff;text-shadow:0 4px 16px #000;display:block;margin-top:18px}
+.pv8-zone.a{left:12px;background:linear-gradient(180deg,rgba(14,165,233,.3),rgba(3,105,161,.5));border:5px solid #38bdf8;clip-path:polygon(0 0,82% 0,100% 100%,6% 100%)}
+.pv8-zone.b{right:12px;background:linear-gradient(180deg,rgba(244,114,182,.3),rgba(190,24,93,.5));border:5px solid #f472b6;clip-path:polygon(18% 0,100% 0,94% 100%,0 100%)}
+.pv8-bubble{position:absolute;left:610px;top:820px;width:330px;background:#fff;color:#241d5e;border-radius:26px;
+  padding:18px 22px;font-size:29px;font-weight:700;line-height:1.45;opacity:0;transition:opacity .4s}
+.pv8-bubble.on{opacity:1}
+.pv8-dim{position:absolute;inset:0;background:#04021a;opacity:0;pointer-events:none;transition:opacity .6s;z-index:5}
+.pv8-dim.on{opacity:.94}
+.pv8-skip{position:absolute;right:14px;bottom:16px;z-index:7;background:rgba(20,14,70,.85);color:#ffe9a8;
+  border:1.5px solid rgba(255,217,130,.65);border-radius:999px;padding:10px 18px;font-weight:900;font-size:14px;cursor:pointer;font-family:inherit}
+.pv8-progress{position:absolute;left:16px;right:16px;bottom:16px;height:5px;border-radius:99px;background:rgba(255,255,255,.18);z-index:6;overflow:hidden}
+.pv8-progress i{display:block;height:100%;background:linear-gradient(90deg,#f6c453,#e05a8a);transform:scaleX(0);transform-origin:left}
+.pv8-out{opacity:0;transition:opacity .4s}
+@media (max-height:700px){
+  .lv-stagebox{min-height:168px}.lv-host-onstage img,.lv-host-onstage .motion-canvas{height:84px}
+  .lv-bigscreen b{font-size:16px}.lv-bubble{bottom:58px}
+}
+.lv-stage{padding-bottom:20px}
+.lv-stagebox{padding-bottom:118px}
+.lv-arena{height:252px}
+@media(max-height:700px){.lv-arena{height:214px}.lv-stagebox{padding-bottom:96px}}
+.lv-stagebox{padding-bottom:148px}
+.lv-host-onstage img,.lv-host-onstage .motion-canvas{height:142px!important}
+.lv-arena .lv-carpet{width:152px;clip-path:polygon(38% 0,62% 0,96% 100%,4% 100%)}
+#lvChars .p img,#lvChars .p .motion-canvas{height:66px!important}
+.lv-plot{height:56%}
+@media(max-height:700px){
+ .lv-stagebox{padding-bottom:118px}
+ .lv-host-onstage img,.lv-host-onstage .motion-canvas{height:112px!important}
+ #lvChars .p img,#lvChars .p .motion-canvas{height:56px!important}
+}
+.lv-bubble{left:calc(50% + 34px);width:132px}
+.lv-arena .lv-carpet{width:128px;opacity:.55}
+.pv8-actor img,.pv8-actor .motion-canvas{height:196px}
+.pv8-actor span{font-size:21px}
+.pv8-bubble{left:548px;width:296px}
+.lv-arena .lv-carpet{opacity:.38}
+.pv8-bubble{left:516px;width:258px;font-size:26px}

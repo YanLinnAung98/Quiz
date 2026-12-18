@@ -1,7 +1,11 @@
 # ရွှေဉာဏ်စမ်း (ShweQuiz) — တည်ဆောက်ရေး Plan
 
 > Repo: https://github.com/YanLinnAung98/Quiz
-> အခြေအနေ: Phase ၁ Yan ဖုန်းမှာ OK ပြီး (2026-12-18)။ Phase ၂ online live ပြီး (Cloudflare deploy ပြီး)။ Cinematic motion v1 ကို Yan ဖုန်းမှာ "အကုန်လုံး ထစ်တယ်" ဟု ငြင်းခဲ့သည် (2026-12-18)။ Movie-frame motion: morph ကို Yan က blur/ခေါင်းမူးဟု ငြင်းပြီး demo v2 အနားသတ် အတည်ပြု၊ "24 frame သုံး" ညွှန်ကြားချက်ဖြင့် 24-frame timeline @24fps (Host wave/talk ပုံဆွဲ ၁၆+hold ၈၊ celebrate ပုံဆွဲ ၄–၈ on twos၊ idle/think pose hold) game ထဲ ထည့်ပြီး — Yan ဖုန်းစစ်ဆေးမှု စောင့်ဆိုင်းဆဲ။
+> အခြေအနေ: Phase ၁ Yan ဖုန်းမှာ OK ပြီး (2026-12-18)။ Phase ၂ online live ပြီး (Cloudflare deploy ပြီး)။ Cinematic motion v1 ကို Yan ဖုန်းမှာ "အကုန်လုံး ထစ်တယ်" ဟု ငြင်းခဲ့သည် (2026-12-18)။ Movie-frame motion: morph ကို Yan က blur/ခေါင်းမူးဟု ငြင်းပြီး demo v2 အနားသတ် အတည်ပြု၊ "24 frame သုံး" ညွှန်ကြားချက်ဖြင့် 24-frame timeline @24fps (Host wave/talk ပုံဆွဲ ၁၆+hold ၈၊ celebrate ပုံဆွဲ ၄–၈ on twos၊ idle/think pose hold) game ထဲ ထည့်ပြီး — Yan ဖုန်းစစ်ဆေးမှု စောင့်ဆိုင်းဆဲ။ Live Show v8 TV studio
+staging Yan အတည်ပြုပြီး game ထဲ ထည့်ပြီး (2026-12-18): ဘုရားပုံ မပါ၊
+lobby စောင့်ဆိုင်းခန်း + profile pose card၊ Host အဝိုင်း platform၊ ပြိုင်ပွဲဝင်
+ကော်ဇောနီပေါ်၊ အဖြေကွက် က/ခ ကော်ဇောနီ ဘေးနှစ်ဖက်၊ world-camera preview —
+Yan ဖုန်းစစ်ဆေးမှု စောင့်ဆိုင်းဆဲ။
 
 ## ၁။ Game အနှစ်ချုပ်
 

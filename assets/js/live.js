@@ -23,6 +23,24 @@
     revealAt: 0, regroup: false
   };
   let ws = null, wsRetry = 0, demo = null, tickId = null, lastChatSent = 0;
+  let stageLoading = false;
+  function applyStageBg() {
+    if (!window.SQ_STAGE) return;
+    const root = document.documentElement.style;
+    root.setProperty("--studio-bg", `url("${SQ_STAGE.studio}")`);
+    root.setProperty("--lobby-bg", `url("${SQ_STAGE.lobby}")`);
+    const st = $("#lvStage"); if (st) st.classList.add("lobby-bg");
+    const box = $("#lvStageBox"); if (box) box.classList.add("studio-bg");
+    const ar = $("#lvArena"); if (ar) ar.classList.add("studio-bg");
+  }
+  function loadStage() {
+    if (window.SQ_STAGE) { applyStageBg(); return; }
+    if (stageLoading) return; stageLoading = true;
+    const sc = document.createElement("script");
+    sc.src = "assets/js/stage.js?v=8";
+    sc.onload = applyStageBg;
+    document.head.appendChild(sc);
+  }
 
   const HOST_LINES = {
     idle: "ကြိုဆိုပါတယ်။ ကစားသူတွေ စုလာရင် ပွဲ စပါမယ်။",
@@ -143,7 +161,7 @@
         });
         setSpeech(msg.revive ? HOST_LINES.revive
           : (msg.eliminated || []).includes(V.myId) ? HOST_LINES.eliminated : HOST_LINES.revealRight);
-        if ((msg.eliminated || []).includes(V.myId)) { SQ.beep(220, 0.3); SQ.toast("ထွက်လိုက်ရပါပြီ — ကြည့်သူအဖြစ် ဆက်ကြည့်ပါ"); }
+        if ((msg.eliminated || []).includes(V.myId)) { SQ.beep(220, 0.3); } // host bubble already says it — no toast over the arena
         else if (iAmAlive()) SQ.beep(880, 0.18);
         break;
       case "champion":
@@ -224,6 +242,10 @@
     if (countEl) countEl.textContent = V.players.length >= 10
       ? "လူပြည့်ပါပြီ · ၁၀/၁၀"
       : "စုနေပါတယ် · " + mm(V.players.length) + "/၁၀ (အနည်းဆုံး ၆ ယောက်)";
+    const big = $("#lvBigCount");
+    if (big) big.textContent = V.players.length >= 10 ? "လူ ၁၀/၁၀ ပြည့်ပြီ" : "လူ " + mm(V.players.length) + "/၁၀";
+    const door = $("#lvDoorLight");
+    if (door) door.classList.toggle("on", V.players.length >= 10 || V.phase === "lobby");
     const seatKey = V.phase + "|" + seats.map(p => p ? p.id + p.char + (p.cosmetic || "") + (p.ready ? 1 : 0) + (p.eliminated ? 1 : 0) : "-").join(",");
     if (renderLobby._seatKey !== seatKey) {
       renderLobby._seatKey = seatKey;
@@ -302,29 +324,36 @@
     } else { setPole("#lvPoleL", "amber"); setPole("#lvPoleR", "amber"); }
     // host bubble never covers the question: only reveal/champion
     const bubble = $("#lvBubble");
-    if (bubble) bubble.classList.toggle("on", V.phase === "reveal" || V.phase === "champion");
+    const showBubble = V.phase === "reveal" || V.phase === "champion";
+    if (bubble) bubble.classList.toggle("on", showBubble);
+    const speechBar = $("#lvSpeech2"); // same host line as the bubble — show once
+    if (speechBar) speechBar.style.display = showBubble ? "none" : "block";
     // characters on sides
     const bySide = { "-1": [], "0": [], "1": [] };
     V.players.forEach(p => {
       const side = V.positions[p.id];
       bySide[side == null ? "-1" : String(side)].push(p);
     });
+    const arenaH = () => { const a = $("#lvArena"); return a ? a.clientHeight : 304; };
     const slot = (side, idx, total) => {
-      if (side === -1) { // gathered in the center between the two answers
+      // Yan staging: gathered ON red carpet center; chosen side = zone
+      // flanking carpet (က left / ခ right). y from real arena height.
+      const H = arenaH();
+      if (side === -1) {
         const cols = Math.min(total, 5);
         const col = idx % 5, row = Math.floor(idx / 5);
-        return { x: 50 + (col - (cols - 1) / 2) * 11, y: 46 + row * 48 };
+        return { x: 50 + (col - (cols - 1) / 2) * 11, y: Math.round(H * (0.30 + row * 0.24)) };
       }
-      const baseX = side === 0 ? 25 : 75;
+      const baseX = side === 0 ? 17 : 83;
       const cols = Math.min(total, 3);
       const col = idx % 3, row = Math.floor(idx / 3);
-      return { x: baseX + (col - (cols - 1) / 2) * 13, y: 122 + row * 47 };
+      return { x: baseX + (col - (cols - 1) / 2) * 10, y: Math.round(H * (0.34 + row * 0.20)) };
     };
     const placeOf = p => {
       const side = V.positions[p.id];
       const out = p.eliminated || !p.alive;
       if (V.regroup && V.phase === "reveal" && !V.reveal?.revive) {
-        if (out) return { exit: true, s: { x: (side === 0 ? 14 : 86), y: 292 } };
+        if (out) return { exit: true, s: { x: (side === 0 ? 6 : 94), y: Math.round(($("#lvArena") ? $("#lvArena").clientHeight : 304) * 0.98) } };
         const aliveList = V.players.filter(x => x.alive && !x.eliminated);
         return { exit: false, s: slot(-1, aliveList.indexOf(p), aliveList.length) };
       }
@@ -339,9 +368,12 @@
       const seq = out ? "think"
         : V.phase === "reveal" && V.reveal && !V.reveal.revive && side === V.reveal.correct ? "celebrate"
         : V.phase === "question" ? "think" : "idle";
-      html += `<div class="p ${out ? "out" : ""} ${exit ? "exit" : ""} ${p.id === V.myId ? "me" : ""}" data-pid="${esc(p.id)}" style="transform:translate3d(calc(${s.x}cqw - 20px),${s.y}px,0)">
+      html += `<div class="p ${out ? "out" : ""} ${exit ? "exit" : ""} ${p.id === V.myId ? "me" : ""}" data-pid="${esc(p.id)}" style="transform:translate3d(${s.x}cqw,${s.y}px,0)">
         <img src="${charImg(p.char)}" alt="" data-motion="${esc(p.char || "taikpon")}:${seq}"><span class="nm">${esc(p.name)}${out ? " · ထွက်" : ""}</span></div>`;
     });
+    const arenaEl = $("#lvArena");
+    if (arenaEl) arenaEl.classList.toggle("dense",
+      Math.max(bySide["0"].length, bySide["1"].length) > 6);
     const charsKey = V.phase + "|" + V.round + "|" + (V.regroup ? "R" : "") + "|" +
       V.players.map(p => p.id + (p.alive ? 1 : 0)).join(",");
     if (renderLive._charsKey !== charsKey) {
@@ -355,7 +387,7 @@
       els.forEach(el => {
         const pl = byPid[el.dataset.pid];
         if (pl) {
-          el.style.transform = `translate3d(calc(${pl.s.x}cqw - 20px),${pl.s.y}px,0)`;
+          el.style.transform = `translate3d(${pl.s.x}cqw,${pl.s.y}px,0)`;
           el.classList.toggle("exit", !!pl.exit);
         }
       });
@@ -420,6 +452,7 @@
     updateStatus();
   }
   function render() { renderLobby(); renderLive(); }
+  window.addEventListener("resize", () => { if (V.active) renderLive(); });
   function tick() {
     if (!V.active) return;
     if (V.phase === "reveal" && !V.regroup && V.reveal && !V.reveal.revive &&
@@ -676,6 +709,7 @@
       intent = "watch";
     }
     V.active = true; V.intent = intent;
+    loadStage();
     if (bgm()) { bgm().unlock(); bgm().opening(); }
     V.phase = "idle"; V.players = []; V.question = null; V.reveal = null; V.champion = null;
     V.chat = []; V.myChoice = null; V.positions = {}; V.hostEnteredFor = null;
