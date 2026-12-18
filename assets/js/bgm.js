@@ -11,12 +11,13 @@
   var buffers = {}, packPromise = null, decodePromise = null;
   var musicSources = [], timers = [], cueToken = 0, pendingCue = null;
   var mutedLocal = false;
+  var musicMuted = false, sfxMuted = false; /* v14 settings: music/SFX separate */
   try { mutedLocal = localStorage.getItem("shwequiz-sound") === "off"; } catch (e) {}
 
-  var packUrl = "assets/js/audio-pack.js?v=13";
+  var packUrl = "assets/js/audio-pack.js?v=14";
   try {
     var cs = document.currentScript && document.currentScript.src;
-    if (cs && /bgm\.js/.test(cs)) packUrl = cs.replace(/bgm\.js(\?.*)?$/, "audio-pack.js?v=13");
+    if (cs && /bgm\.js/.test(cs)) packUrl = cs.replace(/bgm\.js(\?.*)?$/, "audio-pack.js?v=14");
   } catch (e) {}
 
   function enabled() {
@@ -93,6 +94,7 @@
   }
   function playBuf(name, opts) {
     opts = opts || {};
+    if (opts.sfx ? sfxMuted : musicMuted) return null;
     var buf = buffers[name];
     if (!buf || !ctx) return null;
     var src = ctx.createBufferSource(); src.buffer = buf;
@@ -161,6 +163,18 @@
       if (master) master.gain.value = muted ? 0 : 0.9;
       if (muted) { cueToken++; clearTimers(); stopMusic(60); }
     },
+    /* v14: music and SFX can be muted independently (master setMuted still applies) */
+    setMusicMuted: function (muted) {
+      musicMuted = !!muted;
+      if (musicGain) musicGain.gain.value = musicMuted ? 0 : 0.85;
+      if (musicMuted) stopMusic(60);
+    },
+    setSfxMuted: function (muted) {
+      sfxMuted = !!muted;
+      if (sfxGain) sfxGain.gain.value = sfxMuted ? 0 : 1.0;
+    },
+    musicMuted: function () { return musicMuted; },
+    sfxMuted: function () { return sfxMuted; },
     opening: cue(function () {
       stopMusic(60);
       var token = cueToken;

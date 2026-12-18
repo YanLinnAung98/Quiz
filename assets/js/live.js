@@ -22,7 +22,7 @@
     enteredMatch: null, hostEnteredFor: null, connected: false,
     revealAt: 0, regroup: false
   };
-  let ws = null, wsRetry = 0, demo = null, tickId = null, lastChatSent = 0;
+  let ws = null, wsRetry = 0, wsRetryTimer = null, demo = null, tickId = null, lastChatSent = 0;
   let stageLoading = false;
   function applyStageBg() {
     if (!window.SQ_STAGE) return;
@@ -37,7 +37,7 @@
     if (window.SQ_STAGE) { applyStageBg(); return; }
     if (stageLoading) return; stageLoading = true;
     const sc = document.createElement("script");
-    sc.src = "assets/js/stage.js?v=13";
+    sc.src = "assets/js/stage.js?v=14";
     sc.onload = applyStageBg;
     document.head.appendChild(sc);
   }
@@ -178,7 +178,9 @@
       case "reactions": V.reactions = msg.counts || V.reactions; break;
       case "refund":
         SQ.state.coins += msg.amount; SQ.save(); SQ.renderAll();
-        SQ.toast("ဝင်ကြေး ◉ " + mmNum(msg.amount) + " ပြန်ပေးလိုက်ပါပြီ");
+        SQ.toast(msg.reason === "championPrize"
+          ? "ချန်ပီယံဆု ◉ " + mmNum(msg.amount) + " ရပါပြီ"
+          : "ဝင်ကြေး ◉ " + mmNum(msg.amount) + " ပြန်ပေးလိုက်ပါပြီ");
         break;
       case "roomFull": SQ.toast(msg.message || "အခန်းပြည့်နေပါပြီ"); break;
       case "error": SQ.toast(msg.message || "အမှားတစ်ခု ဖြစ်သွားပါတယ်"); break;
@@ -489,7 +491,22 @@
         const spec = $("#lvSpecPanel");
         if (spec && drawer.dataset.filled !== "1") { drawer.appendChild(spec); drawer.dataset.filled = "1"; }
         if (spec) spec.style.display = "block";
-      }
+      },
+      /* v14 spectator broadcast view (watch-only): pure spectators, queued
+         viewers and eliminated players share the same TV frame */
+      isSpectator: () => V.role !== "player" ||
+        !!(me() && !me().alive && ["question", "reveal", "champion"].includes(V.phase)),
+      eliminated: () => !!(me() && !me().alive && V.role === "player"),
+      queueInfo: () => ({ pos: V.queuePos, len: V.queueLength, role: V.role }),
+      guessState: () => ({
+        pctLeft: V.guess.pctLeft, pctRight: V.guess.pctRight, total: V.guess.total,
+        myGuess: V.myGuess, canGuess: V.phase === "question" && !iAmAlive()
+      }),
+      guess: side => { const b = side === 0 ? $("#lvGuessL") : $("#lvGuessR"); if (b && !b.disabled) b.click(); },
+      reactions: () => V.reactions,
+      react: kind => { const b = $(`#lvReacts [data-react="${kind}"]`); if (b) b.click(); },
+      joinQueue: () => enterLive("play"),
+      chatCount: () => V.chat.length
     };
   }
   function render() {
@@ -525,25 +542,35 @@
   function sendOnline(msg) { if (ws && ws.readyState === 1) ws.send(JSON.stringify(msg)); }
   function startOnline(intent) {
     stopDemo();
-    if (ws) { try { ws.close(); } catch (e) {} ws = null; }
+    if (wsRetryTimer) { clearTimeout(wsRetryTimer); wsRetryTimer = null; }
+    if (ws) { const old = ws; ws = null; try { old.close(); } catch (e) {} }
     const S = SQ.state;
     let token = null;
     try { token = localStorage.getItem("sq-live-token"); } catch (e) {}
-    ws = new WebSocket(ONLINE_URL);
-    ws.onopen = () => {
+    const sock = new WebSocket(ONLINE_URL);
+    ws = sock;
+    sock.onopen = () => {
+      if (ws !== sock) return;
       wsRetry = 0;
       sendOnline({ type: "join", name: S.name, char: S.character, cosmetic: SQ.poseCode(), token, spectate: intent === "watch" });
     };
-    ws.onmessage = ev => { try { handleMsg(JSON.parse(ev.data)); } catch (e) {} };
-    ws.onclose = () => {
+    sock.onmessage = ev => { if (ws === sock) { try { handleMsg(JSON.parse(ev.data)); } catch (e) {} } };
+    sock.onclose = () => {
+      /* ကိုယ်တိုင်ပိတ်လိုက်တဲ့ socket အဟောင်းက အသစ်ကို လာပိတ်ပြီး
+         reconnect အဆုံးမရှိ လည်မသွားစေရန် လက်ရှိ socket ဖြစ်မှသာ ပြန်ချိတ်သည် */
+      if (ws !== sock) return;
+      ws = null;
       V.connected = false;
       if (V.active && V.mode === "online") {
         SQ.toast("ချိတ်ဆက်မှု ပြတ်သွားပါတယ် — ပြန်ချိတ်နေပါတယ်");
         wsRetry++;
-        setTimeout(() => { if (V.active && V.mode === "online") startOnline(V.intent); }, Math.min(8000, 1000 * wsRetry));
+        wsRetryTimer = setTimeout(() => {
+          wsRetryTimer = null;
+          if (V.active && V.mode === "online") startOnline(V.intent);
+        }, Math.min(8000, 1000 * wsRetry));
       }
     };
-    ws.onerror = () => { try { ws.close(); } catch (e) {} };
+    sock.onerror = () => { try { sock.close(); } catch (e) {} };
   }
 
   /* ---------- demo engine (bot များ) ---------- */
@@ -617,6 +644,7 @@
       D.alive = new Set(D.players.map(p => p.id));
       D.players.forEach(p => { p.alive = true; p.eliminated = null; p.ready = true; });
       if (intent === "play" && V.role === "player") {
+        D.entryPaid = SQ.state.coins >= ENTRY_FEE;
         handleMsg({ type: "entry", matchId: D.matchId, amount: ENTRY_FEE, prize: 500 * D.players.length });
       }
       handleMsg({ type: "lobby", endsAt: V.phaseEndsAt, prize: 500 * D.players.length, players: D.players.length });
@@ -727,8 +755,14 @@
       handleMsg({
         type: "champion", matchId: D.matchId, winnerId,
         winnerName: winner ? winner.name : null, winnerChar: winner ? winner.char : null,
-        prize: 500 * D.players.length, rounds: D.round
+        winnerBot: winnerId !== myId,
+        prize: winnerId === myId ? 500 * D.players.length : 0, rounds: D.round
       });
+      /* online နဲ့ တူညီစွာ — bot ချန်ပီယံဆိုရင် ဝင်ကြေး ပြန်ပေးသည် */
+      if (winnerId !== myId && D.entryPaid) {
+        D.entryPaid = false;
+        handleMsg({ type: "refund", amount: ENTRY_FEE, reason: "botChampion" });
+      }
       pushState();
     }
     D.choose = side => {
@@ -784,7 +818,8 @@
     if (window.SQWorld) SQWorld.hide();
     V.active = false;
     stopDemo();
-    if (ws) { try { ws.close(); } catch (e) {} ws = null; }
+    if (wsRetryTimer) { clearTimeout(wsRetryTimer); wsRetryTimer = null; }
+    if (ws) { const old = ws; ws = null; try { old.close(); } catch (e) {} }
     SQ.go("home");
   }
 
@@ -841,8 +876,18 @@
   $("#lvAgainBtn").onclick = () => enterLive("play");
   const muteBtn = $("#lvMuteBtn");
   if (muteBtn) muteBtn.onclick = () => {
-    SQ.state.sound = !SQ.state.sound; SQ.save(); SQ.renderAll();
-    if (bgm()) { bgm().setMuted(!SQ.state.sound); if (SQ.state.sound) bgm().lobbyGroove(); }
+    SQ.state.sound = !SQ.state.sound;
+    if (SQ.state.feat && SQ.state.feat.settings) {
+      SQ.state.feat.settings.music = SQ.state.sound;
+      SQ.state.feat.settings.sfx = SQ.state.sound;
+    }
+    SQ.save(); SQ.renderAll();
+    if (bgm()) {
+      if (bgm().setMusicMuted) bgm().setMusicMuted(!SQ.state.sound);
+      if (bgm().setSfxMuted) bgm().setSfxMuted(!SQ.state.sound);
+      bgm().setMuted(!SQ.state.sound);
+      if (SQ.state.sound) bgm().lobbyGroove();
+    }
     SQ.toast(SQ.state.sound ? "အသံ ဖွင့်ထားပါပြီ" : "အသံ ပိတ်ထားပါပြီ");
   };
 

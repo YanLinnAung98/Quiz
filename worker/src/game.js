@@ -29,7 +29,16 @@ const BOT_CHAT=["စိတ်လှုပ်ရှားစရာပဲ!","ဒ�
 const BAD_WORDS = ["fuck", "shit", "bitch", "asshole", "လီး", "စောက်ရူး", "မေလိုး", "ဖာသည်"];
 export function cleanChat(text) {
   let t = String(text || "").replace(/\s+/g, " ").trim().slice(0, CFG.chatMaxLen);
-  for (const w of BAD_WORDS) t = t.split(w).join("***");
+  for (const w of BAD_WORDS) {
+    const lower = t.toLowerCase(), wl = w.toLowerCase();
+    let out = "", i = 0;
+    for (;;) {
+      const j = lower.indexOf(wl, i);
+      if (j < 0) { out += t.slice(i); break; }
+      out += t.slice(i, j) + "***"; i = j + w.length;
+    }
+    t = out;
+  }
   return t;
 }
 export function questionTimeMs(round) {
@@ -60,7 +69,7 @@ export class RoomGame {
     this.queue = [];               // waiting client ids
     this.phase = "idle";           // idle|ready|lobby|question|reveal|champion
     this.round = 0;
-    this.matchId = 0;
+    this.matchId = Math.floor(this.now() / 1000); // restart ပြီးလည်း client entry/prize key မထပ်စေရန်
     this.alive = new Set();
     this.choices = new Map();      // id -> 0|1
     this.current = null;           // {qid,q,choices,correct,category,difficulty,explanation,endsAt}
@@ -109,7 +118,9 @@ export class RoomGame {
       queueLength: this.queue.length,
       queuePos: c.role === "queue" ? this.queue.indexOf(c.id) + 1 : null,
       role: c.role, watching: this.watching(),
-      entryFee: CFG.entryFee, prize: this.prize || CFG.prizePerPlayer * Math.max(this.seats.length, CFG.minPlayers),
+      entryFee: CFG.entryFee,
+      prize: (this.phase === "champion" && this.championId && (this.clients.get(this.championId) || {}).bot)
+        ? 0 : this.prize || CFG.prizePerPlayer * Math.max(this.seats.length, CFG.minPlayers),
       minPlayers: CFG.minPlayers, maxPlayers: CFG.maxPlayers,
       aliveCount: this.alive.size,
       phaseEndsAt: this.phaseEndsAt || null,
@@ -145,15 +156,30 @@ export class RoomGame {
 
   /* ---------- join / leave ---------- */
   join(conn, msg) {
-    // reconnect with token
+    // reconnect with token (tab နှစ်ခု ဖွင့်ထားလည်း seat နှစ်ခု မဖြစ်စေရန် အဟောင်းကို လွှဲယူသည်)
     if (msg.token && this.byToken.has(msg.token)) {
       const old = this.clients.get(this.byToken.get(msg.token));
-      if (old && !old.connected) {
+      if (old) {
         old.connected = true; old.conn = conn; conn.clientId = old.id;
         this._clear("dc-" + old.id);
+        if (msg.name && String(msg.name).trim()) old.name = String(msg.name).trim().slice(0, 24);
+        if (BOT_CHARS.includes(msg.char)) old.char = msg.char;
+        if (msg.cosmetic && /^p\df\db\d$/.test(String(msg.cosmetic))) old.cosmetic = String(msg.cosmetic);
+        // ရည်ရွယ်ချက် ပြောင်းလာရင် (play<->watch) ပွဲမစသေးခင် လိုက်ပြောင်းပေးသည်
+        if (msg.spectate && (old.role === "player" || old.role === "queue")
+            && ["idle", "ready"].includes(this.phase)) {
+          this.seats = this.seats.filter(id => id !== old.id);
+          this.queue = this.queue.filter(id => id !== old.id);
+          old.role = "spectator"; old.ready = false;
+          this._fillSeats(); this._scheduleBotFill();
+        } else if (!msg.spectate && old.role === "spectator") {
+          this._trySeat(old);
+        }
         this._emit(old, { type: "welcome", id: old.id, token: old.token, role: old.role, reconnected: true });
         this._flushRefund(old);
+        this._maybeChargeEntry(old);
         this._emit(old, this.stateFor(old));
+        this._maybeStartReady();
         this.broadcastState();
         return old;
       }
@@ -169,9 +195,9 @@ export class RoomGame {
     }
     const c = {
       id: "c" + (++seq), conn, connected: true,
-      name: String(msg.name || "ဧည့်သည်").slice(0, 24),
-      char: String(msg.char || "taikpon").slice(0, 20),
-      cosmetic: msg.cosmetic ? String(msg.cosmetic).slice(0, 30) : null,
+      name: String(msg.name || "").trim().slice(0, 24) || "ဧည့်သည်",
+      char: BOT_CHARS.includes(msg.char) ? msg.char : "taikpon",
+      cosmetic: msg.cosmetic && /^p\df\db\d$/.test(String(msg.cosmetic)) ? String(msg.cosmetic) : null,
       token: msg.token || ("t" + (++seq) + "-" + Math.floor(this.random() * 1e9)),
       role: "spectator", ready: false, lastChatAt: 0, eliminatedRound: null
     };
@@ -188,18 +214,47 @@ export class RoomGame {
     this.broadcastState();
     return c;
   }
+  _trySeat(c) {
+    if (!["idle", "ready"].includes(this.phase)) { c.role = "queue"; if (!this.queue.includes(c.id)) this.queue.push(c.id); return; }
+    if (this.queue.length === 0 && this.seats.length < CFG.maxPlayers && !(this.cooldown.get(c.token) > 0)) {
+      c.role = "player"; if (!this.seats.includes(c.id)) this.seats.push(c.id);
+    } else { c.role = "queue"; if (!this.queue.includes(c.id)) this.queue.push(c.id); this._fillSeats(); }
+    this._scheduleBotFill();
+  }
+  _queueRefund(token, amount, reason) {
+    const prev = this.pendingRefunds.get(token);
+    const prevAmt = prev ? (typeof prev === "number" ? prev : prev.amount) : 0;
+    this.pendingRefunds.set(token, { amount: prevAmt + amount, reason });
+  }
+  _maybeChargeEntry(c) {
+    /* ပွဲစချိန် offline ဖြစ်နေလို့ ဝင်ကြေး မနှုတ်ရသေးသူ ပြန်ဝင်လာရင် အခုမှ နှုတ်သည် */
+    if (c.role === "player" && this.seats.includes(c.id) && !c.entryPaid
+        && ["lobby", "question", "reveal"].includes(this.phase)) {
+      c.entryPaid = true;
+      this._emit(c, { type: "entry", matchId: this.matchId, amount: CFG.entryFee, prize: this.prize });
+    }
+  }
   _flushRefund(c) {
-    const amt = this.pendingRefunds.get(c.token);
-    if (amt) { this.pendingRefunds.delete(c.token); this._emit(c, { type: "refund", amount: amt, reason: "disconnect" }); }
+    const r = this.pendingRefunds.get(c.token);
+    if (r) {
+      this.pendingRefunds.delete(c.token);
+      const amount = typeof r === "number" ? r : r.amount;
+      this._emit(c, { type: "refund", amount, reason: (r && r.reason) || "disconnect" });
+    }
   }
   disconnect(conn) {
     const c = this.clients.get(conn.clientId);
     if (!c) return;
     c.connected = false;
-    if (c.role === "spectator") { this.clients.delete(c.id); this.guesses.delete(c.id); this.broadcastState(); return; }
+    if (c.role === "spectator") {
+      this.clients.delete(c.id); this.guesses.delete(c.id);
+      if (this.byToken.get(c.token) === c.id) this.byToken.delete(c.token);
+      this.broadcastState(); return;
+    }
     if (c.role === "queue") {
       this.queue = this.queue.filter(id => id !== c.id);
       this.clients.delete(c.id); this.guesses.delete(c.id);
+      if (this.byToken.get(c.token) === c.id) this.byToken.delete(c.token);
       this.broadcastState(); return;
     }
     // player: 20s reconnect grace
@@ -212,24 +267,41 @@ export class RoomGame {
     if (inMatch) {
       this.alive.delete(c.id);
       c.eliminatedRound = this.round;
-      // entry fee refund (Yan အတည်ပြုရန် အကြံပြုချက်)
-      this.pendingRefunds.set(c.token, (this.pendingRefunds.get(c.token) || 0) + CFG.entryFee);
+      // entry fee refund — တကယ် နှုတ်ထားမှသာ ပြန်ပေးသည်
+      if (c.entryPaid) this._queueRefund(c.token, CFG.entryFee, "disconnect");
+      c.entryPaid = false;
       this._broadcast({ type: "eliminated", id: c.id, name: c.name, reason: "disconnect" });
       if (this.phase === "question" && this.alive.size <= 1) this._lockRound();
       else if (this.alive.size === 1 && this.phase === "reveal") { /* reveal timer handles */ }
+    } else if (["lobby", "question", "reveal", "champion"].includes(this.phase)
+        && this.seats.includes(c.id)) {
+      /* ပွဲထဲမှာ ထွက်ပြီးသား/ချန်ပီယံ offline — seat နဲ့ မှတ်တမ်းကို ပွဲပြီးချိန်ထိ ထိန်းထားသည်
+         (bot champion ဝင်ကြေးပြန် / ချန်ပီယံဆု မပျောက်စေရန်၊ rotate မှာ ရှင်းမည်) */
+      this.guesses.delete(c.id);
+      this.broadcastState();
+      return;
     } else {
       this.seats = this.seats.filter(id => id !== c.id);
     }
     this.clients.delete(c.id);
     this.guesses.delete(c.id);
+    if (this.byToken.get(c.token) === c.id) this.byToken.delete(c.token);
     if (["idle", "ready"].includes(this.phase)) this._fillSeats();
     this.broadcastState();
   }
-  leave(c) { // voluntary leave queue/seat before match
+  leave(c) { // voluntary leave
     if (c.role === "queue") this.queue = this.queue.filter(id => id !== c.id);
     if (c.role === "player" && ["idle", "ready"].includes(this.phase)) {
       this.seats = this.seats.filter(id => id !== c.id);
-      this._fillSeats();
+      this._fillSeats(); this._scheduleBotFill();
+    } else if (c.role === "player" && ["lobby", "question", "reveal"].includes(this.phase)
+        && this.alive.has(c.id)) {
+      /* ပွဲထဲက ကိုယ်တိုင်ထွက်ရင် ချက်ချင်း ထွက်ပြီး ဝင်ကြေး ပြန်မရပါ */
+      this.alive.delete(c.id);
+      c.eliminatedRound = this.round;
+      c.entryPaid = false;
+      this._broadcast({ type: "eliminated", id: c.id, name: c.name, reason: "leave" });
+      if (this.phase === "question" && this.alive.size <= 1) this._lockRound();
     }
     c.role = "spectator"; c.ready = false;
     this.broadcastState();
@@ -241,7 +313,7 @@ export class RoomGame {
     while (this.seats.length < CFG.maxPlayers && this.queue.length) {
       const id = this.queue[0];
       const c = this.clients.get(id);
-      if (!c || !c.connected) { this.queue.shift(); continue; }
+      if (!c || !c.connected) { this.queue.shift(); if (c) c.role = "spectator"; continue; }
       if (this.cooldown.get(c.token) > 0) {
         // champion cooldown: နေရာလွတ်နေရင်တောင် ၂ ပွဲ စောင့်ရမည်
         const others = this.queue.slice(1).some(qid => !(this.cooldown.get((this.clients.get(qid) || {}).token) > 0));
@@ -306,7 +378,8 @@ export class RoomGame {
     const notReady = this.seats.filter(id => !readyIds.includes(id));
     for (const id of notReady) {
       const c = this.clients.get(id);
-      if (c) { c.role = "queue"; c.ready = false; this.queue.push(id); }
+      if (c && c.connected) { c.role = "queue"; c.ready = false; this.queue.push(id); }
+      else if (c) { c.role = "spectator"; c.ready = false; }
     }
     this.seats = readyIds;
     const realReady = this._realSeats().length;
@@ -346,7 +419,9 @@ export class RoomGame {
     for (const [tok, n] of this.cooldown) { if (n > 0) this.cooldown.set(tok, n - 1); }
     for (const id of this.seats) {
       const c = this.clients.get(id);
-      if (c && !c.bot) this._emit(c, { type: "entry", matchId: this.matchId, amount: CFG.entryFee, prize: this.prize });
+      if (!c || c.bot) continue;
+      c.entryPaid = !!c.connected;
+      if (c.connected) this._emit(c, { type: "entry", matchId: this.matchId, amount: CFG.entryFee, prize: this.prize });
     }
     this._botChatMaybe();
     this._broadcast({ type: "lobby", endsAt: this.phaseEndsAt, prize: this.prize, players: this.seats.length });
@@ -469,8 +544,18 @@ export class RoomGame {
     this.championId = winnerId;
     const winner = winnerId ? this.clients.get(winnerId) : null;
     if (winner && !winner.bot) this.cooldown.set(winner.token, 2);
-    if (winner && winner.bot) { // bot champion: ဆုမပေး၊ လူတွေကို ဝင်ကြေးပြန်ပေး
-      for (const id of this.seats) { const c=this.clients.get(id); if (c && !c.bot && c.connected) this._emit(c, { type:"refund", amount: CFG.entryFee, reason:"botChampion" }); }
+    if (winner && winner.bot) { // bot champion: ဆုမပေး၊ လူတွေကို ဝင်ကြေးပြန်ပေး (offline ဆိုလည်း သိမ်းထားပေး)
+      for (const id of this.seats) {
+        const c = this.clients.get(id);
+        if (!c || c.bot || !c.entryPaid) continue;
+        c.entryPaid = false;
+        if (c.connected) this._emit(c, { type: "refund", amount: CFG.entryFee, reason: "botChampion" });
+        else this._queueRefund(c.token, CFG.entryFee, "botChampion");
+      }
+    }
+    if (winner && !winner.bot && !winner.connected) {
+      /* ချန်ပီယံ offline ဖြစ်နေရင် ဆုကို နောက်ပြန်ဝင်ချိန် ပေးရန် သိမ်းထားသည် */
+      this._queueRefund(winner.token, this.prize, "championPrize");
     }
     this._broadcast({
       type: "champion", matchId: this.matchId,
@@ -485,7 +570,8 @@ export class RoomGame {
     for (const id of this.seats) {
       const c = this.clients.get(id);
       if (c && c.bot) { this.clients.delete(id); continue; }
-      if (c && c.connected) { c.role = "queue"; c.ready = false; c.eliminatedRound = null; this.queue.push(id); }
+      if (c && c.connected) { c.role = "queue"; c.ready = false; c.eliminatedRound = null; c.entryPaid = false; this.queue.push(id); }
+      else if (c) { c.role = "spectator"; c.ready = false; c.eliminatedRound = null; c.entryPaid = false; }
     }
     this.seats = [];
     this.alive.clear();
@@ -513,6 +599,10 @@ export class RoomGame {
     }
   }
   chat(c, text) {
+    if (this.phase === "question" && this._isActive(c)) {
+      this._emit(c, { type: "error", code: "activeChat", message: "ကစားနေဆဲမှာ chat ပို့လို့ မရပါ" });
+      return false;
+    }
     const t = this.now();
     if (t - c.lastChatAt < CFG.chatSlowMs) {
       this._emit(c, { type: "error", code: "slowmode", message: "၃ စက္ကန့်တစ်စောင်သာ ပို့နိုင်ပါတယ်" });
@@ -533,6 +623,9 @@ export class RoomGame {
   }
   react(c, kind) {
     if (!Object.prototype.hasOwnProperty.call(this.reactions, kind)) return;
+    const nowMs = this.now();
+    if (nowMs - (c.lastReactAt || 0) < 300) return;
+    c.lastReactAt = nowMs;
     this.reactions[kind]++;
     const t = this.now();
     if (t - this.lastReactBroadcast >= CFG.reactBroadcastMs) {

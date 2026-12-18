@@ -6,10 +6,10 @@
 <meta name="theme-color" content="#1b1748">
 <title>ရွှေဉာဏ်စမ်း · ShweQuiz</title>
 <meta name="description" content="မြန်မာဘာသာ quiz show game — တစ်ယောက်တည်း ကစားပါ၊ Live show ကြည့်ပါ၊ ချန်ပီယံဖြစ်ပါ။">
-<link rel="manifest" href="manifest.webmanifest?v=13">
-<link rel="icon" type="image/svg+xml" href="assets/img/icon.svg?v=13">
-<link rel="apple-touch-icon" href="assets/img/icon.svg?v=13">
-<link rel="stylesheet" href="assets/css/app.css?v=13">
+<link rel="manifest" href="manifest.webmanifest?v=14">
+<link rel="icon" type="image/svg+xml" href="assets/img/icon.svg?v=14">
+<link rel="apple-touch-icon" href="assets/img/icon.svg?v=14">
+<link rel="stylesheet" href="assets/css/app.css?v=14">
 </head>
 <body>
 <div class="phone" id="phone">
@@ -21,7 +21,7 @@
   <img id="loginHost" data-img="host-wave" alt="" style="height:190px;object-fit:contain;margin:10px auto 0;display:block">
   <button class="bigbtn gold" style="margin-top:14px" id="guestBtn">ဧည့်သည်အဖြစ် ချက်ချင်း ကစားမယ်</button>
   <div class="orline">အကောင့်ရှိပြီးသားဆိုရင်</div>
-  <div class="field"><label for="loginName">အမည်</label><input id="loginName" placeholder="ကစားသူ အမည် ရိုက်ပါ" autocomplete="name"></div>
+  <div class="field"><label for="loginName">အမည်</label><input id="loginName" placeholder="ကစားသူ အမည် ရိုက်ပါ" autocomplete="name" maxlength="24"></div>
   <div class="field"><label for="loginEmail">အီးမေးလ်</label><input id="loginEmail" type="email" placeholder="name@example.com" autocomplete="email"></div>
   <div class="field"><label for="loginPass">စကားဝှက်</label><input id="loginPass" type="password" placeholder="••••••••" autocomplete="current-password"></div>
   <button class="guestbtn" id="loginBtn">အကောင့်ဖြင့် ဝင်ရောက်မယ်</button>
@@ -66,7 +66,7 @@
 <!-- Solo ရွေးချယ် -->
 <section class="screen" id="s-solo">
   <div class="top"><button class="backbtn" data-go="home">‹ ပြန်</button><div><h1 class="pg">တစ်ယောက်တည်း ကစားမယ်</h1></div></div>
-  <p class="sub" style="margin-top:6px">အမျိုးအစားနဲ့ ခက်ခဲမှုအဆင့် ရွေးပါ။ အမျိုးအစားတစ်ခုတည်းမှာ မေးခွန်း ၆ ခုရှိလို့ ၁၀ ခုရွေးရင် ကျန်တာ တခြားအမျိုးအစားက ဖြည့်ပေးပါမယ်။</p>
+  <p class="sub" style="margin-top:6px">အမျိုးအစားနဲ့ ခက်ခဲမှုအဆင့် ရွေးပါ။ အမျိုးအစားတစ်ခုချင်းမှာ မေးခွန်း ၃၀ ကျော် ရှိပါတယ်။</p>
   <div class="sec" style="margin-top:2px">အမျိုးအစား</div>
   <div class="cats" id="soloCats"></div>
   <div class="sec">ခက်ခဲမှုအဆင့်</div>
@@ -322,16 +322,16 @@
 </nav>
 <div class="toast" id="toast"></div>
 </div>
-<script src="data/questions.js?v=13"></script>
-<script src="assets/js/images.js?v=13"></script>
+<script src="data/questions.js?v=14"></script>
+<script src="assets/js/images.js?v=14"></script>
 <script>document.querySelectorAll("[data-img]").forEach(function(el){var s=window.SQ_IMG&&SQ_IMG[el.getAttribute("data-img")];if(s)el.src=s;});</script>
-<script src="assets/js/motion.js?v=13"></script>
-<script src="assets/js/motion-player.js?v=13"></script>
-<script src="assets/js/preview.js?v=13"></script>
-<script src="assets/js/config.js?v=13"></script>
-<script src="assets/js/bgm.js?v=13"></script>
-<script src="assets/js/app.js?v=13"></script>
-<script src="assets/js/stage-world.js?v=13"></script>
-<script src="assets/js/live.js?v=13"></script>
+<script src="assets/js/motion.js?v=14"></script>
+<script src="assets/js/motion-player.js?v=14"></script>
+<script src="assets/js/preview.js?v=14"></script>
+<script src="assets/js/config.js?v=14"></script>
+<script src="assets/js/bgm.js?v=14"></script>
+<script src="assets/js/app.js?v=14"></script>
+<script src="assets/js/stage-world.js?v=14"></script>
+<script src="assets/js/live.js?v=14"></script>
 </body>
 </html>

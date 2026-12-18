@@ -171,7 +171,7 @@ test("disconnect grace: reconnect keeps seat; expiry eliminates + refunds", () =
   h.game.disconnect(players[1].conn);
   h.advance(CFG.reconnectMs);
   assert.equal(h.game.alive.has(players[1].c.id), false);
-  assert.equal(h.game.pendingRefunds.get("tok-P2"), CFG.entryFee);
+  assert.equal(h.game.pendingRefunds.get("tok-P2").amount, CFG.entryFee);
   // reconnect later -> refund flushed
   const conn3 = { inbox: [] };
   h.game.handle(conn3, { type: "join", name: "P2", token: "tok-P2" });
@@ -268,4 +268,76 @@ test("bots fill remaining seats when 6 real start ready", () => {
   for (const p of players) h.game.handle(p.conn, { type: "ready" });
   assert.equal(h.game.phase, "lobby");
   assert.equal(h.game.seats.length, 10);
+});
+
+
+test("duplicate token takeover: second tab does not take a second seat", () => {
+  const h = harness();
+  const a = h.join("A");
+  const conn2 = { inbox: [] };
+  const b = h.game.handle(conn2, { type: "join", name: "A", token: "tok-A", cosmetic: "p1f2b3" });
+  assert.equal(b.id, a.c.id);
+  assert.equal(h.game.seats.length, 1);
+  assert.equal(b.cosmetic, "p1f2b3");
+});
+
+test("reconnect intent: seated player can switch to watch before match", () => {
+  const h = harness();
+  const a = h.join("A");
+  h.game.disconnect(a.conn);
+  const conn2 = { inbox: [] };
+  const b = h.game.handle(conn2, { type: "join", name: "A", token: "tok-A", spectate: true });
+  assert.equal(b.role, "spectator");
+  assert.equal(h.game.seats.includes(b.id), false);
+  // and back to play
+  const conn3 = { inbox: [] };
+  const c = h.game.handle(conn3, { type: "join", name: "A", token: "tok-A" });
+  assert.equal(c.role, "player");
+});
+
+test("voluntary leave mid-match: eliminated at once, no entry refund", () => {
+  const h = harness();
+  const players = startMatch(h, 6);
+  h.game.handle(players[0].conn, { type: "leave" });
+  assert.equal(h.game.alive.has(players[0].c.id), false);
+  assert.equal(players[0].c.role, "spectator");
+  h.game.disconnect(players[0].conn);
+  h.advance(CFG.reconnectMs + 1000);
+  assert.equal(h.game.pendingRefunds.has("tok-P1"), false);
+});
+
+test("active player cannot chat during question; react rate limit", () => {
+  const h = harness();
+  const players = startMatch(h, 6);
+  const spec = h.join("Watcher", { spectate: true });
+  assert.equal(h.game.chat(players[0].c, "က ဘက်"), false);
+  assert.equal(spec.inbox.some(m => m.type === "chat"), false);
+  for (let i = 0; i < 50; i++) h.game.handle(spec.conn, { type: "react", kind: "clap" });
+  assert.equal(h.game.reactions.clap, 1);
+});
+
+test("bot champion: disconnected human entry refund is queued, not lost", () => {
+  const h = harness({ bots: true });
+  const me = h.join("Me");
+  h.advance(CFG.botFillWaitMs);
+  h.game.handle(me.conn, { type: "ready" });
+  h.advance(CFG.lobbyMs);
+  assert.equal(h.game.phase, "question");
+  // answer wrong every round until eliminated, then disconnect
+  for (let i = 0; i < 60 && h.game.alive.has(me.c.id); i++) {
+    if (h.game.phase === "question") h.game.handle(me.conn, { type: "choose", side: 1 - h.game.current.correct });
+    h.advance(1000);
+  }
+  assert.equal(h.game.alive.has(me.c.id), false);
+  h.game.disconnect(me.conn);
+  for (let i = 0; i < 600 && h.game.phase !== "champion"; i++) h.advance(1000);
+  assert.equal(h.game.phase, "champion");
+  const champ = h.last(me, "champion");
+  assert.equal(champ, undefined); // offline at champion time
+  const pending = h.game.pendingRefunds.get("tok-Me");
+  assert.ok(pending && pending.amount === CFG.entryFee && pending.reason === "botChampion",
+    "queued refund: " + JSON.stringify(pending));
+  const conn2 = { inbox: [] };
+  h.game.handle(conn2, { type: "join", name: "Me", token: "tok-Me" });
+  assert.equal(conn2.inbox.find(m => m.type === "refund").amount, CFG.entryFee);
 });

@@ -13,7 +13,7 @@ button{font-family:inherit}
 .top{display:flex;align-items:center;gap:10px}
 .avatar{width:46px;height:46px;border-radius:50%;overflow:hidden;background:radial-gradient(circle at 50% 30%,#4a3596,#241b5e);border:2px solid #ffe1a0;flex:none;display:flex;align-items:flex-end;justify-content:center}
 .avatar img{height:44px;object-fit:contain}
-.pname{font-weight:700;font-size:15px}.psub{font-size:11.5px;color:#c9c3f2}
+.pname{font-weight:700;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:46vw}.psub{font-size:11.5px;color:#c9c3f2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:46vw}
 .pill{margin-left:auto;background:rgba(255,255,255,.10);border:1px solid rgba(255,215,130,.45);border-radius:999px;padding:5px 12px;font-size:13px;font-weight:700;color:#ffd982;white-space:nowrap}
 .logo{text-align:center;margin:12px 0 2px}
 .logo .t1{font-size:12px;letter-spacing:3px;color:#9fe8dd;font-weight:700}
@@ -1123,3 +1123,215 @@ h1.pg{font-size:21px;margin:2px 0 2px}.sub{font-size:12.5px;color:#c9c3f2;margin
 .w-bubble{left:50%}
 
 .w-chatbtn{top:calc(148px + env(safe-area-inset-top,0px))}
+
+/* v14 features — friends / daily tournament / settings / profile stats (non-live) */
+.fx-dim{color:#8f8ac4;font-weight:400;font-size:11px}
+.fx-btnrow{display:flex;gap:8px;margin-top:10px}
+.fx-btn{flex:1;background:rgba(255,255,255,.08);border:1.5px solid rgba(255,255,255,.25);color:#fff;font-size:13.5px;font-weight:800;border-radius:13px;padding:12px 8px;cursor:pointer;font-family:inherit}
+.fx-btn.gold{background:linear-gradient(180deg,#ffd982,#e8a83c);border-color:#e8a83c;color:#3a2403}
+.fx-btn:active{transform:scale(.985)}
+.fx-form{display:flex;flex-direction:column;gap:8px}
+.fx-form input{width:100%;box-sizing:border-box;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.18);border-radius:14px;padding:12px 14px;color:#fff;font-size:14px;outline:none;font-family:inherit}
+.fx-form input::placeholder{color:#8f8ac4}
+.fx-form input:focus{border-color:rgba(255,215,130,.65)}
+.fx-form2{display:flex;gap:8px}
+.fx-form2 input{flex:1;min-width:0}
+.fx-del{flex:none;background:rgba(226,58,90,.16);border:1px solid rgba(226,58,90,.5);color:#ff9db1;border-radius:11px;width:38px;height:38px;font-size:14px;cursor:pointer}
+.fx-codebox{margin-top:12px;border:1.5px dashed rgba(255,215,130,.6);border-radius:15px;padding:11px;text-align:center;background:rgba(246,196,83,.10)}
+.fx-codebox b{font-size:21px;letter-spacing:3px;color:#ffd982}
+.fx-codebox span{display:block;font-size:11.5px;color:#c9c3f2;margin-top:3px;line-height:1.55}
+.fx-verdict{margin-top:12px;background:rgba(14,159,138,.14);border:1px solid rgba(94,234,184,.45);border-radius:14px;padding:11px 13px;font-size:13px;line-height:1.65;text-align:center}
+.fx-toggle{cursor:pointer;font-family:inherit}
+.fx-toggle .sc{color:#8f8ac4}
+.fx-toggle.fx-on .sc{color:#5eeab8}
+.fx-stats{margin-top:8px}
+.fx-stats-note{margin-top:8px;line-height:1.6}
+.fx-bracket{display:flex;gap:8px;margin-top:10px}
+.fx-bcol{flex:1;display:flex;flex-direction:column;gap:8px;justify-content:center}
+.fx-bcol span{font-size:11px;font-weight:800;color:#ffd982;text-align:center}
+.fx-bcol i{font-style:normal;text-align:center;font-size:11.5px;color:#c9c3f2;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.14);border-radius:11px;padding:9px 2px}
+.fx-bcol i.fx-bfinal{color:#3a2403;background:linear-gradient(180deg,#ffd982,#e8a83c);font-weight:900;line-height:1.5}
+
+/* ---------- v14: decoration upgrade + spectator TV broadcast view ----------
+   Richness target = Yan reference (Quiz_Show_enlarged_A_B_zones): animated
+   LED-wall light waves, gold-trim pillars, glossy floor reflections, bulb
+   chase, sweeping spot beams, pulsing spot rings, audience + phone lights,
+   warm grade/vignette, richer confetti. Transform/opacity animation only,
+   blur capped, prefers-reduced-motion respected. No pagoda anywhere. */
+/* LED wall light waves + stars */
+.w-ledwall{position:absolute;inset:0;overflow:hidden;border-radius:26px;
+  -webkit-mask-image:radial-gradient(ellipse 88% 92% at 50% 46%,#000 58%,transparent 98%);
+  mask-image:radial-gradient(ellipse 88% 92% at 50% 46%,#000 58%,transparent 98%)}
+.w-ledsvg{width:100%;height:100%;display:block}
+.w-ledsvg .wave.w1{animation:leddrift 13s ease-in-out infinite alternate}
+.w-ledsvg .wave.w2{animation:leddrift 17s ease-in-out infinite alternate-reverse}
+.w-ledsvg .st{fill:#ffe9a8;animation:ledtwinkle 2.8s ease-in-out infinite}
+@keyframes leddrift{from{transform:translateX(-34px);opacity:.75}to{transform:translateX(34px);opacity:1}}
+@keyframes ledtwinkle{0%,100%{opacity:.15}50%{opacity:.95}}
+/* gold-trim geometric pillars (reference side columns) */
+.w-pillar{position:absolute;inset:0;border-radius:14px;
+  background:
+    repeating-linear-gradient(45deg,transparent 0 46px,rgba(245,197,81,.16) 46px 50px,transparent 50px 96px),
+    repeating-linear-gradient(-45deg,transparent 0 46px,rgba(96,165,250,.14) 46px 50px,transparent 50px 96px),
+    linear-gradient(90deg,#0a1440,#132a7a 55%,#081238)}
+.w-pillar:before,.w-pillar:after{content:"";position:absolute;top:0;bottom:0;width:7px;border-radius:6px;
+  background:linear-gradient(180deg,#fff3cf,#f5c451 40%,#b45309 75%,#f5c451);
+  box-shadow:0 0 20px rgba(245,197,81,.85);animation:trimpulse 3.4s ease-in-out infinite}
+.w-pillar.l:before{right:0}.w-pillar.l:after{left:0;opacity:.55}
+.w-pillar.r:before{left:0}.w-pillar.r:after{right:0;opacity:.55}
+@keyframes trimpulse{0%,100%{opacity:.65}50%{opacity:1}}
+/* bulb chase around sign / lobby screen */
+.w-bulbs{position:absolute;inset:0;pointer-events:none}
+.w-bulbs i{position:absolute;width:17px;height:17px;border-radius:50%;transform:translate(-50%,-50%);
+  background:radial-gradient(circle at 42% 38%,#fffbe8,#fcd34d 58%,#b45309);
+  box-shadow:0 0 16px 4px rgba(251,191,36,.75);animation:bulbchase 1.1s ease-in-out infinite}
+@keyframes bulbchase{0%,100%{opacity:.28;scale:.78}50%{opacity:1;scale:1.12}}
+.w-signtext i{animation:signpulse 3.2s ease-in-out infinite}
+@keyframes signpulse{0%,100%{opacity:.92;scale:1}50%{opacity:1;scale:1.025}}
+/* glossy floor reflections (mirrored light streaks, capped blur) */
+.w-reflect{position:absolute;inset:0;filter:blur(5px);opacity:.8;
+  -webkit-mask-image:linear-gradient(180deg,#000,transparent 92%);
+  mask-image:linear-gradient(180deg,#000,transparent 92%);
+  animation:reflectshimmer 5.5s ease-in-out infinite alternate}
+.w-reflect.gold{background:repeating-linear-gradient(90deg,transparent 0 34px,rgba(251,191,36,.34) 34px 44px,transparent 44px 82px),
+  radial-gradient(ellipse 72% 60% at 50% 0,rgba(245,197,81,.5),transparent 72%)}
+.w-reflect.white{background:repeating-linear-gradient(90deg,transparent 0 40px,rgba(255,243,207,.30) 40px 52px,transparent 52px 96px),
+  radial-gradient(ellipse 80% 62% at 50% 0,rgba(253,243,216,.42),transparent 74%)}
+.w-reflect.blue{background:repeating-linear-gradient(90deg,transparent 0 30px,rgba(96,165,250,.4) 30px 40px,transparent 40px 74px),
+  radial-gradient(ellipse 78% 64% at 50% 0,rgba(59,130,246,.55),transparent 74%)}
+.w-reflect.red{background:repeating-linear-gradient(90deg,transparent 0 30px,rgba(248,113,113,.4) 30px 40px,transparent 40px 74px),
+  radial-gradient(ellipse 78% 64% at 50% 0,rgba(239,68,68,.55),transparent 74%)}
+@keyframes reflectshimmer{from{opacity:.58;transform:translateY(0)}to{opacity:.88;transform:translateY(7px)}}
+/* platform edge lighting */
+.w-platedge{position:absolute;inset:0;border-radius:50%;
+  background:radial-gradient(ellipse 50% 100% at 50% 50%,rgba(255,243,207,.95),rgba(245,197,81,.75) 55%,transparent 78%);
+  filter:blur(3px);animation:edgepulse 2.9s ease-in-out infinite}
+.w-platedge.gold{background:radial-gradient(ellipse 50% 100% at 50% 50%,#fffbe8,rgba(251,191,36,.85) 55%,transparent 78%)}
+@keyframes edgepulse{0%,100%{opacity:.55}50%{opacity:1}}
+/* sweeping spot beams */
+.w-beam{transform-origin:50% 0;animation:beamsway 8.5s ease-in-out infinite alternate;will-change:transform,opacity}
+@keyframes beamsway{from{transform:rotate(calc(var(--r,0deg) - 4.5deg))}to{transform:rotate(calc(var(--r,0deg) + 4.5deg))}}
+/* pulsing spot rings (platform + zones) */
+.w-spot,.w-zspot{animation:ringpulse 2.7s ease-in-out infinite}
+@keyframes ringpulse{0%,100%{opacity:.72;scale:.95}50%{opacity:1;scale:1.05}}
+/* zone arrow bob + gold trim glow */
+.w-zarrow{animation:arrowbob 1.9s ease-in-out infinite}
+@keyframes arrowbob{0%,100%{transform:translate(-50%,0)}50%{transform:translate(-50%,13px)}}
+.w-zone.a{box-shadow:inset 0 0 70px rgba(59,130,246,.55),inset 0 0 0 3px rgba(191,219,254,.5),0 0 40px rgba(59,130,246,.55)}
+.w-zone.b{box-shadow:inset 0 0 70px rgba(239,68,68,.55),inset 0 0 0 3px rgba(254,202,202,.5),0 0 40px rgba(239,68,68,.55)}
+.w-whiteplat{box-shadow:inset 0 0 0 6px #f5c451,inset 0 0 46px rgba(245,197,81,.4),inset 0 -26px 40px rgba(146,64,14,.35),0 30px 44px rgba(0,0,0,.55)}
+/* lobby card gold shimmer sweep */
+.w-card:after{content:"";position:absolute;inset:0;pointer-events:none;
+  background:linear-gradient(105deg,transparent 42%,rgba(255,233,168,.20) 50%,transparent 58%);
+  transform:translateX(-110%);animation:cardshimmer 6.5s ease-in-out infinite}
+@keyframes cardshimmer{0%,55%{transform:translateX(-110%)}85%,100%{transform:translateX(110%)}}
+.w-lobbyscreen .count{animation:edgepulse 2.2s ease-in-out infinite}
+/* audience silhouettes + tiny phone lights (studio/preview bottom) */
+.w-aud{position:absolute;left:0;right:0;bottom:0;height:66px;z-index:54;pointer-events:none;
+  opacity:0;transition:opacity .8s}
+#sqWorld.studio .w-aud{opacity:1}
+.w-aud svg{width:100%;height:100%;display:block}
+.w-aud circle,.w-aud ellipse{fill:#04021a}
+.w-aud .ph{fill:#ffe9ad;filter:drop-shadow(0 0 5px #fcd34d);animation:ledtwinkle 3.1s ease-in-out infinite}
+/* warmer grade + stronger vignette */
+.w-grade{opacity:.55;background:linear-gradient(180deg,rgba(245,158,11,.20),transparent 32%,transparent 64%,rgba(30,58,138,.30))}
+.w-vig{background:radial-gradient(ellipse at 50% 44%,transparent 54%,rgba(2,0,16,.62) 100%)}
+.w-fog{filter:blur(8px)}
+/* richer confetti (fall keyframes were missing — pieces were static) */
+.w-confetti i{top:-5%;animation-name:cffall,cfflutter;animation-timing-function:linear,ease-in-out;
+  animation-iteration-count:infinite,infinite;border-radius:2px}
+.w-confetti i.cf0{width:9px;height:15px}
+.w-confetti i.cf1{width:11px;height:11px;border-radius:50%}
+.w-confetti i.cf2{width:6px;height:20px;border-radius:6px}
+.w-confetti i.cf3{width:13px;height:8px}
+@keyframes cffall{to{transform:translateY(112dvh) rotate(640deg)}}
+@keyframes cfflutter{0%,100%{scale:1 1}50%{scale:.35 1}}
+/* LIVE badge pulse */
+.w-live{animation:livepulse 1.6s ease-in-out infinite}
+@keyframes livepulse{0%,100%{opacity:1}50%{opacity:.62}}
+
+/* ---------- v14 spectator broadcast frame (watch-only view) ---------- */
+.w-frame{position:absolute;inset:7px;z-index:66;pointer-events:none;opacity:0;transition:opacity .6s;
+  border:1.5px solid rgba(245,197,81,.38);border-radius:20px}
+#sqWorld.spec .w-frame{opacity:1}
+.w-frame i{position:absolute;width:30px;height:30px;border:3.5px solid #f5c451;filter:drop-shadow(0 0 7px rgba(245,197,81,.8))}
+.w-frame .tl{top:-2px;left:-2px;border-right:none;border-bottom:none;border-radius:18px 0 0 0}
+.w-frame .tr{top:-2px;right:-2px;border-left:none;border-bottom:none;border-radius:0 18px 0 0}
+.w-frame .bl{bottom:-2px;left:-2px;border-right:none;border-top:none;border-radius:0 0 0 18px}
+.w-frame .br{bottom:-2px;right:-2px;border-left:none;border-top:none;border-radius:0 0 18px 0}
+.w-specchip{background:linear-gradient(180deg,#2563eb,#1e3a8a);border:1.5px solid #93c5fd;color:#dbeafe;
+  border-radius:999px;padding:4px 10px;font-size:11px;font-weight:900;white-space:nowrap}
+/* lower-third question + timer for spectators */
+#sqWorld.spec .w-question{top:auto;left:12px;right:12px;
+  bottom:calc(212px + env(safe-area-inset-bottom,0px));max-height:14dvh;text-align:left;
+  border:none;border-left:6px solid #f5c451;border-radius:6px 16px 16px 6px;
+  background:linear-gradient(90deg,rgba(10,15,40,.95),rgba(20,27,61,.82) 78%,rgba(20,27,61,.35))}
+#sqWorld.spec .w-reveal{top:auto;bottom:calc(212px + env(safe-area-inset-bottom,0px))}
+/* guess poll overlay replaces answer buttons */
+.w-guess{position:absolute;left:12px;right:12px;z-index:71;
+  bottom:calc(24px + env(safe-area-inset-bottom,0px));
+  background:linear-gradient(180deg,rgba(20,27,61,.94),rgba(10,15,40,.96));
+  border:2px solid #d4a017;border-radius:18px;padding:9px 12px 11px;
+  box-shadow:0 14px 34px rgba(0,0,0,.75),0 0 24px rgba(245,158,11,.25)}
+.w-gtitle{font-size:11.5px;font-weight:800;color:#ffe9a8;letter-spacing:.4px}
+.w-gtitle span{color:#9fe8dd;font-weight:700}
+.w-gbar{position:relative;display:flex;height:24px;border-radius:9px;overflow:hidden;margin-top:7px;
+  background:rgba(255,255,255,.10);border:1px solid rgba(255,217,130,.45)}
+.w-gbar i{display:block;height:100%;transition:width .8s ease}
+.w-gbar .gl{background:linear-gradient(90deg,#1d4ed8,#38bdf8)}
+.w-gbar .gr{background:linear-gradient(90deg,#f87171,#b91c1c);margin-left:auto}
+.w-gbar b{position:absolute;top:50%;transform:translateY(-50%);font-size:12.5px;font-weight:900;
+  color:#fff;text-shadow:0 1px 5px rgba(0,0,0,.8);pointer-events:none}
+.w-gbar .glab{left:10px}.w-gbar .grlab{right:10px}
+.w-gbtns{display:flex;gap:9px;margin-top:9px}
+.w-gbtns button{flex:1;height:46px;border-radius:14px;font-size:13.5px;font-weight:900;color:#fff;
+  cursor:pointer;font-family:inherit;border:2.5px solid}
+.w-gbtns .a{background:linear-gradient(180deg,#2563eb,#1e3a8a);border-color:#93c5fd}
+.w-gbtns .b{background:linear-gradient(180deg,#dc2626,#7f1d1d);border-color:#fca5a5}
+.w-gbtns button.sel{box-shadow:0 0 0 3px #ffd982,0 0 26px rgba(245,158,11,.7)}
+.w-gbtns button:disabled{opacity:.6;cursor:default}
+/* queue position + join CTA */
+.w-queuebar{position:absolute;left:12px;right:12px;z-index:71;align-items:center;gap:10px;
+  bottom:calc(160px + env(safe-area-inset-bottom,0px));
+  background:rgba(10,15,40,.88);border:1.5px solid rgba(255,217,130,.55);border-radius:999px;
+  padding:6px 6px 6px 16px;box-shadow:0 10px 26px rgba(0,0,0,.6)}
+.w-queuebar span{flex:1;font-size:12px;font-weight:800;color:#ffe9a8;white-space:nowrap;
+  overflow:hidden;text-overflow:ellipsis}
+.w-queuebar button{background:linear-gradient(180deg,#ffd982,#e8a83c);border:none;color:#3a2403;
+  font-size:13px;font-weight:900;border-radius:999px;padding:10px 18px;cursor:pointer;font-family:inherit;
+  box-shadow:0 0 20px rgba(245,158,11,.55);animation:edgepulse 2.4s ease-in-out infinite}
+/* floating reaction buttons (right edge) */
+.w-reacts{position:absolute;right:10px;top:34%;z-index:72;flex-direction:column;gap:9px}
+.w-reacts button{position:relative;width:58px;padding:8px 2px 7px;border-radius:16px;cursor:pointer;
+  background:rgba(10,15,40,.82);border:1.5px solid rgba(255,217,130,.55);color:#ffe9a8;
+  font-family:inherit;font-size:11px;font-weight:800;line-height:1.35;
+  box-shadow:0 8px 20px rgba(0,0,0,.55)}
+.w-reacts button span{display:block}
+.w-reacts button b{color:#ffd982;font-size:12.5px}
+.w-reacts button:active{scale:.93}
+.w-float{position:absolute;left:50%;bottom:104%;transform:translateX(-50%);font-style:normal;
+  font-size:12px;font-weight:900;color:#ffd982;text-shadow:0 2px 8px #000;white-space:nowrap;
+  animation:floatup 1.6s ease-out forwards;pointer-events:none}
+@keyframes floatup{from{opacity:0;transform:translate(-50%,8px) scale(.8)}
+  25%{opacity:1}to{opacity:0;transform:translate(-50%,-52px) scale(1.15)}}
+/* spectator chat drawer = right-side sheet, chat only (poll/guess live in
+   the broadcast overlay, so hide the duplicated panel parts in drawer) */
+#sqWorld.spec .w-chatbtn{top:calc(50px + env(safe-area-inset-top,0px));right:12px}
+#sqWorld.spec .w-drawer{left:auto;right:10px;width:min(322px,88%);
+  top:calc(92px + env(safe-area-inset-top,0px));bottom:auto;max-height:52dvh}
+.w-drawer .poll,.w-drawer .lv-guessbtns,.w-drawer .lv-reacts{display:none}
+@media (max-height:700px){
+  #sqWorld.spec .w-question{bottom:calc(198px + env(safe-area-inset-bottom,0px))}
+  .w-queuebar{bottom:calc(150px + env(safe-area-inset-bottom,0px))}
+  .w-reacts{top:30%}
+  .w-aud{height:50px}
+}
+@media (prefers-reduced-motion:reduce){
+  #sqWorld *,#sqWorld *:before,#sqWorld *:after{animation:none!important}
+}
+/* v14.1 screenshot fixes: spec topbar fits, zone letter clear of spot rings */
+#sqWorld.spec .w-ver{display:none}
+#sqWorld.spec .w-title{font-size:12.5px}
+#sqWorld.spec .w-specchip{padding:3px 8px;font-size:10.5px}
+#sqWorld.spec .w-pill{padding:4px 8px;font-size:10.5px}
+.w-zone b{font-size:88px;bottom:12px}

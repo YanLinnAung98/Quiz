@@ -20,8 +20,8 @@ const COSMETICS = [
   { id: "frame-jade", name: "ကျောက်စိမ်း profile frame", desc: "ကျောက်စိမ်းရောင် ဘောင် အလင်းဖြင့်", price: 400, kind: "frame-jade" },
   { id: "sparkle", name: "ကြယ်မှုန် စင်တက် effect", desc: "character ပတ်လည်မှာ ကြယ်မှုန်များ လင်းမည်", price: 600, kind: "sparkle" },
   { id: "podium-gold", name: "Podium ရွှေဘောင် အလှဆင်", desc: "Live စင်မြင့် podium ကို ရွှေဘောင်ဖြင့် အလှဆင်မည်", price: 500, kind: "frame-gold" },
-  { id: "outfit-thingyan", name: "သင်္ကြန် ဝတ်စုံ အထူး", desc: "ရာသီအလိုက် ဝတ်စုံ — မကြာမီ ပုံအသစ် လာမည်", price: 800, kind: "sparkle" },
-  { id: "victory-dance", name: "အောင်ပွဲခံ အက animation", desc: "နိုင်တဲ့အခါ အထူးအောင်ပွဲခံ လှုပ်ရှားမှု — မကြာမီ", price: 700, kind: "sparkle" }
+  { id: "outfit-thingyan", name: "သင်္ကြန် ဝတ်စုံ အထူး", desc: "ရာသီအလိုက် ဝတ်စုံ — မကြာမီ ပုံအသစ် လာမည်", price: 800, kind: "sparkle", soon: true },
+  { id: "victory-dance", name: "အောင်ပွဲခံ အက animation", desc: "နိုင်တဲ့အခါ အထူးအောင်ပွဲခံ လှုပ်ရှားမှု — မကြာမီ", price: 700, kind: "sparkle", soon: true }
 ];
 /* Live Show profile pose ဆိုင် (live show အပြင် ဝယ်ရန်) — အလှအပအတွက်သာ */
 const POSES = [
@@ -97,6 +97,41 @@ function parsePoseCode(code) {
 S.daily = Object.assign({ lastClaim: null, streakDay: 0 }, S.daily);
 S.missions = Object.assign({ date: yangonToday(), games: 0, correct: 0, claimed: [] }, S.missions);
 if (S.missions.date !== yangonToday()) S.missions = { date: yangonToday(), games: 0, correct: 0, claimed: [] };
+/* ပျက်စီးနေသော သိမ်းထားချက်ကြောင့် app တစ်ခုလုံး ရပ်မသွားစေရန် စစ်ဆေးပြင်ဆင်သည် */
+(function sanitizeState() {
+  const num = (v, d) => { v = Number(v); return Number.isFinite(v) ? Math.max(0, Math.floor(v)) : d; };
+  S.coins = num(S.coins, 500); S.xp = num(S.xp, 0); S.games = num(S.games, 0);
+  S.correctTotal = num(S.correctTotal, 0); S.answeredTotal = num(S.answeredTotal, 0);
+  S.bestScore = num(S.bestScore, 0);
+  S.lifelines.fifty = num(S.lifelines.fifty, 0); S.lifelines.time = num(S.lifelines.time, 0);
+  if (typeof S.name !== "string" || !S.name.trim()) S.name = "ဧည့်သည်";
+  S.name = S.name.slice(0, 24);
+  if (typeof S.roomCode !== "string" || !/^QZ-\d{4}$/.test(S.roomCode))
+    S.roomCode = "QZ-" + Math.floor(1000 + Math.random() * 9000);
+  if (!CHARACTERS.some(c => c.id === S.character)) S.character = "taikpon";
+  if (!Array.isArray(S.ownedCosmetics)) S.ownedCosmetics = [];
+  S.ownedCosmetics = S.ownedCosmetics.filter(id => COSMETICS.some(c => c.id === id));
+  if (!S.ownedCosmetics.includes(S.equippedCosmetic)) S.equippedCosmetic = null;
+  if (!Array.isArray(S.reported)) S.reported = [];
+  S.sound = S.sound !== false; S.notif = S.notif !== false; S.guest = !!S.guest;
+  S.daily.streakDay = num(S.daily.streakDay, 0);
+  if (typeof S.daily.lastClaim !== "string") S.daily.lastClaim = null;
+  S.missions.games = num(S.missions.games, 0); S.missions.correct = num(S.missions.correct, 0);
+  if (!Array.isArray(S.missions.claimed)) S.missions.claimed = [];
+})();
+function yangonYesterday() {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Yangon", year: "numeric", month: "2-digit", day: "2-digit" })
+    .format(new Date(Date.now() - 86400000));
+}
+/* ရက်လွဲသွားရင် streak ပျက်သည် · app ဖွင့်ထားဆဲ နေ့ပြောင်းသွားရင် missions အသစ်စသည် */
+function ensureDay() {
+  const today = yangonToday();
+  if (S.daily.lastClaim && S.daily.lastClaim !== today && S.daily.lastClaim !== yangonYesterday())
+    S.daily.streakDay = 0;
+  if (S.missions.date !== today)
+    S.missions = { date: today, games: 0, correct: 0, claimed: [] };
+}
+ensureDay();
 function save() { try { localStorage.setItem("shwequiz-v1", JSON.stringify(S)); } catch (e) {} }
 const level = () => Math.floor(S.xp / 500) + 1;
 const tier = () => level() >= 10 ? "ရွှေတန်း" : level() >= 5 ? "ငွေတန်း" : "ကြေးတန်း";
@@ -141,6 +176,7 @@ document.addEventListener("click", e => {
 
 /* ---------- Render ---------- */
 function renderAll() {
+  ensureDay();
   const ch = myChar();
   $("#homeAvatar").src = ch.img; $("#quizAvatar").src = ch.img;
   $("#profileAvatar").src = ch.img; $("#tryChar").src = ch.img; $("#resultChar").src = ch.img;
@@ -179,7 +215,7 @@ function loadIntroArt() {
     const i = $(sel); if (i && window.SQ_INTRO_IMG) i.src = window.SQ_INTRO_IMG; }); };
   if (window.SQ_INTRO_IMG) { set(); return; }
   if (introArtLoading) return; introArtLoading = true;
-  const s = document.createElement("script"); s.src = "assets/js/intro.js?v=13";
+  const s = document.createElement("script"); s.src = "assets/js/intro.js?v=14";
   s.onload = set; document.head.appendChild(s);
 }
 function applyMotion() {
@@ -246,6 +282,8 @@ function showQuestion() {
   const q = quiz.qs[quiz.idx];
   quiz.locked = false; quiz.used5050 = false; quiz.usedTime = false;
   quiz.timeTotal = quiz.timeLeft = q.difficulty === "easy" ? 20 : q.difficulty === "hard" ? 10 : 15;
+  quiz.baseTotal = quiz.timeTotal;
+  quiz.endsAt = Date.now() + quiz.timeTotal * 1000;
   const cat = window.SQ_CATEGORIES.find(c => c.id === q.category);
   $("#quizCat").textContent = cat.label + " · " + window.SQ_DIFFICULTY[q.difficulty];
   $("#quizQ").textContent = q.q;
@@ -261,8 +299,9 @@ function showQuestion() {
   updateLifelines(); drawTimer();
   stopTimer();
   timerId = setInterval(() => {
-    quiz.timeLeft -= 0.1;
-    if (quiz.timeLeft <= 0) { quiz.timeLeft = 0; drawTimer(); answer(-1); return; }
+    /* timestamp အခြေခံ — tab နောက်ကွယ်ရောက်လည်း အချိန် မရပ်ပါ */
+    quiz.timeLeft = Math.max(0, (quiz.endsAt - Date.now()) / 1000);
+    if (quiz.timeLeft <= 0) { drawTimer(); answer(-1); return; }
     drawTimer();
   }, 100);
 }
@@ -291,7 +330,7 @@ function answer(i) {
   });
   const fb = $("#fb");
   if (i === q.answerIdx) {
-    const gained = 100 + Math.round(quiz.timeLeft) * 10;
+    const gained = 100 + Math.round(Math.min(quiz.timeLeft, quiz.baseTotal || quiz.timeTotal)) * 10;
     quiz.score += gained; quiz.correct++;
     fb.textContent = "မှန်ပါတယ်။ +" + mmNum(gained) + " မှတ်"; fb.className = "";
     beep(880, 0.18);
@@ -307,6 +346,7 @@ function answer(i) {
   updateLifelines();
 }
 $("#nextQBtn").onclick = () => {
+  if (!quiz || quiz.finished) return;
   if (quiz.idx + 1 >= quiz.qs.length) finishSolo();
   else { quiz.idx++; showQuestion(); }
 };
@@ -321,10 +361,11 @@ $("#life5050").onclick = () => {
 $("#lifeTime").onclick = () => {
   if (!quiz || quiz.locked || quiz.usedTime || S.lifelines.time <= 0) return;
   quiz.usedTime = true; S.lifelines.time--; save();
-  quiz.timeLeft += 5; quiz.timeTotal += 5; drawTimer(); updateLifelines();
+  quiz.timeLeft += 5; quiz.timeTotal += 5; quiz.endsAt += 5000; drawTimer(); updateLifelines();
   toast("အချိန် ၅ စက္ကန့် တိုးပေးလိုက်ပါပြီ");
 };
 $("#reportBtn").onclick = () => {
+  if (!quiz) return;
   const q = quiz.qs[quiz.idx];
   if (!S.reported.includes(q.id)) { S.reported.push(q.id); save(); }
   $("#reportBtn").textContent = "report ပို့ပြီးပါပြီ";
@@ -334,6 +375,9 @@ $("#quitQuizBtn").onclick = () => { stopTimer(); quiz = null; go("solo"); };
 $("#startSoloBtn").onclick = startSolo;
 $("#playAgainBtn").onclick = startSolo;
 function finishSolo() {
+  if (!quiz || quiz.finished) return; /* နှစ်ခါနှိပ်မိရင် ဆု နှစ်ခါ မရစေရန် */
+  quiz.finished = true;
+  ensureDay();
   const coins = quiz.correct * 10 + (quiz.correct === quiz.qs.length ? 50 : 0);
   const xp = quiz.correct * 10 + 20;
   S.coins += coins; S.xp += xp; S.games++;
@@ -425,12 +469,16 @@ function renderShop() {
     const owned = S.ownedCosmetics.includes(c.id), equipped = S.equippedCosmetic === c.id;
     const btn = equipped ? `<button class="buybtn owned" data-cos="${c.id}">ဝတ်ထားသည်</button>`
       : owned ? `<button class="buybtn" data-cos="${c.id}">လဲဝတ်မယ်</button>`
+      : c.soon ? `<button class="buybtn" data-cos="${c.id}">မကြာမီ</button>`
       : `<button class="buybtn" data-cos="${c.id}">◉ ${mmNum(c.price)}</button>`;
     return `<div class="row"><span><b>${c.name}</b><span>${c.desc}</span></span>${btn}</div>`;
   }).join("");
   $$("#cosmeticShop [data-cos]").forEach(b => b.onclick = () => {
     const c = COSMETICS.find(x => x.id === b.dataset.cos);
     tryCosmetic = c; drawTry();
+    if (c.soon && !S.ownedCosmetics.includes(c.id)) {
+      toast(c.name + " မကြာမီ လာပါမယ် — အစမ်းဝတ်ပြထားပါတယ်"); return;
+    }
     if (!S.ownedCosmetics.includes(c.id)) {
       if (S.coins < c.price) { toast("coin မလုံလောက်ပါ — အစမ်းဝတ်ပြထားပါတယ်"); return; }
       S.coins -= c.price; S.ownedCosmetics.push(c.id); S.equippedCosmetic = c.id;
@@ -520,6 +568,8 @@ const BOARD_SAMPLE = {
   friends: [["နမူနာ သူငယ်ချင်း က", 4200], ["နမူနာ သူငယ်ချင်း ခ", 3850]]
 };
 let boardTab = "week";
+const escHtml = s => String(s == null ? "" : s).replace(/[&<>"']/g,
+  c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 $$("#boardTabs button").forEach(b => b.onclick = () => {
   boardTab = b.dataset.board;
   $$("#boardTabs button").forEach(x => x.classList.toggle("sel", x === b));
@@ -528,27 +578,33 @@ $$("#boardTabs button").forEach(b => b.onclick = () => {
 function renderBoard() {
   const rows = BOARD_SAMPLE[boardTab].map(([name, score], i) =>
     `<div class="row"><b style="color:${i === 0 ? "#ffd982" : "#c9c3f2"}">${mm(i + 1)}</b><span><b>${name}</b><span>နမူနာစာရင်း</span></span><span class="sc">${mmNum(score)}</span></div>`);
-  rows.push(`<div class="row me"><b style="color:#ffd982">—</b><span><b>${S.name} (ကျွန်တော်)</b><span>အကောင်းဆုံး မှတ် · အဆင့် ${mm(level())}</span></span><span class="sc">${mmNum(S.bestScore)}</span></div>`);
+  rows.push(`<div class="row me"><b style="color:#ffd982">—</b><span><b>${escHtml(S.name)} (ကျွန်တော်)</b><span>အကောင်းဆုံး မှတ် · အဆင့် ${mm(level())}</span></span><span class="sc">${mmNum(S.bestScore)}</span></div>`);
   $("#boardList").innerHTML = rows.join("");
 }
 
 /* ---------- ဝင်/ထွက် / profile ---------- */
 $("#guestBtn").onclick = () => { save(); go("home"); toast("ဧည့်သည်အဖြစ် ဝင်လာပါပြီ"); };
 $("#loginBtn").onclick = () => {
-  const name = $("#loginName").value.trim();
+  const name = $("#loginName").value.trim().slice(0, 24);
   if (!name) { toast("အမည် ရိုက်ထည့်ပါ"); return; }
   S.name = name; S.guest = false; save(); go("home");
   toast("အမည်သိမ်းပြီး ဝင်လာပါပြီ — online အကောင့်စနစ် မကြာမီ လာမည်");
 };
 $("#logoutBtn").onclick = () => { save(); go("login"); };
 $("#saveNameBtn").onclick = () => {
-  const name = $("#nameInput").value.trim();
+  const name = $("#nameInput").value.trim().slice(0, 24);
   if (!name) { toast("အမည်အသစ် ရိုက်ထည့်ပါ"); return; }
   S.name = name; save(); renderAll(); toast("အမည် ပြောင်းပြီးပါပြီ");
 };
 $("#soundRow").onclick = () => {
-  S.sound = !S.sound; save(); renderAll();
-  if (window.SQBgm) SQBgm.setMuted(!S.sound);
+  S.sound = !S.sound;
+  if (S.feat && S.feat.settings) { S.feat.settings.music = S.sound; S.feat.settings.sfx = S.sound; }
+  save(); renderAll();
+  if (window.SQBgm) {
+    if (SQBgm.setMusicMuted) SQBgm.setMusicMuted(!S.sound);
+    if (SQBgm.setSfxMuted) SQBgm.setSfxMuted(!S.sound);
+    SQBgm.setMuted(!S.sound);
+  }
   if (S.sound) beep(880, 0.15);
 };
 $("#notifRow").onclick = () => { S.notif = !S.notif; save(); renderAll(); toast(S.notif ? "အကြောင်းကြားစာ ဖွင့်ထားပါပြီ" : "အကြောင်းကြားစာ ပိတ်ထားပါပြီ"); };
@@ -584,3 +640,499 @@ if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
   }).catch(() => {});
 }
 window.SQ = { get state() { return S; }, go, startSolo, answer, save, toast, beep, mm, mmNum, myChar, CHARACTERS, renderAll, shuffle, POSES, POSE_FRAMES, POSE_BGS, poseCode, parsePoseCode };
+
+/* ============================================================
+   v14 features — Friends (code/async) · Daily Tournament ·
+   Settings · Profile stats · Share
+   Honest scope: friends/tournament are LOCAL + code-based async
+   (no server account sync yet); tournament leaderboard samples
+   are labelled နမူနာ. Additive section: wraps existing result
+   paths, replaces only the old friends/tour placeholder screens.
+   ============================================================ */
+(function () {
+  const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c =>
+    ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const CODE_CHARS = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
+  const genCode = (prefix, n) => prefix + Array.from({ length: n },
+    () => CODE_CHARS[Math.floor(Math.random() * CODE_CHARS.length)]).join("");
+
+  /* ---------- feature state (inside S, persisted by save()) ---------- */
+  S.feat = Object.assign({
+    friendCode: genCode("SQ-", 6),
+    friends: [],            /* {code,name,w,l,d} local list only */
+    challenges: [],         /* {code,friendCode,friendName,myScore,myCorrect,oppScore,result,winCounted,date} */
+    tournament: {},         /* { "YYYY-MM-DD": {score,correct,prize,rank} } one attempt/day */
+    settings: { music: true, sfx: true, vibrate: true },
+    matches: S.games || 0,  /* seeded from existing solo count */
+    wins: 0,
+    liveCounted: []         /* match keys already counted in stats */
+  }, S.feat || {});
+  S.feat.settings = Object.assign({ music: true, sfx: true, vibrate: true }, S.feat.settings);
+  if (!Array.isArray(S.feat.friends)) S.feat.friends = [];
+  if (!Array.isArray(S.feat.challenges)) S.feat.challenges = [];
+  if (!Array.isArray(S.feat.liveCounted)) S.feat.liveCounted = [];
+  const F = S.feat;
+  save();
+
+  /* ---------- seeded question set (same set+order for same code) ---------- */
+  function seedRng(str) {
+    let h = 2166136261;
+    for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); }
+    return function () {
+      h |= 0; h = h + 0x6D2B79F5 | 0;
+      let t = Math.imul(h ^ h >>> 15, 1 | h);
+      t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+      return ((t ^ t >>> 14) >>> 0) / 4294967296;
+    };
+  }
+  function seededShuffle(a, rnd) {
+    a = a.slice();
+    for (let i = a.length - 1; i > 0; i--) {
+      const j = Math.floor(rnd() * (i + 1)); [a[i], a[j]] = [a[j], a[i]];
+    }
+    return a;
+  }
+  function seededQuestions(seed, n) {
+    const rnd = seedRng(seed);
+    return seededShuffle(window.SQ_QUESTIONS, rnd).slice(0, n).map(q => {
+      const order = seededShuffle(q.choices.map((c, i) => ({ c, ok: i === q.answer })), rnd);
+      return { ...q, shuffled: order, answerIdx: order.findIndex(o => o.ok) };
+    });
+  }
+  function startSeeded(mode, seed, meta) {
+    quiz = { qs: seededQuestions(seed, 10), idx: 0, score: 0, correct: 0, locked: false,
+             used5050: false, usedTime: false, timeLeft: 0, timeTotal: 0, mode, seed, meta: meta || {} };
+    go("quiz"); showQuestion();
+    toast(mode === "tour" ? "နေ့စဉ် ပြိုင်ပွဲ စတင်ပါပြီ — ဒီနေ့ တစ်ကြိမ်သာ ကစားခွင့်ရှိပါတယ်"
+                          : "စိန်ခေါ်မှု စတင်ပါပြီ — မေးခွန်း ၁၀ ခု");
+  }
+
+  /* ---------- share (Web Share API + clipboard + textarea fallback) ---------- */
+  let lastShareText = "";
+  async function shareText(text) {
+    lastShareText = text;
+    try {
+      if (navigator.share) { await navigator.share({ title: "ရွှေဉာဏ်စမ်း · ShweQuiz", text }); return true; }
+    } catch (e) { if (e && e.name === "AbortError") return false; }
+    try {
+      await navigator.clipboard.writeText(text);
+      toast("မျှဝေစာသား ကူးယူပြီးပါပြီ — သူငယ်ချင်းကို ပို့ပေးပါ"); return true;
+    } catch (e) {}
+    try {
+      const ta = document.createElement("textarea");
+      ta.value = text; ta.style.position = "fixed"; ta.style.opacity = "0";
+      document.body.appendChild(ta); ta.select();
+      const ok = document.execCommand("copy"); ta.remove();
+      toast(ok ? "မျှဝေစာသား ကူးယူပြီးပါပြီ — သူငယ်ချင်းကို ပို့ပေးပါ" : "ကူးယူလို့ မရပါ — စာသားကို ကိုယ်တိုင် ကူးပါ");
+      return ok;
+    } catch (e) { toast("မျှဝေလို့ မရသေးပါ"); return false; }
+  }
+  const copyText = async text => {
+    try { await navigator.clipboard.writeText(text); toast("ကူးယူပြီးပါပြီ"); }
+    catch (e) { shareText(text); }
+  };
+
+  /* ---------- audio settings wiring (bgm.js music/sfx separate) ---------- */
+  function applyAudio() {
+    S.sound = !!(F.settings.music || F.settings.sfx);
+    if (window.SQBgm) {
+      if (SQBgm.setMusicMuted) SQBgm.setMusicMuted(!F.settings.music);
+      if (SQBgm.setSfxMuted) SQBgm.setSfxMuted(!F.settings.sfx);
+      SQBgm.setMuted(!S.sound);
+    }
+  }
+  const _beep = beep;
+  beep = function (freq, dur) { if (F.settings.sfx) _beep(freq, dur); };
+  if (window.SQ) SQ.beep = beep;
+
+  /* ---------- vibration on answer ---------- */
+  const buzz = (pattern, fromTap) => {
+    if (!F.settings.vibrate || !navigator.vibrate) return;
+    const ua = navigator.userActivation;
+    if (ua && !(fromTap ? ua.isActive : ua.hasBeenActive)) return;
+    try { navigator.vibrate(pattern); } catch (e) {}
+  };
+  const _answer = answer;
+  answer = function (i) {
+    const wasLocked = !quiz || quiz.locked;
+    _answer(i);
+    if (!wasLocked && quiz) buzz(i === quiz.qs[quiz.idx].answerIdx ? 35 : [70, 40, 70], true);
+  };
+  if (window.SQ) SQ.answer = answer;
+
+  /* ---------- result hooks: stats + challenge/tournament recording ---------- */
+  const _finishSolo = finishSolo;
+  finishSolo = function () {
+    if (!quiz || quiz.finished) return;
+    const mode = (quiz && quiz.mode) || "solo";
+    const meta = (quiz && quiz.meta) || {};
+    const score = quiz.score, correct = quiz.correct, total = quiz.qs.length;
+    _finishSolo();                       /* coins/xp/games/totals/best + result screen */
+    F.matches++;
+    const extra = $("#fxResultExtra");
+    const again = $("#playAgainBtn");
+    if (mode === "challenge") {
+      let rec = F.challenges.find(c => c.code === meta.code);
+      if (!rec) {
+        rec = { code: meta.code, friendCode: meta.friendCode || "", friendName: meta.friendName || "",
+                myScore: score, myCorrect: correct, oppScore: null, result: null,
+                winCounted: false, date: yangonToday() };
+        F.challenges.unshift(rec);
+      } else { rec.myScore = score; rec.myCorrect = correct; }
+      if (meta.oppScore != null && meta.oppScore !== "") rec.oppScore = +meta.oppScore;
+      let verdict = "";
+      if (rec.oppScore != null) verdict = settleChallenge(rec);
+      $("#resultTitle").textContent = "စိန်ခေါ်မှု ရလဒ်";
+      $("#resultSub").textContent = (rec.friendName ? rec.friendName + " နှင့် စိန်ခေါ်မှု · " : "စိန်ခေါ်မှု · ") + mmNum(score) + " မှတ်";
+      extra.innerHTML = `<div class="fx-codebox"><b>${esc(rec.code)}</b>
+        <span>စိန်ခေါ်မှုကုဒ် — ဒီကုဒ်နဲ့ ကိုယ့်အမှတ်ကို သူငယ်ချင်းကို ပို့ပါ။ သူက ဒီကုဒ်ရိုက်ပြီး မေးခွန်း ၁၀ ခုအတူတူ ဖြေရပါမယ်။</span></div>
+        ${verdict ? `<div class="fx-verdict">${esc(verdict)}</div>` : ""}`;
+      extra.style.display = "block";
+      lastShareText = "ရွှေဉာဏ်စမ်း စိန်ခေါ်မှု\nကုဒ်: " + rec.code + "\n" + S.name +
+        " ရမှတ်: " + score + " မှတ် (" + correct + "/" + total + " မှန်)\n" +
+        "ဒီကုဒ်ကို သူငယ်ချင်းများ စာမျက်နှာမှာ ရိုက်ထည့်ပြီး မေးခွန်းအတူတူ ဖြေကာ အမှတ် နှိုင်းယှဉ်ပါ။";
+      again.textContent = "သူငယ်ချင်းများ စာမျက်နှာသို့";
+      again.onclick = () => go("friends");
+    } else if (mode === "tour") {
+      const today = yangonToday();
+      const board = tourBoard(today, score);
+      const rank = board.findIndex(r => r.me) + 1;
+      const prize = correct * 20 + (rank === 1 ? 200 : 0);
+      F.tournament[today] = { score, correct, prize, rank };
+      S.coins += prize;
+      if (rank === 1 || correct / total >= 0.7) F.wins++;
+      $("#resultTitle").textContent = "နေ့စဉ် ပြိုင်ပွဲ ရလဒ်";
+      $("#resultSub").textContent = "ယနေ့ အဆင့် " + mm(rank) + " · " + mmNum(score) + " မှတ် (နမူနာစာရင်းနှင့် နှိုင်းယှဉ်)";
+      $("#resultCoins").textContent = "+" + mmNum(correct * 10 + (correct === total ? 50 : 0) + prize);
+      extra.innerHTML = `<div class="fx-verdict">ပြိုင်ပွဲဆု ◉ ${mmNum(prize)} ရပါပြီ (အဖြေမှန် ၁ ခုလျှင် ◉ ၂၀${rank === 1 ? " + အဆင့် ၁ အပိုဆု ◉ ၂၀၀" : ""}) · ဒီနေ့ ထပ်ကစားခွင့် မရှိတော့ပါ၊ မနက်ဖြန် မေးခွန်းအသစ် လာပါမယ်။</div>`;
+      extra.style.display = "block";
+      lastShareText = "ရွှေဉာဏ်စမ်း နေ့စဉ် ပြိုင်ပွဲ (" + today + ")\n" + S.name + " — " + score +
+        " မှတ် (" + correct + "/" + total + " မှန်) · ဆု ◉ " + prize + " ရခဲ့ပါတယ်။";
+      again.textContent = "ပြိုင်ပွဲ စာမျက်နှာသို့";
+      again.onclick = () => go("tour");
+    } else {
+      if (correct / total >= 0.7) F.wins++;
+      extra.style.display = "none"; extra.innerHTML = "";
+      lastShareText = "ရွှေဉာဏ်စမ်း မှာ " + correct + "/" + total + " မှန်ပြီး " + score +
+        " မှတ် ရခဲ့ပါတယ်။ သူငယ်ချင်းကုဒ်: " + F.friendCode;
+      again.textContent = "နောက်တစ်ပွဲ ထပ်ကစားမယ်";
+      again.onclick = startSolo;
+    }
+    save(); renderAll();
+  };
+  function settleChallenge(rec) {
+    if (rec.oppScore == null) return "";
+    rec.result = rec.myScore > rec.oppScore ? "win" : rec.myScore < rec.oppScore ? "lose" : "draw";
+    const fr = F.friends.find(f => f.code === rec.friendCode);
+    if (fr && !rec.tallied) {
+      rec.tallied = true;
+      if (rec.result === "win") fr.w = (fr.w || 0) + 1;
+      else if (rec.result === "lose") fr.l = (fr.l || 0) + 1;
+      else fr.d = (fr.d || 0) + 1;
+    }
+    if (rec.result === "win" && !rec.winCounted) { rec.winCounted = true; F.wins++; }
+    save();
+    const opp = rec.friendName || "ပြိုင်ဘက်";
+    return rec.result === "win" ? "အနိုင်ရပါတယ်။ ကျွန်တော် " + mmNum(rec.myScore) + " မှတ် · " + opp + " " + mmNum(rec.oppScore) + " မှတ်"
+      : rec.result === "lose" ? "ရှုံးပါတယ်။ ကျွန်တော် " + mmNum(rec.myScore) + " မှတ် · " + opp + " " + mmNum(rec.oppScore) + " မှတ်"
+      : "သရေကျပါတယ်။ နှစ်ယောက်လုံး " + mmNum(rec.myScore) + " မှတ်";
+  }
+
+  /* ---------- Friends screen (replaces placeholder) ---------- */
+  const friendsScr = $("#s-friends");
+  friendsScr.innerHTML = `
+    <h1 class="pg">သူငယ်ချင်းများ</h1>
+    <p class="sub">ကုဒ်ဖြင့် ချိတ်ဆက်ပြီး အချိန်မတူဘဲ စိန်ခေါ်ပြိုင်နိုင်ပါတယ်။ server အကောင့် sync မရှိသေးလို့ စာရင်းကို ဒီဖုန်းထဲမှာသာ သိမ်းထားပါတယ်။</p>
+    <div class="roomcode"><b id="fxMyCode"></b><span>ကျွန်တော့် သူငယ်ချင်းကုဒ် · သူငယ်ချင်းကို ပို့ပေးရန်</span></div>
+    <span id="roomCode" style="display:none"></span><!-- legacy: renderAll writes S.roomCode here -->
+    <div class="fx-btnrow">
+      <button class="fx-btn" id="fxCopyCode">ကုဒ် ကူးယူမယ်</button>
+      <button class="fx-btn gold" id="fxShareCode">ကုဒ် မျှဝေမယ်</button>
+    </div>
+    <div class="sec">သူငယ်ချင်း ထည့်မယ်</div>
+    <div class="fx-form">
+      <input id="fxFriendName" placeholder="သူငယ်ချင်း အမည်" maxlength="24">
+      <input id="fxFriendCode" placeholder="သူငယ်ချင်းကုဒ် (ဥပမာ SQ-AB12CD)" maxlength="16" autocapitalize="characters">
+      <button class="fx-btn gold" id="fxAddFriend">ထည့်မယ်</button>
+    </div>
+    <div class="sec">ကျွန်တော့် သူငယ်ချင်းများ <span class="fx-dim">(ဒီဖုန်းထဲမှာသာ)</span></div>
+    <div id="fxFriendList"></div>
+    <div class="sec">စိန်ခေါ်မှု လက်ခံမယ်</div>
+    <p class="sub" style="margin-top:0">သူငယ်ချင်း ပို့တဲ့ စိန်ခေါ်မှုကုဒ်ကို ရိုက်ထည့်ရင် မေးခွန်း ၁၀ ခုအတူတူ ဖြေရပါမယ်။ သူ့အမှတ် သိရင် တစ်ခါတည်း ထည့်ထားနိုင်ပါတယ်။</p>
+    <div class="fx-form">
+      <input id="fxAcceptCode" placeholder="စိန်ခေါ်မှုကုဒ် (ဥပမာ CH-AB12CD)" maxlength="16" autocapitalize="characters">
+      <div class="fx-form2">
+        <input id="fxAcceptName" placeholder="ပြိုင်ဘက် အမည် (မထည့်လည်းရ)" maxlength="24">
+        <input id="fxAcceptScore" placeholder="ပြိုင်ဘက် အမှတ်" inputmode="numeric" maxlength="6">
+      </div>
+      <button class="fx-btn gold" id="fxAcceptBtn">လက်ခံပြီး ကစားမယ်</button>
+    </div>
+    <div class="sec">အမှတ် နှိုင်းယှဉ်မယ်</div>
+    <p class="sub" style="margin-top:0">ကိုယ် ကစားပြီးသား စိန်ခေါ်မှုကုဒ်နဲ့ ပြိုင်ဘက် အမှတ်ကို ထည့်ရင် အနိုင်/အရှုံး ပြပေးပါမယ်။</p>
+    <div class="fx-form">
+      <div class="fx-form2">
+        <input id="fxCmpCode" placeholder="စိန်ခေါ်မှုကုဒ်" maxlength="16" autocapitalize="characters">
+        <input id="fxCmpScore" placeholder="ပြိုင်ဘက် အမှတ်" inputmode="numeric" maxlength="6">
+      </div>
+      <button class="fx-btn" id="fxCmpBtn">နှိုင်းယှဉ်မယ်</button>
+      <div class="fx-verdict" id="fxCmpResult" style="display:none"></div>
+    </div>
+    <div class="sec">စိန်ခေါ်မှု မှတ်တမ်း</div>
+    <div id="fxChallengeList"></div>
+    <div class="fair"><b>အမှန်အတိုင်း ပြောရရင်</b> · အခုစနစ်က ကုဒ်ပို့/ကုဒ်ရိုက် ပုံစံသာ ဖြစ်ပြီး server ကနေ အလိုအလျောက် sync မလုပ်သေးပါ။ အကောင့်စနစ် လာမှ သူငယ်ချင်းစာရင်း ဖုန်းပြောင်းလည်း ဆက်ရှိနေပါမယ်။</div>`;
+  function renderFriends() {
+    $("#fxMyCode").textContent = F.friendCode;
+    const list = $("#fxFriendList");
+    list.innerHTML = F.friends.length ? F.friends.map((f, i) => `
+      <div class="row"><span style="flex:1;min-width:0"><b>${esc(f.name)}</b>
+        <span>${esc(f.code)} · အနိုင် ${mm(f.w || 0)} · အရှုံး ${mm(f.l || 0)} · သရေ ${mm(f.d || 0)}</span></span>
+        <button class="buybtn" data-fx-challenge="${i}">စိန်ခေါ်မယ်</button>
+        <button class="fx-del" data-fx-remove="${i}" aria-label="ဖယ်ရှားမယ်">✕</button></div>`).join("")
+      : `<div class="count">သူငယ်ချင်း မရှိသေးပါ။ အပေါ်မှာ အမည်နဲ့ ကုဒ် ထည့်ပြီး စတင်ပါ။</div>`;
+    $$("[data-fx-challenge]", list).forEach(b => b.onclick = () => {
+      const f = F.friends[+b.dataset.fxChallenge]; if (!f) return;
+      startSeeded("challenge", genCode("CH-", 6),
+        { code: null, friendCode: f.code, friendName: f.name });
+      quiz.meta.code = quiz.seed;
+    });
+    $$("[data-fx-remove]", list).forEach(b => b.onclick = () => {
+      const f = F.friends[+b.dataset.fxRemove]; if (!f) return;
+      F.friends.splice(+b.dataset.fxRemove, 1); save(); renderFriends();
+      toast(f.name + " ကို စာရင်းက ဖယ်ရှားပြီးပါပြီ");
+    });
+    const cl = $("#fxChallengeList");
+    cl.innerHTML = F.challenges.length ? F.challenges.slice(0, 6).map((c, i) => `
+      <div class="row"><span style="flex:1;min-width:0"><b>${esc(c.code)}${c.friendName ? " · " + esc(c.friendName) : ""}</b>
+        <span>ကျွန်တော် ${mmNum(c.myScore)} မှတ် (${mm(c.myCorrect)}/၁၀)${c.oppScore != null
+          ? " · ပြိုင်ဘက် " + mmNum(c.oppScore) + " မှတ် · " +
+            (c.result === "win" ? "အနိုင်" : c.result === "lose" ? "အရှုံး" : "သရေ")
+          : " · ပြိုင်ဘက် အမှတ် စောင့်နေဆဲ"}</span></span>
+        <button class="buybtn" data-fx-share-ch="${i}">မျှဝေ</button></div>`).join("")
+      : `<div class="count">စိန်ခေါ်မှု မှတ်တမ်း မရှိသေးပါ။</div>`;
+    $$("[data-fx-share-ch]", cl).forEach(b => b.onclick = () => {
+      const c = F.challenges[+b.dataset.fxShareCh]; if (!c) return;
+      shareText("ရွှေဉာဏ်စမ်း စိန်ခေါ်မှု\nကုဒ်: " + c.code + "\n" + S.name + " ရမှတ်: " +
+        c.myScore + " မှတ် (" + c.myCorrect + "/10 မှန်)\n" +
+        "ဒီကုဒ်ကို သူငယ်ချင်းများ စာမျက်နှာမှာ ရိုက်ထည့်ပြီး မေးခွန်းအတူတူ ဖြေကာ အမှတ် နှိုင်းယှဉ်ပါ။");
+    });
+  }
+  $("#fxCopyCode").onclick = () => copyText(F.friendCode);
+  $("#fxShareCode").onclick = () => shareText(
+    "ရွှေဉာဏ်စမ်း မှာ ကျွန်တော့်ကို သူငယ်ချင်း ထည့်ပါ။\nအမည်: " + S.name + "\nသူငယ်ချင်းကုဒ်: " + F.friendCode);
+  $("#fxAddFriend").onclick = () => {
+    const name = $("#fxFriendName").value.trim();
+    const code = $("#fxFriendCode").value.trim().toUpperCase();
+    if (!name) { toast("သူငယ်ချင်း အမည် ရိုက်ထည့်ပါ"); return; }
+    if (!/^[A-Z0-9-]{4,16}$/.test(code)) { toast("ကုဒ် ပုံစံ မမှန်ပါ — ဥပမာ SQ-AB12CD"); return; }
+    if (code === F.friendCode) { toast("ကိုယ့်ကုဒ်ကိုယ် ထည့်လို့ မရပါ"); return; }
+    if (F.friends.some(f => f.code === code)) { toast("ဒီသူငယ်ချင်း စာရင်းထဲမှာ ရှိပြီးသားပါ"); return; }
+    F.friends.push({ code, name, w: 0, l: 0, d: 0 });
+    $("#fxFriendName").value = ""; $("#fxFriendCode").value = "";
+    save(); renderFriends(); toast(name + " ကို သူငယ်ချင်း ထည့်ပြီးပါပြီ");
+  };
+  $("#fxAcceptBtn").onclick = () => {
+    const code = $("#fxAcceptCode").value.trim().toUpperCase();
+    if (!/^[A-Z0-9-]{4,16}$/.test(code)) { toast("စိန်ခေါ်မှုကုဒ် ပုံစံ မမှန်ပါ — ဥပမာ CH-AB12CD"); return; }
+    const oppScore = $("#fxAcceptScore").value.trim();
+    startSeeded("challenge", code, {
+      code, friendName: $("#fxAcceptName").value.trim(),
+      oppScore: oppScore === "" ? null : Math.max(0, parseInt(oppScore, 10) || 0)
+    });
+  };
+  $("#fxCmpBtn").onclick = () => {
+    const code = $("#fxCmpCode").value.trim().toUpperCase();
+    const opp = $("#fxCmpScore").value.trim();
+    const out = $("#fxCmpResult"); out.style.display = "block";
+    const rec = F.challenges.find(c => c.code === code);
+    if (!rec) { out.textContent = "ဒီကုဒ်နဲ့ ကိုယ် ကစားထားတဲ့ မှတ်တမ်း မရှိသေးပါ — အရင် «စိန်ခေါ်မှု လက်ခံမယ်» မှာ ကုဒ်ရိုက်ပြီး ကစားပါ။"; return; }
+    if (opp === "") { out.textContent = "ပြိုင်ဘက် အမှတ် ရိုက်ထည့်ပါ။"; return; }
+    rec.oppScore = Math.max(0, parseInt(opp, 10) || 0);
+    out.textContent = settleChallenge(rec);
+    save(); renderFriends();
+  };
+
+  /* ---------- Daily Tournament screen (replaces placeholder) ---------- */
+  const TOUR_SAMPLE_NAMES = ["နမူနာ ကစားသူ က", "နမူနာ ကစားသူ ခ", "နမူနာ ကစားသူ ဂ", "နမူနာ ကစားသူ ဃ", "နမူနာ ကစားသူ င"];
+  function tourBoard(date, myScore) {
+    const rnd = seedRng("tour-board-" + date);
+    const rows = TOUR_SAMPLE_NAMES.map(name => ({ name, score: 750 + Math.floor(rnd() * 900), sample: true }));
+    if (myScore != null) rows.push({ name: S.name + " (ကျွန်တော်)", score: myScore, me: true });
+    return rows.sort((a, b) => b.score - a.score);
+  }
+  const tourScr = $("#s-tour");
+  tourScr.innerHTML = `
+    <h1 class="pg">နေ့စဉ် ပြိုင်ပွဲ</h1>
+    <p class="sub" id="fxTourDate"></p>
+    <div class="banner"><div><b>ယနေ့ ဆု</b><span>အဖြေမှန် ၁ ခုလျှင် ◉ ၂၀ · အဆင့် ၁ ရရင် အပို ◉ ၂၀၀ (coin ကို ဒီဖုန်းထဲမှာ ပေးပါတယ်)</span></div><div class="pill">◉ ၄၀၀ အထိ</div></div>
+    <div class="count" id="fxTourState"></div>
+    <button class="bigbtn gold" id="fxTourBtn" style="margin-top:14px">ယနေ့ ပြိုင်ပွဲ ကစားမယ် (မေးခွန်း ၁၀ ခု)</button>
+    <div class="sec">ယနေ့ အဆင့်ဇယား <span class="fx-dim">(နမူနာစာရင်းနှင့် နှိုင်းယှဉ်ပြထားသည် · online စနစ် မကြာမီ)</span></div>
+    <div id="fxTourBoard"></div>
+    <div class="sec">အပတ်စဉ် ပြိုင်ပွဲကြီး<span class="soon-tag">မကြာမီ</span></div>
+    <p class="sub" style="margin-top:0">၈ ယောက် ရှုံးထွက်ပုံစံ လာပါမယ်။ အောက်က ပုံစံက အစမ်းပြသမှုသာ ဖြစ်ပြီး server ပြိုင်ပွဲ မစရသေးပါ။</p>
+    <div class="fx-bracket" aria-hidden="true">
+      <div class="fx-bcol"><span>ကွာတား</span>${"<i>နမူနာ</i>".repeat(4)}</div>
+      <div class="fx-bcol"><span>ဆီမီး</span>${"<i>နမူနာ</i>".repeat(2)}</div>
+      <div class="fx-bcol"><span>ဖိုင်နယ်</span><i class="fx-bfinal">ချန်ပီယံ<br>◉ ၁၀,၀၀၀</i></div>
+    </div>
+    <div class="fair"><b>အမှန်အတိုင်း ပြောရရင်</b> · နေ့စဉ် ပြိုင်ပွဲက ဒီနေ့ရက်စွဲနဲ့ မေးခွန်း ၁၀ ခုကို ပုံသေရွေးပေးပြီး တစ်နေ့ တစ်ကြိမ်သာ ကစားခွင့်ရှိပါတယ်။ အဆင့်ဇယားထဲက တခြားသူတွေက နမူနာသာ ဖြစ်ပြီး တကယ့် online ပြိုင်ဘက်များ မဟုတ်သေးပါ။</div>`;
+  function renderTour() {
+    const today = yangonToday();
+    const rec = F.tournament[today];
+    const recDone = rec && rec.score != null;
+    $("#fxTourDate").textContent = "ယနေ့ (" + today + ") မေးခွန်း ၁၀ ခု · တစ်နေ့ တစ်ကြိမ်သာ ကစားခွင့်ရှိပါတယ်";
+    $("#fxTourState").innerHTML = recDone
+      ? "ယနေ့ ကစားပြီးပါပြီ<br><b>" + mmNum(rec.score) + " မှတ်</b><br>အဖြေမှန် " + mm(rec.correct) +
+        "/၁၀ · အဆင့် " + mm(rec.rank) + " · ဆု ◉ " + mmNum(rec.prize) + " ရပြီးပါပြီ<br>မနက်ဖြန် မေးခွန်းအသစ်နဲ့ ပြန်လာပါ"
+      : rec
+      ? "ယနေ့ ပြိုင်ပွဲ စတင်ပြီးပါပြီ<br><b>ပြီးအောင် မကစားလိုက်ရပါ</b><br>တစ်နေ့ တစ်ကြိမ်သာ ကစားခွင့်ရှိလို့ မနက်ဖြန် မေးခွန်းအသစ်နဲ့ ပြန်လာပါ"
+      : "ယနေ့ မကစားရသေးပါ<br><b>မေးခွန်း ၁၀ ခု</b><br>လူတိုင်း ဒီနေ့အတွက် မေးခွန်းအတူတူ ရပါမယ်";
+    const btn = $("#fxTourBtn");
+    btn.disabled = !!rec;
+    btn.textContent = rec ? "ယနေ့ ကစားပြီးပါပြီ" : "ယနေ့ ပြိုင်ပွဲ ကစားမယ် (မေးခွန်း ၁၀ ခု)";
+    $("#fxTourBoard").innerHTML = tourBoard(today, recDone ? rec.score : null).map((r, i) => `
+      <div class="row ${r.me ? "me" : ""}"><b style="color:${i === 0 ? "#ffd982" : "#c9c3f2"}">${mm(i + 1)}</b>
+        <span style="flex:1"><b>${esc(r.name)}</b><span>${r.me ? "ယနေ့ ကိုယ့်ရမှတ်" : "နမူနာစာရင်း"}</span></span>
+        <span class="sc">${mmNum(r.score)}</span></div>`).join("");
+  }
+  $("#fxTourBtn").onclick = () => {
+    const today = yangonToday();
+    if (F.tournament[today]) { toast("ယနေ့ ပြိုင်ပွဲ ကစားပြီးပါပြီ — မနက်ဖြန် ပြန်လာပါ"); return; }
+    /* စတင်တာနဲ့ ယနေ့အခွင့်အရေး သုံးပြီးသားအဖြစ် မှတ်သည် (မေးခွန်းကြည့်ပြီး ထွက်ကာ ပြန်စလို့ မရစေရန်) */
+    F.tournament[today] = { started: true, score: null, correct: 0, prize: 0, rank: null };
+    save();
+    startSeeded("tour", "tour-" + today, { date: today });
+  };
+
+  /* ---------- Settings screen (new, injected) ---------- */
+  const settingsScr = document.createElement("section");
+  settingsScr.className = "screen"; settingsScr.id = "s-settings";
+  settingsScr.innerHTML = `
+    <div class="top"><button class="backbtn" data-go="profile">‹ ပြန်</button><div><h1 class="pg">ဆက်တင်များ</h1></div></div>
+    <div class="sec">အသံ</div>
+    <button class="row fx-toggle" id="fxSetMusic"><span style="flex:1"><b>ဂီတ</b><span>Live Show နောက်ခံတီးလုံး</span></span><span class="sc" id="fxSetMusicState"></span></button>
+    <button class="row fx-toggle" id="fxSetSfx"><span style="flex:1"><b>အသံအကျိုးသက်ရောက်မှု</b><span>အမှန်/အမှား အသံ၊ လက်ခုပ်သံ စသည်</span></span><span class="sc" id="fxSetSfxState"></span></button>
+    <div class="sec">ထိတွေ့မှု</div>
+    <button class="row fx-toggle" id="fxSetVibrate"><span style="flex:1"><b>တုန်ခါမှု</b><span>အဖြေမှန်/မှားတဲ့အခါ ဖုန်း တုန်ခါပေးမည်</span></span><span class="sc" id="fxSetVibrateState"></span></button>
+    <div class="sec">ဘာသာစကား</div>
+    <div class="row"><span style="flex:1"><b>မြန်မာ</b><span>အင်္ဂလိပ်ဘာသာ မကြာမီ လာပါမယ်</span></span><span class="sc">ရွေးထားသည်</span></div>
+    <div class="fair"><b>မှတ်ချက်</b> · ဆက်တင်များကို ဒီဖုန်းထဲမှာသာ သိမ်းထားပါတယ်။ တုန်ခါမှုက ဖုန်း browser က ခွင့်ပြုမှ အလုပ်လုပ်ပါမယ်။</div>`;
+  $("#mainNav").before(settingsScr);
+  function renderSettings() {
+    const on = v => v ? "ဖွင့်ထား" : "ပိတ်ထား";
+    $("#fxSetMusicState").textContent = on(F.settings.music);
+    $("#fxSetSfxState").textContent = on(F.settings.sfx);
+    $("#fxSetVibrateState").textContent = on(F.settings.vibrate);
+    [["#fxSetMusic", F.settings.music], ["#fxSetSfx", F.settings.sfx], ["#fxSetVibrate", F.settings.vibrate]]
+      .forEach(([sel, v]) => $(sel).classList.toggle("fx-on", !!v));
+  }
+  const bindToggle = (sel, key, label) => {
+    $(sel).onclick = () => {
+      F.settings[key] = !F.settings[key];
+      save(); applyAudio(); renderSettings(); renderAll();
+      if (key === "sfx" && F.settings.sfx) beep(880, 0.15);
+      if (key === "vibrate") buzz(35, true);
+      toast(label + (F.settings[key] ? " ဖွင့်ထားပါပြီ" : " ပိတ်ထားပါပြီ"));
+    };
+  };
+  bindToggle("#fxSetMusic", "music", "ဂီတ");
+  bindToggle("#fxSetSfx", "sfx", "အသံအကျိုးသက်ရောက်မှု");
+  bindToggle("#fxSetVibrate", "vibrate", "တုန်ခါမှု");
+  /* profile ထဲက ဆက်တင် အဝင်ပေါက် */
+  const setEntry = document.createElement("button");
+  setEntry.className = "row"; setEntry.id = "fxSettingsEntry";
+  setEntry.innerHTML = `<span style="flex:1"><b>ဆက်တင်များ အပြည့်အစုံ</b><span>ဂီတ · အသံ · တုန်ခါမှု · ဘာသာစကား</span></span><span class="sc">›</span>`;
+  setEntry.onclick = () => go("settings");
+  const soundRow = $("#soundRow");
+  if (soundRow) soundRow.before(setEntry);
+
+  /* ---------- Profile stats (injected grid) ---------- */
+  const statsGrid = document.createElement("div");
+  statsGrid.className = "stats fx-stats";
+  statsGrid.innerHTML = `
+    <div class="stat"><b id="fxStatMatches">၀</b><span>ကစားပွဲ စုစုပေါင်း</span></div>
+    <div class="stat"><b id="fxStatWins">၀</b><span>အနိုင်ပွဲ</span></div>
+    <div class="stat"><b id="fxStatWinRate">၀%</b><span>အနိုင်နှုန်း</span></div>
+    <div class="stat"><b id="fxStatAnswered">၀</b><span>ဖြေပြီးမေးခွန်း</span></div>
+    <div class="stat"><b id="fxStatCorrect">၀</b><span>အဖြေမှန်</span></div>
+    <div class="stat"><b id="fxStatBest">၀</b><span>အကောင်းဆုံး Solo မှတ်</span></div>`;
+  const profileStats = $("#s-profile .stats");
+  if (profileStats) profileStats.after(statsGrid);
+  const statsNote = document.createElement("p");
+  statsNote.className = "sub fx-stats-note";
+  statsNote.textContent = "အနိုင်ပွဲ = Solo/ပြိုင်ပွဲ ၇၀% နှင့်အထက် မှန်၊ စိန်ခေါ်မှု အနိုင်၊ Live ချန်ပီယံ။ မှတ်တမ်းကို ဒီဖုန်းထဲမှာသာ သိမ်းထားပါတယ်။";
+  statsGrid.after(statsNote);
+  function renderProfileStats() {
+    const m = F.matches || 0;
+    $("#fxStatMatches").textContent = mmNum(m);
+    $("#fxStatWins").textContent = mmNum(F.wins || 0);
+    $("#fxStatWinRate").textContent = mm(m ? Math.round((F.wins || 0) / m * 100) : 0) + "%";
+    $("#fxStatAnswered").textContent = mmNum(S.answeredTotal || 0);
+    $("#fxStatCorrect").textContent = mmNum(S.correctTotal || 0) + " (" +
+      mm(S.answeredTotal ? Math.round(S.correctTotal / S.answeredTotal * 100) : 0) + "%)";
+    $("#fxStatBest").textContent = mmNum(S.bestScore || 0);
+    const g = $("#statGames"); if (g) g.textContent = mmNum(m);
+  }
+
+  /* ---------- share buttons: solo/challenge/tour result + live champion ---------- */
+  const extraBox = document.createElement("div");
+  extraBox.id = "fxResultExtra"; extraBox.style.display = "none";
+  $("#shareBtn").before(extraBox);
+  $("#shareBtn").onclick = () => shareText(lastShareText ||
+    "ရွှေဉာဏ်စမ်း မှာ " + $("#resultCorrect").textContent + " မှန်ခဲ့ပါတယ်။ သူငယ်ချင်းကုဒ်: " + F.friendCode);
+  const liveShare = document.createElement("button");
+  liveShare.className = "guestbtn"; liveShare.id = "fxLiveShareBtn";
+  liveShare.textContent = "ရလဒ်ကို မျှဝေမယ်";
+  liveShare.onclick = () => shareText("ရွှေဉာဏ်စမ်း ရှင်သန်ဉာဏ်စမ်း LIVE\n" +
+    ($("#lvChampName").textContent || "ချန်ပီယံ") + " · " + ($("#lvChampSub").textContent || "") +
+    "\nသူငယ်ချင်းကုဒ်: " + F.friendCode);
+  const againBtn = $("#lvAgainBtn");
+  if (againBtn) againBtn.before(liveShare);
+
+  /* home mode cards: friends/tournament are real now — drop မကြာမီ tags */
+  $$(".mode[data-go='friends'] .soon-tag, .mode[data-go='tour'] .soon-tag").forEach(t => t.remove());
+  const fm = $(".mode[data-go='friends'] p"); if (fm) fm.textContent = "ကုဒ်ဖြင့် ထည့် · စိန်ခေါ် · အမှတ်နှိုင်းယှဉ်";
+  const tm = $(".mode[data-go='tour'] p"); if (tm) tm.textContent = "နေ့စဉ် မေးခွန်း ၁၀ ခု · ဆု ◉ ၄၀၀ အထိ";
+
+  /* ---------- live match stats + reveal vibration (poll SQ_LIVE view) ---------- */
+  let lastLivePhase = "", lastRevealRound = -1;
+  setInterval(() => {
+    if (!window.SQ_LIVE || !SQ_LIVE.view) return;
+    let v; try { v = SQ_LIVE.view(); } catch (e) { return; }
+    if (!v) return;
+    if (v.phase === "reveal" && v.round !== lastRevealRound && v.role === "player") {
+      lastRevealRound = v.round;
+      const me = (v.players || []).find(p => p.id === v.myId);
+      if (me) buzz(me.alive ? 35 : [70, 40, 70]);
+    }
+    if (v.phase === "champion" && lastLivePhase !== "champion" && v.role === "player" && v.champion) {
+      const key = (v.mode || "") + "-" + (v.matchId || 0) + "-" + (v.champion.winnerId || "");
+      if (!F.liveCounted.includes(key)) {
+        F.liveCounted.push(key);
+        if (F.liveCounted.length > 40) F.liveCounted = F.liveCounted.slice(-40);
+        F.matches++;
+        if (v.champion.winnerId && v.champion.winnerId === v.myId) F.wins++;
+        save(); renderProfileStats();
+      }
+    }
+    lastLivePhase = v.phase;
+  }, 800);
+
+  /* ---------- navigation/render hooks ---------- */
+  function renderFeatures() {
+    if (current === "friends") renderFriends();
+    if (current === "tour") renderTour();
+    if (current === "settings") renderSettings();
+    renderProfileStats();
+  }
+  const _go = go;
+  go = function (name) { _go(name); renderFeatures(); };
+  const _renderAll = renderAll;
+  renderAll = function () { _renderAll(); renderProfileStats(); };
+  if (window.SQ) {
+    SQ.go = go; SQ.renderAll = renderAll;
+    SQ.features = { state: F, renderFriends, renderTour, renderSettings, shareText, seededQuestions };
+  }
+  applyAudio();
+  renderFeatures();
+})();
