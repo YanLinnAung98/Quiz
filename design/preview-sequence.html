@@ -1,0 +1,221 @@
+<style>
+*{box-sizing:border-box;font-family:system-ui,-apple-system,'Segoe UI',sans-serif}
+.wrap{max-width:420px;margin:0 auto;padding:2px}
+.stage{position:relative;height:520px;border-radius:24px;overflow:hidden;border:1.5px solid rgba(255,215,130,.5);background:#07051d;color:#fff}
+.world{position:absolute;inset:0;background:radial-gradient(90% 55% at 50% 0%,#4a3596,#1b1748 58%,#0d0b2e);transition:transform 1.6s ease;transform-origin:50% 34%}
+.world.zoom{transform:scale(1.55)}
+.dark{position:absolute;inset:0;background:#03020f;opacity:.92;transition:opacity 1.4s;z-index:8;pointer-events:none}
+.dark.off{opacity:0}
+.beam{position:absolute;top:0;width:130px;height:380px;background:linear-gradient(rgba(255,224,150,.22),transparent 78%);clip-path:polygon(45% 0,55% 0,100% 100%,0 100%);opacity:0;transition:opacity 1.2s;z-index:1}
+.beam.l{left:2%;transform:rotate(12deg)}.beam.r{right:2%;transform:rotate(-12deg)}
+.beam.c{left:50%;margin-left:-65px;width:150px;background:linear-gradient(rgba(255,232,170,.38),transparent 80%)}
+.spotpool{position:absolute;top:300px;left:50%;width:150px;height:34px;margin-left:-75px;border:2.5px solid rgba(255,225,160,.85);border-radius:50%;background:radial-gradient(ellipse,rgba(255,224,150,.4),transparent 70%);opacity:0;transition:opacity .8s;z-index:2}
+.spotpool.on{opacity:1}
+.beam.on{opacity:1}
+.sign{position:absolute;top:20px;left:50%;transform:translateX(-50%);z-index:3;text-align:center;border:2px solid rgba(255,215,130,.35);border-radius:999px;padding:9px 22px 8px;background:rgba(13,11,46,.55);transition:all 1s;white-space:nowrap}
+.sign b{font-size:23px;font-weight:900;color:#8f8ac4;transition:all 1s}
+.sign span{display:block;font-size:10px;font-weight:800;letter-spacing:3px;color:#5a55a0;transition:all 1s}
+.sign.on{border-color:rgba(255,215,130,.85);box-shadow:0 0 24px rgba(246,196,83,.45)}
+.sign.on b{color:#ffe9b0;text-shadow:0 0 14px rgba(246,196,83,.9)}
+.sign.on span{color:#9fe8dd}
+.floor{position:absolute;left:0;right:0;bottom:0;height:118px;background:linear-gradient(180deg,rgba(246,196,83,.28),rgba(20,14,60,.95));border-top:2px solid rgba(255,217,130,.65);z-index:1}
+.person{position:absolute;width:44px;text-align:center;z-index:5;transition:left 1.15s ease,top 1.15s ease,opacity .4s;filter:drop-shadow(0 5px 4px rgba(0,0,0,.5))}
+.person .hd{width:24px;height:24px;border-radius:50%;background:#f2c79b;margin:0 auto;border:2px solid rgba(0,0,0,.18);position:relative;z-index:3}
+.person .hd:before{content:"";position:absolute;left:-3px;right:-3px;top:-5px;height:11px;border-radius:11px 11px 4px 4px;background:#2b2118}
+.person .eye{position:absolute;top:10px;width:3.5px;height:5px;border-radius:50%;background:#26224f}
+.person .eye.l{left:6px}.person .eye.r{right:6px}
+.person .mouth{position:absolute;left:50%;bottom:4px;width:9px;height:5px;margin-left:-4.5px;border-bottom:2px solid #a85a3a;border-radius:50%}
+.person .bd{width:34px;height:36px;border-radius:13px 13px 7px 7px;margin:-4px auto 0;position:relative;z-index:2}
+.person .arm{position:absolute;top:5px;width:8px;height:27px;border-radius:6px;background:inherit;transform-origin:top center;z-index:1}
+.person .arm.l{left:-6px;transform:rotate(14deg)}.person .arm.r{right:-6px;transform:rotate(-14deg)}
+.person .legs{display:flex;justify-content:center;gap:5px;margin-top:-2px}
+.person .leg{width:9px;height:24px;border-radius:5px;background:#2c2766;transform-origin:top center}
+.person.walking .leg:first-child{animation:swing .42s ease-in-out infinite alternate}
+.person.walking .leg:last-child{animation:swing .42s ease-in-out infinite alternate-reverse}
+.person.walking .arm.l{animation:swing .42s ease-in-out infinite alternate-reverse}
+.person.walking .arm.r{animation:swing .42s ease-in-out infinite alternate}
+@keyframes swing{from{transform:rotate(24deg)}to{transform:rotate(-24deg)}}
+.person.wave .arm.r{animation:wave .45s ease-in-out 4 alternate}
+@keyframes wave{from{transform:rotate(-150deg)}to{transform:rotate(-105deg)}}
+.person .bun{position:absolute;right:-3px;top:-8px;width:14px;height:14px;border-radius:50%;background:#2b2118;z-index:4}
+.person .flower{position:absolute;right:4px;top:-8px;width:10px;height:10px;border-radius:50%;background:#ff8fa3;border:2.5px solid #ffd982;z-index:5}
+.person .thanaka{position:absolute;top:13px;width:7px;height:7px;border-radius:50%;background:rgba(246,222,170,.95)}
+.person .thanaka.l{left:2px}.person .thanaka.r{right:2px}
+.person .mic{position:absolute;right:-15px;top:2px;width:7px;height:26px;border-radius:5px;background:#26224f;transform:rotate(20deg);z-index:4}
+.person .mic:before{content:"";position:absolute;left:-4px;top:-12px;width:14px;height:14px;border-radius:50%;background:#3a3670;border:2.5px solid #ffd982}
+.host{width:58px;z-index:6}
+.host .hd{width:32px;height:32px}.host .bd{width:46px;height:48px;background:linear-gradient(160deg,#e05a8a,#b53a5e)}
+.host .bd:before{content:"";position:absolute;left:7px;right:7px;top:11px;height:8px;border-radius:5px;background:repeating-linear-gradient(90deg,#ffd982 0 6px,#0e9f8a 6px 12px)}
+.host .leg{height:30px;width:11px}
+.speech{position:absolute;top:118px;left:50%;transform:translateX(-50%) translateY(8px);z-index:7;background:#fff;color:#26224f;border-radius:16px;padding:10px 14px;font-size:13px;font-weight:700;line-height:1.55;max-width:280px;text-align:center;opacity:0;transition:all .5s;box-shadow:0 8px 22px rgba(0,0,0,.4)}
+.speech.on{opacity:1;transform:translateX(-50%) translateY(0)}
+.pod{position:absolute;width:62px;text-align:center;z-index:4}
+.pod .desk{background:linear-gradient(180deg,#3a2d7d,#241b5e);border:1.5px solid rgba(255,215,130,.5);border-radius:9px 9px 5px 5px;padding:8px 1px 5px;position:relative;transition:all .5s}
+.pod .num{position:absolute;top:-9px;left:50%;margin-left:-9px;width:18px;height:18px;border-radius:50%;background:#5a55a0;color:#fff;font-size:10.5px;font-weight:900;display:flex;align-items:center;justify-content:center;border:1.5px solid rgba(255,255,255,.5);transition:all .5s}
+.pod .nm{display:block;font-size:10px;font-weight:800;white-space:nowrap;overflow:hidden;color:#8f8ac4;transition:all .5s}
+.pod .ready{display:block;font-size:8.5px;font-weight:800;color:#5a55a0;margin-top:1px;transition:all .5s}
+.pod.lit .desk{border-color:#ffd982;box-shadow:0 0 14px rgba(246,196,83,.5)}
+.pod.lit .num{background:#f6c453;color:#3a2a05}
+.pod.lit .nm{color:#fff}.pod.lit .ready{color:#5eeab8}
+.pod.me.lit .desk{background:linear-gradient(180deg,#6e5410,#4a3808)}
+.lower{position:absolute;left:14px;bottom:16px;z-index:9;background:linear-gradient(90deg,#b53a5e,#7b3fe4);border-left:5px solid #ffd982;border-radius:10px;padding:8px 14px;transform:translateX(-120%);transition:transform .45s ease}
+.lower.on{transform:translateX(0)}
+.lower b{font-size:16px}.lower span{display:block;font-size:10.5px;color:#ffe1a0;font-weight:700}
+.prize{position:absolute;top:150px;left:50%;transform:translateX(-50%) scale(.6);z-index:9;text-align:center;opacity:0;transition:all .6s cubic-bezier(.2,1.6,.4,1)}
+.prize.on{opacity:1;transform:translateX(-50%) scale(1)}
+.prize .lab{font-size:13px;font-weight:900;letter-spacing:2px;color:#9fe8dd}
+.prize .amt{font-size:52px;font-weight:900;color:#ffd982;text-shadow:0 0 26px rgba(246,196,83,.8),0 3px 0 #8a5a1d}
+.prize .sub{font-size:12.5px;font-weight:700;color:#fff}
+.confetti{position:absolute;top:-12px;width:8px;height:13px;z-index:10;border-radius:2px;animation:fall 2.4s ease-in forwards}
+@keyframes fall{to{transform:translateY(560px) rotate(560deg);opacity:.15}}
+.countdown{position:absolute;top:132px;left:50%;transform:translateX(-50%);z-index:9;text-align:center;opacity:0;transition:opacity .5s}
+.countdown.on{opacity:1}
+.countdown .lab{font-size:12px;font-weight:800;color:#c9c3f2}
+.countdown .time{font-size:40px;font-weight:900;color:#fff;text-shadow:0 0 18px rgba(123,63,228,.9)}
+.caption{margin-top:10px;background:var(--hatch-widget-surface);border:1px solid var(--hatch-widget-border);border-radius:14px;padding:11px 14px;font-size:13px;line-height:1.6;color:var(--hatch-widget-text);min-height:66px}
+.caption b{color:#c47f1d}
+.bar{height:6px;border-radius:4px;background:var(--hatch-widget-surface-muted);margin-top:10px;overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#f6c453,#e05a8a);transition:width .3s linear}
+.row{display:flex;gap:9px;margin-top:11px}
+.row button{flex:1;border:none;border-radius:13px;padding:12px;font-size:14px;font-weight:900;cursor:pointer;background:linear-gradient(160deg,#f6c453,#e8a83c);color:#3a2a05}
+.row button.ghost{background:var(--hatch-widget-surface-muted);color:var(--hatch-widget-text);border:1px solid var(--hatch-widget-border)}
+</style>
+<div class="wrap">
+<div class="stage" id="stage">
+<div class="world" id="world">
+<div class="beam l" id="beamL"></div><div class="beam c" id="beamC"></div><div class="beam r" id="beamR"></div><div class="spotpool" id="spotpool"></div>
+<div class="sign" id="sign"><b>ရှင်သန်ဉာဏ်စမ်း</b><span>LIVE SHOW</span></div>
+<div class="floor"></div>
+<div id="pods"></div>
+<div id="people"></div>
+<div class="person host" id="host" style="left:42%;top:196px;opacity:0">
+<div class="hd"><span class="bun"></span><span class="flower"></span><span class="eye l"></span><span class="eye r"></span><span class="thanaka l"></span><span class="thanaka r"></span><span class="mouth"></span></div>
+<div class="bd"><span class="arm l" style="background:#e05a8a"></span><span class="arm r" style="background:#e05a8a"></span><span class="mic"></span></div>
+<div class="legs"><span class="leg"></span><span class="leg"></span></div>
+</div>
+</div>
+<div class="speech" id="speech">မင်္ဂလာပါ၊ ဒီည ရှင်သန်ဉာဏ်စမ်း ပွဲစပါတော့မယ်။ ကစားသူတွေ စင်ပေါ် တက်လာကြပါ။</div>
+<div class="prize" id="prize"><div class="lab">ဒီညအတွက် ဆု</div><div class="amt">◉ ၅,၀၀၀</div><div class="sub">နောက်ဆုံးကျန်သူ အကုန်ရမယ်</div></div>
+<div class="countdown" id="countdown"><div class="lab">ပွဲစရန် ကျန်ချိန်</div><div class="time" id="ctime">၀၀ : ၄၂</div></div>
+<div class="lower" id="lower"><b id="lowerName">Yan</b><span id="lowerSub">ကစားသူ အမှတ် ၁</span></div>
+<div class="dark" id="dark"></div>
+</div>
+<div class="caption" id="caption"><b>Preview sequence demo</b> — စတင်ရန် ခလုတ်နှိပ်ပါ။ ပုံတွေက နေရာချပုံတွေပါ၊ တကယ့် game မှာ frame animation sprite တွေ ဝင်လာပါမယ်။</div>
+<div class="bar"><i id="prog"></i></div>
+<div class="row"><button id="playBtn" onclick="play()">▶ Sequence ကြည့်မယ်</button><button class="ghost" onclick="resetDemo()">အစက ပြန်စ</button></div>
+</div>
+<script>
+const NAMES=[['Yan','#f6c453',1],['May','#7b3fe4',0],['Ko Aung','#0e9f8a',0],['Su Su','#e05a8a',0],['Thura','#3a7bd5',0],['Nandar','#e08a2e',0],['Min','#2bb3a3',0]];
+const podsEl=document.getElementById('pods'),peopleEl=document.getElementById('people');
+const podPos=[],personEls=[];
+for(let i=0;i<10;i++){
+  const row=i<5?0:1,col=i%5;
+  const x=4+col*19.2+(row?0:2), y=row?438:356;
+  podPos.push({x:x,y:y});
+  const d=document.createElement('div');
+  d.className='pod'+(NAMES[i]&&NAMES[i][2]?' me':'');
+  d.style.left=x+'%';d.style.top=y+'px';
+  d.innerHTML='<div class="desk"><span class="num">'+(i+1)+'</span><span class="nm">'+(NAMES[i]?NAMES[i][0]:'နေရာလွတ်')+'</span><span class="ready">'+(NAMES[i]?'● အဆင်သင့်':'○ စောင့်နေဆဲ')+'</span></div>';
+  podsEl.appendChild(d);
+}
+NAMES.forEach((p,i)=>{
+  const d=document.createElement('div');
+  d.className='person';d.style.opacity='0';
+  d.style.left=(i%2?112:-16)+'%';d.style.top=(podPos[i].y-78)+'px';
+  d.innerHTML='<div class="hd"><span class="eye l"></span><span class="eye r"></span><span class="mouth"></span></div><div class="bd" style="background:'+p[1]+'"><span class="arm l" style="background:'+p[1]+'"></span><span class="arm r" style="background:'+p[1]+'"></span></div><div class="legs"><span class="leg"></span><span class="leg"></span></div>';
+  peopleEl.appendChild(d);personEls.push(d);
+});
+let timers=[],startT=0,progTimer=null;
+const $=id=>document.getElementById(id);
+function cap(html){$('caption').innerHTML=html;}
+function at(ms,fn){timers.push(setTimeout(fn,ms));}
+function confetti(){
+  const colors=['#f6c453','#e05a8a','#0e9f8a','#7b3fe4','#3a7bd5'];
+  for(let i=0;i<42;i++){
+    const c=document.createElement('div');c.className='confetti';
+    c.style.left=Math.random()*100+'%';
+    c.style.background=colors[i%colors.length];
+    c.style.animationDelay=(Math.random()*.7)+'s';
+    $('stage').appendChild(c);
+    setTimeout(()=>c.remove(),3400);
+  }
+}
+function resetDemo(){
+  timers.forEach(clearTimeout);timers=[];
+  if(progTimer)clearInterval(progTimer);
+  $('prog').style.width='0';
+  $('dark').classList.remove('off');
+  $('sign').classList.remove('on');
+  $('beamL').classList.remove('on');$('beamR').classList.remove('on');
+  $('world').classList.remove('zoom');
+  $('speech').classList.remove('on');
+  $('prize').classList.remove('on');
+  $('countdown').classList.remove('on');
+  $('lower').classList.remove('on');
+  const host=$('host');host.style.left='42%';host.style.opacity='0';host.classList.remove('walking','wave');$('beamC').classList.remove('on');$('spotpool').classList.remove('on');
+  document.querySelectorAll('.pod').forEach(p=>p.classList.remove('lit'));
+  personEls.forEach((d,i)=>{d.style.opacity='0';d.style.left=(i%2?112:-16)+'%';d.classList.remove('walking','wave');});
+  cap('<b>Preview sequence demo</b> — စတင်ရန် ခလုတ်နှိပ်ပါ။');
+  $('playBtn').textContent='▶ Sequence ကြည့်မယ်';
+}
+function play(){
+  resetDemo();
+  $('playBtn').textContent='ပြနေဆဲ…';
+  startT=Date.now();
+  const TOTAL=20500;
+  progTimer=setInterval(()=>{
+    const p=Math.min(100,(Date.now()-startT)/TOTAL*100);
+    $('prog').style.width=p+'%';
+    if(p>=100)clearInterval(progTimer);
+  },120);
+  at(300,()=>{cap('<b>Shot ၁ · Wide shot</b> — စင်မြင့် မှောင်နေရာက ဆိုင်းဘုတ် မီးလင်းလာပြီး spotlight တွေ လင်းလာတယ်။');$('dark').classList.add('off');});
+  at(1100,()=>{$('sign').classList.add('on');});
+  at(2000,()=>{
+    cap('<b>Shot ၂ · Host Spotlight ပေါ်လာခြင်း</b> — စင်အလယ်မှာ spotlight တစ်ခု ကျလာပြီး Host က အလင်းထဲမှာ ရပ်နေတာ ပေါ်လာတယ်။');
+    $('beamC').classList.add('on');$('spotpool').classList.add('on');
+  });
+  at(2900,()=>{const host=$('host');host.style.opacity='1';host.classList.add('wave');});
+  at(4300,()=>{$('beamL').classList.add('on');$('beamR').classList.add('on');});
+  at(5400,()=>{
+    cap('<b>Shot ၃ · Host close-up</b> — မြင်ကွင်း zoom ဝင်ပြီး Host က ကြေညာတယ်။ စကားလုံးတွေ စာတန်းအဖြစ် ပေါ်လာပါမယ်။');
+    $('world').classList.add('zoom');$('speech').classList.add('on');
+  });
+  at(8200,()=>{
+    cap('<b>Shot ၄ · ကစားသူများ ဝင်လာခြင်း</b> — တစ်ယောက်ချင်း လျှောက်ဝင်ပြီး ကိုယ့် podium မှာ ရပ်တယ်၊ နာမည်စာတန်း ပေါ်လာတယ်။');
+    $('world').classList.remove('zoom');$('speech').classList.remove('on');
+    $('host').classList.remove('wave');
+  });
+  NAMES.forEach((p,i)=>{
+    at(8600+i*1050,()=>{
+      const d=personEls[i];
+      d.style.opacity='1';d.classList.add('walking');
+      d.style.left=(podPos[i].x+2.2)+'%';
+      $('lowerName').textContent=p[0];
+      $('lowerSub').textContent='ကစားသူ အမှတ် '+(i+1);
+      $('lower').classList.add('on');
+    });
+    at(8600+i*1050+1150,()=>{
+      personEls[i].classList.remove('walking');
+      document.querySelectorAll('.pod')[i].classList.add('lit');
+      if(i===NAMES.length-1)$('lower').classList.remove('on');
+    });
+  });
+  at(16800,()=>{
+    cap('<b>Shot ၅ · ဆုကြေညာခြင်း</b> — ဆုပမာဏ ကြီးကြီးပေါ်လာပြီး confetti ကျတယ်။ နေရာလွတ် ၃ ခုက လူဝင်လာမှ မီးလင်းပါမယ်။');
+    $('prize').classList.add('on');confetti();
+    $('host').classList.add('wave');
+  });
+  at(19200,()=>{
+    cap('<b>Shot ၆ · Countdown</b> — မြင်ကွင်း ပြန်ကျယ်ပြီး စောင့်ဆိုင်းမြင်ကွင်းအဖြစ် ဆက်သွားတယ်။ ဒီကနေ ပွဲစပါမယ်။');
+    $('prize').classList.remove('on');$('countdown').classList.add('on');
+    let sec=42;
+    const mm=['၀','၁','၂','၃','၄','၅','၆','၇','၈','၉'];
+    const tick=setInterval(()=>{
+      sec--;if(sec<39){clearInterval(tick);return;}
+      $('ctime').textContent='၀၀ : '+String(sec).split('').map(ch=>mm[+ch]).join('');
+    },700);
+    timers.push(tick);
+  });
+  at(20500,()=>{$('playBtn').textContent='▶ နောက်တစ်ခေါက် ကြည့်မယ်';});
+}
+</script>

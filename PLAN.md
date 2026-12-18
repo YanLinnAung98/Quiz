@@ -1,0 +1,101 @@
+# ရွှေဉာဏ်စမ်း (ShweQuiz) — တည်ဆောက်ရေး Plan
+
+> Repo: https://github.com/YanLinnAung98/Quiz
+> အခြေအနေ: Plan အဆင့် (2026-12-18) — Phase ၁ မစရသေး၊ Yan အတည်ပြုမှ စမည်။
+
+## ၁။ Game အနှစ်ချုပ်
+
+မြန်မာဘာသာ quiz show game — တစ်ယောက်တည်း (Solo)၊ သူငယ်ချင်းနဲ့၊
+Live survival show (၁၀ ယောက်၊ အဖြေဘက်ရွေး၊ မှားရင်ထွက်၊ နောက်ဆုံးကျန်သူနိုင်)၊
+ပြိုင်ပွဲ (tournament) ပါဝင်သည်။ Free plan ဖြင့်သာ လည်ပတ်ရန် ဒီဇိုင်းဆွဲထားသည်
+(`docs/FREE_PLAN.md` ကြည့်ပါ)။
+
+## ၂။ အတည်ပြုပြီးသား ဆုံးဖြတ်ချက်များ (Yan)
+
+- သီးသန့် Quiz game အသစ် (MyanRena ထဲ မထည့်ပါ)၊ design အရင်ပြ
+- Survival mode: server room တစ်ခု၊ ကစားသူ ~၁၀ ယောက်၊ lobby မှာ 2.5D character များ၊
+  ၂ ခု ရွေးချယ်စရာ မေးခွန်း၊ မှန်တဲ့ဘက်ကို ရွှေ့၊ မှားတဲ့ဘက် ထွက်၊ နောက်ဆုံးကျန်သူ နိုင်
+- အစမှာ room တစ်ခုတည်း၊ ကစားသူ များလာမှ room ထပ်တိုး
+- မကစားသူများ Live ကြည့်နိုင်၊ room chat ပါ၊ ကြည့်သူက အဖြေ ခန့်မှန်းကစားနိုင်
+- Host: ပုံစံ ခ (တက်ကြွတဲ့ အမျိုးသမီး host၊ အချိတ်ဝတ်စုံ၊ ပန်း၊ သနပ်ခါး၊ mic ကိုင်)
+  — **လူနာမည် လုံးဝ မထည့်ပါ**
+- Preview က show တစ်ခုလို ဖြစ်ရမည်၊ ဒါပေမယ့် တကယ့် game ထဲမှာ
+  ဖန်တီးနိုင်တဲ့ design သာ ပြရမည် (AI mockup ကို ကတိအဖြစ် မပြပါ)
+- Host ဝင်လာပုံ: Spotlight နဲ့ အလယ်မှာ ပေါ်လာမယ်
+- Character graphic: **Chibi ချစ်စရာပုံစံ** (Host sheet Yan ကြိုက်ပြီး)
+- နောက်ပိုင်း user တွေက ရွေးထားတဲ့ character ကို game ထဲက ပိုက်ဆံ (coin) နဲ့
+  အလှဆင်နိုင်ရမည် (ဝတ်စုံ/ဆံပင်/မျက်မှန်/effect/podium/အောင်ပွဲခံ animation)
+  — အလှအပအတွက်သာ၊ ကစားရာမှာ အသာစီး မပေးပါ
+- တည်ဆောက်မယ့်နေရာ: ဒီ repo (YanLinnAung98/Quiz)
+
+## ၃။ မဆုံးဖြတ်ရသေးတာများ (Yan ဆုံးဖြတ်ရန်)
+
+1. Game နာမည် "ရွှေဉာဏ်စမ်း / ShweQuiz" နဲ့ indigo+gold အရောင် အတည်ပြုမလား
+2. Survival mode နာမည် "ရှင်သန်ဉာဏ်စမ်း" နဲ့ tap-to-walk ထိန်းချုပ်ပုံ
+3. Show အချိန် သတ်မှတ် (ည ၇/၈/၉) လား၊ အမြဲဖွင့်ထားမလား (အကြံပြု: အချိန်သတ်မှတ်)
+4. ကစားသူ ၁၀ မပြည့်ရင် bot ဖြည့်မလား၊ နည်းနည်းနဲ့ စမလား (အကြံပြု: ၆ ယောက်ကစ)
+5. ပွဲထဲ disconnect ဖြစ်ရင် entry fee ပြန်ပေးမလား (အကြံပြု: ပြန်ပေး)
+6. ကစားသူ character ၆ ယောက် sheet သဘောကျလား
+7. Phase ၁ စဆောက်ဖို့ အတည်ပြုချက်
+
+## ၄။ နည်းပညာ အစီအစဉ် (Free plan)
+
+| အပိုင်း | နည်းလမ်း |
+|---|---|
+| Game client | Web/PWA အရင် (GitHub Pages) → နောက်မှ Android APK wrapper |
+| အကောင့်/profile/coin/သူငယ်ချင်း | Firebase (Spark free) — Firestore အနည်းဆုံးသုံး |
+| Live room/chat/ခန့်မှန်း/reaction | Cloudflare Durable Object တစ်ခု (room တစ်ခု)၊ WebSocket broadcast |
+| အဖြေမှန် ဖုံးကွယ်ရေး | Server (Durable Object) က referee — အဖြေကို client ကို ကြိုမပို့ပါ |
+| Solo မေးခွန်း | ဖုန်းထဲ cache၊ offline ကစားနိုင် |
+| Leaderboard | Top-100 snapshot cache |
+
+အသေးစိတ် ချွေတာနည်းများ `docs/FREE_PLAN.md` တွင်ရှိသည်။
+
+## ၅။ အဆင့်လိုက် တည်ဆောက်ရေး (Phase များ)
+
+> စည်းကမ်း: အဆင့်တစ်ခု Yan ဖုန်းမှာ OK မရသေးဘဲ နောက်အဆင့် မစပါ။
+> Design ကို real code နဲ့ ဆွဲ၊ screen တစ်ခု အရင်ဆောက်၊ screenshot နဲ့ design
+> ယှဉ်ပြပြီး အတည်ပြုမှ ကျန်တာ ဆက်ဆောက်မည်။
+
+### Phase ၁ — အခြေခံ game (Solo + profile)
+- Project scaffold (PWA)၊ design template အတိုင်း screen များ
+- Guest အရင် ဝင်ကစား၊ နောက်မှ အကောင့်ချိတ်နိုင်
+- Solo quiz (အမျိုးအစားရွေး၊ အဖြေရှင်းလင်းချက်၊ report ခလုတ်)
+- Character ရွေးချယ်မှု (chibi ၆ ယောက်) + profile
+- နေ့စဉ်ဆု/တာဝန်၊ coin စနစ် (local အရင်)
+- မေးခွန်းဘဏ် အခြေခံ + admin ထည့်သွင်းပုံ
+- **စစ်ဆေးချက်:** Yan ဖုန်းမှာ template နဲ့ တူညီမှု၊ Solo အပြည့်ကစားနိုင်
+
+### Phase ၂ — Live survival show
+- Cloudflare Durable Object room (referee + chat + ခန့်မှန်း + reaction)
+- တန်းစီစနစ်၊ ready check၊ lobby stage preview (spotlight host ဝင်လာပုံ)
+- Survival ပွဲ (ဘက်ရွေး၊ ထွက်၊ champion၊ ဆု)
+- ကြည့်သူ mode (chat/ခန့်မှန်း — ကစားသူက lock ပြီးမှ မြင်ရ)
+- **စစ်ဆေးချက်:** သူငယ်ချင်း ~၁၀ ယောက်နဲ့ တကယ့်ပွဲ စမ်းကစား
+
+### Phase ၃ — သူငယ်ချင်း + ပြိုင်ပွဲ + ဆိုင်
+- သူငယ်ချင်း ရှာ/ထည့်၊ async challenge အရင်၊ နောက် live 1v1
+- နေ့စဉ်/အပတ်စဉ် async ပြိုင်ပွဲ၊ ၁၆ ယောက် live knockout
+- ဆိုင်: coin ထုပ် (KBZPay/WavePay + admin အတည်ပြု)၊ အကူအညီကတ် (Solo သာ)
+- Character အလှဆင်ပစ္စည်းများ (စမ်းဝတ်ကြည့်၊ အိတ်ထဲသိမ်း၊ lobby/live/result မှာပေါ်)
+- Leaderboard
+- **စစ်ဆေးချက်:** Yan ဖုန်းစစ် + ငွေပေးချေမှု စမ်းသပ်
+
+### Phase ၄ — ထုတ်ဝေရေး ပြင်ဆင်မှု
+- မေးခွန်း ၁,၀၀၀+ စစ်ဆေးပြီး ဖြည့်တင်း
+- Room ထပ်တိုးစနစ် (ကြည့်သူ ~၈၀ ကျော်/တန်းစီ ၅ မိနစ်ကျော်ရင်)
+- Android APK wrapper၊ စွမ်းဆောင်ရည်/အပူ/ဘက်ထရီ စစ်
+
+## ၆။ Character / Motion စံနှုန်း
+
+- Chibi ပုံစံ၊ Host sheet နဲ့ ကစားသူ ၆ ယောက် sheet က အခြေခံ reference
+- Real build မှာ frame-animation sprite သုံးမည် (CSS placeholder မဟုတ်)
+- Motion: တစ်စက္ကန့် ၁၂ ပုံဆွဲ အခြေခံ (on twos)၊ အမြန်လှုပ်ရှားမှု 24fps၊
+  idle ၁၂–၁၆ frame၊ walk ၁၂/cycle၊ PNG-transform/slide လုံးဝ မသုံးပါ
+
+## ၇။ လက်ရှိ ဖိုင်များ
+
+- `design/template.html` — ၁၃ screen template (real code)
+- `design/preview-sequence.html` — Live show preview sequence demo
+- `docs/FREE_PLAN.md` — Free plan ချွေတာရေး အစီအစဉ်
+- `questions/starter-questions.md` — စတင်မေးခွန်း ၃၆ ခု (draft၊ စစ်ဆေးရန်လို)

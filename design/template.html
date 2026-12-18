@@ -1,0 +1,459 @@
+<style>
+*{box-sizing:border-box;font-family:system-ui,-apple-system,'Segoe UI',sans-serif}
+.tpl{max-width:430px;margin:0 auto;padding:4px 2px}
+.tabs{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin-bottom:10px}
+.tabs button{border:1.5px solid var(--hatch-widget-border);background:var(--hatch-widget-surface);color:var(--hatch-widget-text);border-radius:999px;padding:7px 13px;font-size:12.5px;font-weight:700;cursor:pointer}
+.tabs button.on{background:linear-gradient(180deg,#ffd982,#e8a83c);color:#3a2403;border-color:#e8a83c}
+.phone{width:min(380px,100%);height:660px;margin:0 auto;border-radius:34px;overflow:hidden;position:relative;color:#fff;background:radial-gradient(120% 55% at 50% -10%,#3b2d7a 0%,#1b1748 48%,#0d0b2e 100%);box-shadow:0 18px 44px rgba(0,0,0,.45),inset 0 0 0 2px rgba(255,215,130,.25)}
+.spot{position:absolute;top:-40px;width:150px;height:330px;background:linear-gradient(rgba(255,220,140,.18),transparent 75%);clip-path:polygon(42% 0,58% 0,100% 100%,0 100%);pointer-events:none}
+.spot.l{left:-20px;transform:rotate(14deg)}.spot.r{right:-20px;transform:rotate(-14deg)}
+.screen{position:absolute;inset:0;padding:19px 17px 82px;display:none;flex-direction:column;overflow:hidden}
+.screen.on{display:flex}
+.top{display:flex;align-items:center;gap:10px}
+.avatar{width:44px;height:44px;border-radius:50%;background:linear-gradient(135deg,#f6c453,#e08a2e);display:flex;align-items:center;justify-content:center;font-weight:800;color:#3a2403;font-size:18px;border:2px solid #ffe1a0;flex:none}
+.pname{font-weight:700;font-size:15px}.psub{font-size:11.5px;color:#c9c3f2}
+.pill{margin-left:auto;background:rgba(255,255,255,.10);border:1px solid rgba(255,215,130,.45);border-radius:999px;padding:5px 12px;font-size:13px;font-weight:700;color:#ffd982;white-space:nowrap}
+.logo{text-align:center;margin:13px 0 2px}
+.logo .t1{font-size:12px;letter-spacing:3px;color:#9fe8dd;font-weight:700}
+.logo .t2{font-size:33px;font-weight:900;line-height:1.15;background:linear-gradient(180deg,#fff3cf,#f6c453 60%,#c47f1d);-webkit-background-clip:text;background-clip:text;color:transparent}
+.logo .t3{font-size:12px;color:#c9c3f2}
+.mode{display:flex;align-items:center;gap:12px;width:100%;text-align:left;border:none;cursor:pointer;color:#fff;border-radius:19px;padding:13px 15px;margin-top:10px;box-shadow:0 8px 20px rgba(0,0,0,.35)}
+.mode .ic{width:44px;height:44px;border-radius:14px;background:rgba(255,255,255,.18);display:flex;align-items:center;justify-content:center;flex:none}
+.mode h3{margin:0;font-size:16.5px}.mode p{margin:2px 0 0;font-size:11.5px;opacity:.88}
+.mode .go{margin-left:auto;font-size:20px}
+.m1{background:linear-gradient(120deg,#0e9f8a,#0b6e7d)}.m2{background:linear-gradient(120deg,#7b3fe4,#4a2bb5)}.m3{background:linear-gradient(120deg,#e08a2e,#b53a5e)}.m4{background:linear-gradient(120deg,#b53a5e,#5e2bb5)}
+.banner{margin-top:12px;border-radius:17px;padding:12px 14px;background:rgba(255,255,255,.07);border:1px solid rgba(255,215,130,.4);display:flex;align-items:center;gap:10px}
+.banner b{color:#ffd982;font-size:14px}.banner span{display:block;font-size:11.5px;color:#c9c3f2;margin-top:1px}
+.banner button{margin-left:auto;background:linear-gradient(180deg,#ffd982,#e8a83c);border:none;color:#3a2403;font-weight:800;border-radius:11px;padding:8px 14px;cursor:pointer;font-size:12.5px;flex:none}
+.sec{margin:14px 2px 8px;font-size:12.5px;font-weight:700;color:#e8e4ff}
+.cats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.cat{background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.13);border-radius:14px;padding:10px 3px;text-align:center;font-size:12px;font-weight:600;cursor:pointer;color:#fff}
+.cat.sel{border-color:#ffd982;background:rgba(246,196,83,.16)}
+.cat svg{display:block;margin:0 auto 4px}
+.nav{position:absolute;left:13px;right:13px;bottom:13px;height:58px;border-radius:19px;background:rgba(16,13,46,.9);border:1px solid rgba(255,255,255,.14);display:flex;z-index:5}
+.nav button{flex:1;background:none;border:none;color:#a49fd6;font-size:10.5px;font-weight:700;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px}
+.nav button.on{color:#ffd982}
+h1.pg{font-size:21px;margin:2px 0 2px}.sub{font-size:12.5px;color:#c9c3f2;margin:0 0 12px}
+.chips{display:flex;gap:8px}
+.chips button{flex:1;border:1.5px solid rgba(255,255,255,.22);background:rgba(255,255,255,.07);color:#fff;border-radius:13px;padding:11px 2px;font-size:13.5px;font-weight:800;cursor:pointer}
+.chips button.sel{background:linear-gradient(180deg,#ffd982,#e8a83c);color:#3a2403;border-color:#e8a83c}
+.bigbtn{width:100%;margin-top:auto;background:linear-gradient(120deg,#0e9f8a,#0b6e7d);border:none;color:#fff;font-size:16.5px;font-weight:900;border-radius:17px;padding:16px;cursor:pointer;box-shadow:0 10px 22px rgba(0,0,0,.4)}
+.bigbtn.gold{background:linear-gradient(180deg,#ffd982,#e8a83c);color:#3a2403}
+.bigbtn.pink{background:linear-gradient(120deg,#e08a2e,#b53a5e)}
+.row{display:flex;align-items:center;gap:11px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.10);border-radius:15px;padding:10px 12px;margin-top:9px}
+.row .av{width:39px;height:39px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:800;flex:none;position:relative}
+.dot{position:absolute;right:-1px;bottom:-1px;width:11px;height:11px;border-radius:50%;background:#2ee59d;border:2px solid #171240}
+.row b{font-size:13.5px;display:block}.row span{font-size:11.5px;color:#c9c3f2}
+.row .act{margin-left:auto;background:linear-gradient(120deg,#7b3fe4,#4a2bb5);border:none;color:#fff;font-weight:800;border-radius:11px;padding:8px 13px;cursor:pointer;font-size:12px;flex:none}
+.row .sc{margin-left:auto;font-weight:800;color:#ffd982;font-size:13.5px}
+.row.me{background:rgba(246,196,83,.15);border-color:rgba(246,196,83,.55)}
+.search{display:flex;gap:8px}
+.search input{flex:1;min-width:0;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.18);border-radius:14px;padding:12px 14px;color:#fff;font-size:14px;outline:none}
+.search input::placeholder{color:#8f8ac4}
+.search button{background:linear-gradient(180deg,#ffd982,#e8a83c);border:none;color:#3a2403;font-weight:800;border-radius:14px;padding:0 16px;cursor:pointer}
+.roomcode{margin-top:12px;border:1.5px dashed rgba(159,232,221,.55);border-radius:15px;padding:11px;text-align:center;background:rgba(14,159,138,.10)}
+.roomcode b{font-size:20px;letter-spacing:4px;color:#9fe8dd}.roomcode span{display:block;font-size:11.5px;color:#c9c3f2;margin-top:2px}
+.qhead{display:flex;align-items:center;gap:9px}
+.vs{flex:1;display:flex;align-items:center;gap:8px;background:rgba(255,255,255,.07);border-radius:14px;padding:7px 10px;min-width:0}
+.vs .av{width:31px;height:31px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:12.5px;flex:none}
+.vs b{font-size:12px;display:block;white-space:nowrap}.vs span{font-size:10.5px;color:#ffd982;font-weight:700}
+.timer{margin:14px auto 2px;width:70px;height:70px;border-radius:50%;background:conic-gradient(#f6c453 72%,rgba(255,255,255,.12) 0);display:flex;align-items:center;justify-content:center}
+.timer i{width:57px;height:57px;border-radius:50%;background:#171240;display:flex;align-items:center;justify-content:center;font-style:normal;font-size:23px;font-weight:900}
+.qmeta{text-align:center;font-size:11.5px;color:#c9c3f2;margin-top:5px}
+.qcard{margin-top:11px;background:linear-gradient(160deg,rgba(255,255,255,.13),rgba(255,255,255,.05));border:1px solid rgba(255,215,130,.4);border-radius:21px;padding:17px;text-align:center}
+.qcard .cat2{font-size:11px;color:#9fe8dd;font-weight:700;letter-spacing:1px}
+.qcard h2{margin:7px 0 0;font-size:19px;line-height:1.5;font-weight:800}
+.ans{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:13px}
+.ans button{border:1.5px solid rgba(255,255,255,.22);background:rgba(255,255,255,.08);color:#fff;border-radius:15px;padding:14px 9px;font-size:14.5px;font-weight:700;cursor:pointer;display:flex;gap:8px;align-items:center;text-align:left}
+.ans button .k{width:23px;height:23px;border-radius:7px;background:rgba(255,255,255,.16);display:flex;align-items:center;justify-content:center;font-size:11.5px;flex:none}
+.ans button.right{background:#0e9f6e;border-color:#5eeab8}.ans button.wrong{background:#c0394e;border-color:#ff8fa3}
+.life{display:flex;gap:8px;margin-top:12px}
+.life button{flex:1;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.16);color:#ffe1a0;border-radius:12px;padding:9px 2px;font-size:11.5px;font-weight:700;cursor:pointer}
+.stage{position:relative;margin-top:11px;border-radius:22px;overflow:hidden;border:1.5px solid rgba(255,215,130,.45);background:radial-gradient(120% 80% at 50% -10%,#4a3596,#1b1748 55%,#0d0b2e);padding:16px 18px 0}
+.beam{position:absolute;top:0;width:120px;height:320px;background:linear-gradient(rgba(255,224,150,.20),transparent 78%);clip-path:polygon(45% 0,55% 0,100% 100%,0 100%);z-index:1;pointer-events:none}
+.beam.l{left:4%;transform:rotate(12deg)}.beam.r{right:4%;transform:rotate(-12deg)}
+.sign{text-align:center;position:relative;z-index:3;margin:2px auto 0;max-width:270px;border:2px solid rgba(255,215,130,.65);border-radius:999px;padding:9px 14px 8px;background:rgba(13,11,46,.55)}
+.sign b{font-size:23px;font-weight:900;letter-spacing:.5px;color:#ffe9b0;text-shadow:0 0 14px rgba(246,196,83,.85),0 2px 0 #8a5a1d}
+.sign span{display:block;font-size:10.5px;font-weight:800;letter-spacing:3px;color:#9fe8dd;margin-top:2px}
+.hostrow{display:flex;align-items:flex-end;justify-content:center;gap:10px;position:relative;z-index:3;margin-top:9px}
+.hostrow .speech{margin:0;max-width:205px;font-size:12px}
+.podiums{display:grid;grid-template-columns:repeat(5,1fr);gap:7px;position:relative;z-index:3;margin-top:11px}
+.podiums.back{padding:0 13px;margin-top:12px}
+.podiums.back .pod{transform:scale(.88);opacity:.94}
+.pod{text-align:center}
+.pod .fig{width:34px;margin:0 auto;filter:drop-shadow(0 3px 3px rgba(0,0,0,.5))}
+.pod .hd{width:19px;height:19px;border-radius:50%;background:#f2c79b;margin:0 auto;border:2px solid rgba(0,0,0,.18);position:relative;z-index:2}
+.pod .hd:before{content:"";position:absolute;left:-2px;right:-2px;top:-4px;height:8px;border-radius:8px 8px 3px 3px;background:#2b2118}
+.pod .bd{width:27px;height:25px;border-radius:10px 10px 5px 5px;margin:-3px auto 0}
+.pod .desk{margin-top:-2px;background:linear-gradient(180deg,#3a2d7d,#241b5e);border:1.5px solid rgba(255,215,130,.55);border-radius:8px 8px 4px 4px;padding:3px 1px 4px;position:relative}
+.pod .num{position:absolute;top:-8px;left:50%;margin-left:-8px;width:16px;height:16px;border-radius:50%;background:#f6c453;color:#3a2a05;font-size:10px;font-weight:900;display:flex;align-items:center;justify-content:center;border:1.5px solid #fff2cf}
+.pod .nm{display:block;font-size:9.5px;font-weight:800;white-space:nowrap;overflow:hidden;margin-top:5px}
+.pod .ready{display:block;font-size:8.5px;font-weight:800;color:#5eeab8;margin-top:1px}
+.pod.empty{opacity:.45}.pod.empty .ready{color:#ffd982}
+.pod.me .desk{border-color:#ffd982;background:linear-gradient(180deg,#6e5410,#4a3808);box-shadow:0 0 12px rgba(246,196,83,.55)}
+.floor{height:16px;margin:9px -18px 0;background:linear-gradient(180deg,rgba(246,196,83,.35),rgba(20,14,60,.9));border-top:2px solid rgba(255,217,130,.7);position:relative;z-index:2}
+.count{text-align:center;background:rgba(255,255,255,.07);border:1px solid rgba(255,215,130,.4);border-radius:16px;padding:12px;margin-top:13px;font-size:12.5px}
+.count b{color:#ffd982;font-size:20px;letter-spacing:1px}
+.arena{position:relative;height:205px;margin-top:4px;border-radius:19px;overflow:hidden;border:1.5px solid rgba(255,215,130,.5);flex:none;box-shadow:inset 0 0 0 3px rgba(20,14,60,.55)}
+.arena:before{content:"";position:absolute;top:0;left:0;right:0;height:14px;z-index:6;background:radial-gradient(circle at 10px 7px,#ffd982 3px,transparent 4px) 0 0/26px 14px repeat-x,linear-gradient(180deg,rgba(94,18,48,.9),transparent)}
+.zone{position:absolute;top:0;bottom:0;width:50%}
+.zone.L{left:0;background:linear-gradient(165deg,rgba(14,159,138,.6),rgba(11,80,100,.45))}
+.zone.R{right:0;background:linear-gradient(195deg,rgba(181,58,94,.6),rgba(80,40,140,.45))}
+.zone .zlab{position:absolute;top:9px;left:6px;right:6px;text-align:center}
+.zone .zlab b{background:rgba(10,8,36,.72);border:1.5px solid rgba(255,255,255,.4);border-radius:11px;padding:5px 11px;font-size:13px}
+.mid{position:absolute;left:50%;top:0;bottom:0;width:3px;margin-left:-1.5px;background:repeating-linear-gradient(180deg,#ffd982 0 10px,transparent 10px 19px);opacity:.85}
+.p{position:absolute;width:34px;margin-left:-17px;text-align:center;filter:drop-shadow(0 4px 3px rgba(0,0,0,.45))}
+.p .hd{width:15px;height:15px;border-radius:50%;background:#f2c79b;margin:0 auto;border:2px solid rgba(0,0,0,.18);position:relative;z-index:2}
+.p .hd:before{content:"";position:absolute;left:-2px;right:-2px;top:-3px;height:7px;border-radius:7px 7px 3px 3px;background:#2b2118}
+.p .bd{width:22px;height:20px;border-radius:9px 9px 6px 6px;margin:-2px auto 0}
+.p .nm{font-size:8.5px;font-weight:800;background:rgba(10,8,36,.75);border-radius:6px;padding:1px 4px;display:inline-block;margin-top:1px;white-space:nowrap}
+.live{background:#e23a5a;border-radius:8px;padding:3px 9px;font-size:11px;font-weight:900;letter-spacing:1px}
+.poll{display:flex;height:21px;border-radius:9px;overflow:hidden;margin-top:8px;font-size:11px;font-weight:900}
+.poll .pl{background:linear-gradient(90deg,#0e9f8a,#0b6e7d);display:flex;align-items:center;padding-left:9px}
+.poll .pr{background:linear-gradient(90deg,#7b3fe4,#b53a5e);display:flex;align-items:center;justify-content:flex-end;padding-right:9px}
+.chatbox{margin-top:11px;background:rgba(10,8,36,.55);border:1px solid rgba(255,255,255,.12);border-radius:16px;padding:11px 13px;font-size:12.5px;line-height:1.65}
+.chatbox b{color:#ffd982}.chatbox .sys{color:#9fe8dd;font-weight:700}
+.podium{display:flex;align-items:flex-end;justify-content:center;gap:10px;margin-top:8px}
+.pod{text-align:center;width:84px}
+.pod .av{width:50px;height:50px;border-radius:50%;margin:0 auto;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:17px;border:2.5px solid}
+.pod b{display:block;font-size:12px;margin-top:5px}.pod span{font-size:11px;color:#ffd982;font-weight:700}
+.pod .base{margin-top:6px;border-radius:11px 11px 0 0;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:18px}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px}
+.stat{background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.12);border-radius:15px;padding:11px 4px;text-align:center}
+.stat b{font-size:17px;color:#ffd982;display:block}.stat span{font-size:10.5px;color:#c9c3f2}
+.chars{display:grid;grid-template-columns:repeat(3,1fr);gap:9px}
+.charcard{background:rgba(255,255,255,.06);border:1.5px solid rgba(255,255,255,.13);border-radius:16px;padding:12px 4px 9px;text-align:center;cursor:pointer;color:#fff}
+.charcard.sel{border-color:#ffd982;background:rgba(246,196,83,.14)}
+.charcard .fig{width:36px;margin:0 auto}
+.charcard .hd{width:21px;height:21px;border-radius:50%;background:#f2c79b;margin:0 auto;border:2px solid rgba(0,0,0,.18);position:relative;z-index:2}
+.charcard .hd:before{content:"";position:absolute;left:-2px;right:-2px;top:-4px;height:9px;border-radius:9px 9px 3px 3px;background:#2b2118}
+.charcard .bd{width:31px;height:29px;border-radius:12px 12px 7px 7px;margin:-3px auto 0}
+.charcard b{display:block;font-size:11.5px;margin-top:6px}.charcard span{font-size:10.5px;color:#ffd982;font-weight:700}
+.tokens{max-width:430px;margin:12px auto 0;display:flex;flex-wrap:wrap;gap:7px;justify-content:center;align-items:center}
+.sw{width:30px;height:30px;border-radius:9px;border:1px solid var(--hatch-widget-border)}
+.tokens span{font-size:11px;color:var(--hatch-widget-muted);font-weight:600}
+.field{margin-top:11px}
+.field label{font-size:12px;font-weight:700;color:#c9c3f2;display:block;margin-bottom:6px}
+.field input{width:100%;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.18);border-radius:14px;padding:13px 14px;color:#fff;font-size:14.5px;outline:none}
+.field input::placeholder{color:#8f8ac4}
+.orline{display:flex;align-items:center;gap:10px;margin:16px 0 4px;color:#8f8ac4;font-size:11.5px}
+.orline:before,.orline:after{content:"";flex:1;height:1px;background:rgba(255,255,255,.16)}
+.guestbtn{width:100%;margin-top:11px;background:rgba(255,255,255,.08);border:1.5px solid rgba(255,255,255,.25);color:#fff;font-size:15px;font-weight:800;border-radius:16px;padding:14px;cursor:pointer}
+.trophy{width:92px;height:92px;margin:14px auto 4px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff3cf,#f6c453 55%,#c47f1d);display:flex;align-items:center;justify-content:center;box-shadow:0 14px 30px rgba(246,196,83,.35)}
+.winname{text-align:center;font-size:23px;font-weight:900;margin-top:8px}
+.winsub{text-align:center;font-size:12.5px;color:#c9c3f2;margin-top:2px}
+.rewards{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;margin-top:6px}
+.rday{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.13);border-radius:12px;padding:9px 1px;text-align:center;font-size:10px;color:#c9c3f2}
+.rday b{display:block;font-size:12.5px;color:#ffd982;margin-top:2px}
+.rday.done{background:rgba(14,159,110,.22);border-color:#2ee59d;color:#b8f5dc}
+.rday.today{border-color:#ffd982;background:rgba(246,196,83,.18);color:#ffe1a0}
+.mission .bar{height:7px;border-radius:99px;background:rgba(255,255,255,.14);margin-top:7px;overflow:hidden}
+.mission .bar i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#0e9f8a,#2ee59d)}
+.shopgrid{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:6px}
+.shopitem{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.13);border-radius:16px;padding:13px 10px;text-align:center}
+.shopitem .amt{font-size:19px;font-weight:900;color:#ffd982}
+.shopitem .lbl{font-size:11.5px;color:#c9c3f2;margin:2px 0 9px}
+.shopitem button{background:linear-gradient(180deg,#ffd982,#e8a83c);border:none;color:#3a2403;font-weight:900;border-radius:11px;padding:8px 16px;cursor:pointer;font-size:12.5px}
+.shopitem.hot{border-color:#ffd982;background:rgba(246,196,83,.13)}
+.hero{margin-top:12px;border-radius:22px;padding:15px;background:linear-gradient(140deg,rgba(181,58,94,.55),rgba(94,43,181,.55));border:1.5px solid rgba(255,215,130,.55);box-shadow:0 14px 30px rgba(0,0,0,.4)}
+.hero .hrow{display:flex;gap:12px;align-items:center}
+.host{width:64px;flex:none;text-align:center}
+.host .fig{width:52px;margin:0 auto;position:relative}
+.host .hd{width:30px;height:30px;border-radius:50%;background:#f2c79b;margin:0 auto;border:2px solid rgba(0,0,0,.18);position:relative;z-index:2}
+.host .hd:before{content:"";position:absolute;left:-4px;right:-4px;top:-7px;height:15px;border-radius:15px 15px 5px 5px;background:#2b2118}
+.host .bun{position:absolute;right:-3px;top:-10px;width:15px;height:15px;border-radius:50%;background:#2b2118;z-index:3}
+.host .flower{position:absolute;right:5px;top:-9px;width:11px;height:11px;border-radius:50%;background:#ff8fa3;border:2.5px solid #ffd982;z-index:4}
+.host .eye{position:absolute;top:14px;width:4px;height:6px;border-radius:50%;background:#26224f}
+.host .eye.l{left:8px}.host .eye.r{right:8px}
+.host .thanaka{position:absolute;top:17px;width:8px;height:8px;border-radius:50%;background:rgba(246,222,170,.95)}
+.host .thanaka.l{left:3px}.host .thanaka.r{right:3px}
+.host .mouth{position:absolute;left:50%;bottom:5px;width:11px;height:6px;margin-left:-5.5px;border-bottom:2.5px solid #a85a3a;border-radius:50%}
+.host .bd{width:46px;height:42px;border-radius:16px 16px 9px 9px;margin:-4px auto 0;background:linear-gradient(160deg,#e05a8a,#b53a5e);border:1.5px solid rgba(255,225,160,.7);position:relative}
+.host .bd:before{content:"";position:absolute;left:6px;right:6px;top:9px;height:7px;border-radius:5px;background:repeating-linear-gradient(90deg,#ffd982 0 6px,#0e9f8a 6px 12px)}
+.host .mic{position:absolute;right:-7px;top:26px;width:9px;height:22px;border-radius:5px;background:#26224f;transform:rotate(24deg)}
+.host .mic:before{content:"";position:absolute;left:-4px;top:-11px;width:16px;height:16px;border-radius:50%;background:#3a3670;border:2px solid #ffd982}
+.host .hn{font-size:10px;font-weight:800;color:#ffe1a0;display:block;margin-top:4px}
+.speech{flex:1;background:rgba(10,8,36,.55);border:1px solid rgba(255,255,255,.2);border-radius:15px;padding:10px 12px;font-size:12.5px;line-height:1.55}
+.speech b{color:#ffd982}
+.hero .hbtns{display:flex;gap:8px;margin-top:12px}
+.hero .hbtns button{flex:1;border:none;border-radius:13px;padding:12px 4px;font-size:13.5px;font-weight:900;cursor:pointer}
+.hero .join{background:linear-gradient(180deg,#ffd982,#e8a83c);color:#3a2403}
+.hero .watchb{background:rgba(255,255,255,.14);color:#fff;border:1.5px solid rgba(255,255,255,.35)!important}
+.showtime{display:flex;gap:7px;margin-top:10px}
+.showtime span{flex:1;text-align:center;background:rgba(10,8,36,.45);border:1px solid rgba(255,255,255,.18);border-radius:11px;padding:7px 2px;font-size:11.5px;font-weight:700}
+.showtime span.next{border-color:#ffd982;color:#ffe1a0}
+.explain{display:none;margin-top:11px;background:rgba(14,159,110,.16);border:1px solid rgba(46,229,157,.5);border-radius:14px;padding:10px 13px;font-size:12.5px;line-height:1.55;text-align:left}
+.explain b{color:#5eeab8}
+.explain button{float:right;background:none;border:none;color:#c9c3f2;font-size:11px;font-weight:700;cursor:pointer;text-decoration:underline}
+.streak{display:flex;gap:8px;margin-top:10px}
+.streak div{flex:1;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.14);border-radius:13px;padding:8px 4px;text-align:center;font-size:11px;color:#c9c3f2}
+.streak b{display:block;font-size:15px;color:#ffd982}
+.fair{margin-top:12px;background:rgba(14,159,138,.14);border:1px solid rgba(94,234,184,.45);border-radius:14px;padding:10px 13px;font-size:12px;line-height:1.55}
+.fair b{color:#5eeab8}
+</style>
+<div class="tpl">
+<div class="tabs" id="tabs">
+<button class="on" data-s="home" onclick="go('home')">ပင်မ</button>
+<button data-s="solo" onclick="go('solo')">Solo ရွေးချယ်</button>
+<button data-s="quiz" onclick="go('quiz')">မေးခွန်း VS</button>
+<button data-s="lobby" onclick="go('lobby')">ရှင်သန်ရေး Lobby</button>
+<button data-s="live" onclick="go('live')">Live ကြည့်</button>
+<button data-s="friends" onclick="go('friends')">သူငယ်ချင်း</button>
+<button data-s="tour" onclick="go('tour')">ပြိုင်ပွဲ</button>
+<button data-s="profile" onclick="go('profile')">ပရိုဖိုင်</button>
+<button data-s="login" onclick="go('login')">ဝင်ရောက်ရန်</button>
+<button data-s="result" onclick="go('result')">ရလဒ်</button>
+<button data-s="shop" onclick="go('shop')">ဆိုင်</button>
+<button data-s="daily" onclick="go('daily')">နေ့စဉ်ဆု</button>
+<button data-s="board" onclick="go('board')">အဆင့်ဇယား</button>
+</div>
+<div class="phone">
+<div class="spot l"></div><div class="spot r"></div>
+
+<section class="screen on" id="s-home">
+<div class="top"><div class="avatar">Y</div><div><div class="pname">Yan</div><div class="psub">အဆင့် ၁၂ · ရွှေတန်း</div></div><div class="pill">◉ ၂,၄၅၀</div></div>
+<div class="logo"><div class="t1">SHWE QUIZ</div><div class="t2">ရွှေဉာဏ်စမ်း</div><div class="t3">မြန်မြန်ဖြေ · မှန်မှန်ဖြေ · ချန်ပီယံဖြစ်</div></div>
+<div class="hero">
+<div class="hrow">
+<div class="host"><div class="fig"><div class="hd"><span class="bun"></span><span class="flower"></span><span class="eye l"></span><span class="eye r"></span><span class="thanaka l"></span><span class="thanaka r"></span><span class="mouth"></span></div><div class="bd"></div><div class="mic"></div></div></div>
+<div class="speech"><b>ရှင်သန်ဉာဏ်စမ်း LIVE</b><br>ဒီည ၈ နာရီ ပွဲစပါမယ်။ ကစားသူ ၁၀ ယောက်၊ နောက်ဆုံးကျန်သူ ဆု ◉ ၅,၀၀၀ ရမယ်။ တန်းစီထားလိုက်ပါ။</div>
+</div>
+<div class="showtime"><span>ည ၇ နာရီ</span><span class="next">ည ၈ နာရီ · နောက်ပွဲ</span><span>ည ၉ နာရီ</span></div>
+<div class="hbtns"><button class="join" onclick="go('lobby')">တန်းစီဝင်မယ်</button><button class="watchb" onclick="go('live')">Live ကြည့်မယ် · ၈၆</button></div>
+</div>
+<button class="mode m1" onclick="go('solo')"><span class="ic"><svg width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-6 8-6s8 2 8 6"/></svg></span><span><h3>တစ်ယောက်တည်း</h3><p>အမျိုးအစားရွေး · မေးခွန်း ၁၀ ခု</p></span><span class="go">›</span></button>
+<button class="mode m2" onclick="go('friends')"><span class="ic"><svg width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.5 3-5 6.5-5s6.5 1.5 6.5 5M16 5.5a3.5 3.5 0 0 1 0 6"/></svg></span><span><h3>သူငယ်ချင်းနဲ့ ပြိုင်</h3><p>ရှာဖွေ · စိန်ခေါ် · အခန်းဖွင့်</p></span><span class="go">›</span></button>
+<button class="mode m3" onclick="go('tour')"><span class="ic"><svg width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><path d="M7 4h10v5a5 5 0 0 1-10 0V4zM7 5H4a3 3 0 0 0 3 4M17 5h3a3 3 0 0 1-3 4M12 14v3M8.5 21h7"/></svg></span><span><h3>ပြိုင်ပွဲကြီး</h3><p>အပတ်စဉ် · ဆုကြီး ၁၀,၀၀၀</p></span><span class="go">›</span></button>
+<div class="banner"><div><b>နေ့စဉ်စိန်ခေါ်မှု</b><span>ဒီနေ့ မေးခွန်း ၅ ခု · ဆု ၅၀၀</span></div><button onclick="go('quiz')">စမယ်</button></div>
+<div class="sec">အမျိုးအစားများ</div>
+<div class="cats">
+<button class="cat" onclick="go('solo')">မြန်မာ့သမိုင်း</button><button class="cat" onclick="go('solo')">ရုပ်ရှင်/ဂီတ</button><button class="cat" onclick="go('solo')">အားကစား</button>
+<button class="cat" onclick="go('solo')">သိပ္ပံ</button><button class="cat" onclick="go('solo')">အင်္ဂလိပ်စာ</button><button class="cat" onclick="go('solo')">ဗဟုသုတ</button>
+</div>
+</section>
+
+<section class="screen" id="s-solo">
+<h1 class="pg">တစ်ယောက်တည်း ကစားမယ်</h1><p class="sub">အမျိုးအစားနဲ့ ခက်ခဲမှုအဆင့် ရွေးပါ</p>
+<div class="sec" style="margin-top:2px">အမျိုးအစား</div>
+<div class="cats" id="solocats">
+<button class="cat sel" onclick="sel(this)">မြန်မာ့သမိုင်း</button><button class="cat" onclick="sel(this)">ရုပ်ရှင်/ဂီတ</button><button class="cat" onclick="sel(this)">အားကစား</button>
+<button class="cat" onclick="sel(this)">သိပ္ပံ</button><button class="cat" onclick="sel(this)">အင်္ဂလိပ်စာ</button><button class="cat" onclick="sel(this)">ဗဟုသုတ</button>
+</div>
+<div class="sec">ခက်ခဲမှုအဆင့်</div>
+<div class="chips" id="diff"><button onclick="sel(this)">လွယ်</button><button class="sel" onclick="sel(this)">အလယ်အလတ်</button><button onclick="sel(this)">ခက်</button></div>
+<div class="sec">မေးခွန်းအရေအတွက်</div>
+<div class="chips" id="qnum"><button onclick="sel(this)">၅ ခု</button><button class="sel" onclick="sel(this)">၁၀ ခု</button><button onclick="sel(this)">၂၀ ခု</button></div>
+<div class="banner"><div><b>အကောင်းဆုံး မှတ်တမ်း</b><span>မြန်မာ့သမိုင်း · ၉/၁၀ မှန် · ၃,၈၅၀ မှတ်</span></div></div>
+<button class="bigbtn" onclick="go('quiz')">ကစားမယ် စတင်ပါ</button>
+</section>
+
+<section class="screen" id="s-quiz">
+<div class="qhead">
+<div class="vs"><span class="av" style="background:linear-gradient(135deg,#f6c453,#e08a2e);color:#3a2403">Y</span><span><b>Yan</b><span>၁,၂၅၀ မှတ်</span></span></div>
+<div style="font-weight:900;color:#9fe8dd">VS</div>
+<div class="vs"><span class="av" style="background:linear-gradient(135deg,#7b3fe4,#4a2bb5)">M</span><span><b>May Thazin</b><span>၁,၁၀၀ မှတ်</span></span></div>
+</div>
+<div class="timer"><i>11</i></div>
+<div class="qmeta">မေးခွန်း ၃ / ၁၀ · မြန်မြန်ဖြေရင် အမှတ်ပိုရမယ်</div>
+<div class="qcard"><div class="cat2">မြန်မာ့သမိုင်း</div><h2>ပုဂံခေတ်ကို စတင်တည်ထောင်ခဲ့သော မင်းမှာ မည်သူနည်း။</h2></div>
+<div class="ans" id="ans">
+<button onclick="pick(this,false)"><span class="k">က</span>ကျန်စစ်သား</button>
+<button onclick="pick(this,true)"><span class="k">ခ</span>အနော်ရထာ</button>
+<button onclick="pick(this,false)"><span class="k">ဂ</span>အလောင်းစည်သူ</button>
+<button onclick="pick(this,false)"><span class="k">ဃ</span>နရပတိစည်သူ</button>
+</div>
+<div id="fb" style="text-align:center;margin-top:11px;font-size:13.5px;font-weight:800;min-height:19px;color:#5eeab8">အဖြေတစ်ခုကို နှိပ်ကြည့်ပါ</div>
+<div class="explain" id="explain"><button onclick="this.textContent='ပို့ပြီးပါပြီ'">မေးခွန်းမှား report</button><b>ရှင်းပြချက်</b> · အနော်ရထာမင်းသည် ၁၀၄၄ ခုနှစ်တွင် ပုဂံထီးနန်းကို ဆက်ခံ၍ မြန်မာနိုင်ငံကို ပထမဆုံး စုစည်းတည်ထောင်ခဲ့သည်။</div>
+<div class="life"><button>၅၀ : ၅၀</button><button>အချိန်တိုး +၅</button><button>ပရိသတ်မေး</button></div>
+</section>
+
+<section class="screen" id="s-lobby">
+<div class="top"><span class="live">LIVE</span><div><div class="pname">ရှင်သန်ဉာဏ်စမ်း</div><div class="psub">စင်မြင့်အစမ်းကြည့် · ဆု ◉ ၅,၀၀၀</div></div><div class="pill">ကြည့်သူ ၈၆</div></div>
+<div class="stage"><div class="beam l"></div><div class="beam r"></div>
+<div class="sign"><b>ရှင်သန်ဉာဏ်စမ်း</b><span>LIVE SHOW</span></div>
+<div class="hostrow">
+<div class="host"><div class="fig"><div class="hd"><span class="bun"></span><span class="flower"></span><span class="eye l"></span><span class="eye r"></span><span class="thanaka l"></span><span class="thanaka r"></span><span class="mouth"></span></div><div class="bd"></div><div class="mic"></div></div></div>
+<div class="speech">ကစားသူတွေ စင်ပေါ် တက်လာကြပါပြီ။ နောက် ၃ နေရာ ကျန်သေးတယ်၊ တန်းစီထားသူတွေ အဆင်သင့်ပြင်ထားကြပါ။</div>
+</div>
+<div class="podiums back" id="podback"></div>
+<div class="podiums" id="podfront"></div>
+<div class="floor"></div>
+</div>
+<div class="count">ပွဲစရန် ကျန်ချိန် · ကစားသူ ၇ / ၁၀<br><b>၀၀ : ၄၂</b></div>
+<div class="banner"><div><b>တန်းစီစာရင်းမှာ Yan ပါပါတယ်</b><span>နောက်ပွဲအတွက် ဦးစားပေး အဆင့် ၂ · အလှည့်ရောက်ရင် အသိပေးပါမယ်</span></div></div>
+<button class="bigbtn pink" onclick="go('live')">ကြည့်ရှုသူအဖြစ် ဝင်ကြည့်မယ်</button>
+</section>
+
+<section class="screen" id="s-live">
+<div class="top"><span class="live">LIVE</span><div><div class="pname">ရှင်သန်ဉာဏ်စမ်း</div><div class="psub">အကျော့ ၄ · ကျန် ၇ ယောက်</div></div><div class="pill">ကြည့်သူ ၈၆</div></div>
+<div class="speech" style="margin-top:11px">အကျော့ ၄ ရောက်လာပြီ၊ မေးခွန်းတွေ ခက်လာပြီနော်။ အချိန် ၃ စက္ကန့်ပဲ ကျန်တော့တယ်၊ ဘက်ပြောင်းချင်ရင် အခုပဲ ပြေးကြတော့။</div>
+<div class="qcard" style="padding:13px"><div class="cat2">မြန်မာ့သမိုင်း · အလယ်အလတ် · အချိန် ၈ စက္ကန့်</div><h2 style="font-size:16.5px">ပုဂံခေတ်ကို စတင်တည်ထောင်ခဲ့သော မင်းမှာ မည်သူနည်း။</h2></div>
+<div class="arena" id="arena" style="margin-top:11px">
+<div class="zone L"><div class="zlab"><b>က · ကျန်စစ်သား</b></div></div>
+<div class="zone R"><div class="zlab"><b>ခ · အနော်ရထာ</b></div></div>
+<div class="mid"></div>
+</div>
+<div class="sec" style="margin-bottom:2px">ကြည့်ရှုသူများ ခန့်မှန်းချက် · မှန်ရင် +၂၀ မှတ်</div>
+<div class="poll"><div class="pl" style="width:38%">က · ၃၈%</div><div class="pr" style="width:62%">ခ · ၆၂%</div></div>
+<div class="streak"><div>ခန့်မှန်းချက် ဆက်တိုက်မှန်<b>၅ ကြိမ်</b></div><div>ကြည့်ရှုသူ အဆင့်<b>အဆင့် ၃</b></div><div>နောက်ပွဲ ဦးစားပေး<b>ရထားသည်</b></div></div>
+<div class="chatbox"><span class="sys">အကျော့ ၄ စပါပြီ — ခန့်မှန်းချက် ပိတ်ရန် ၈ စက္ကန့်</span><br><b>Aung Lay</b> · ခ ဘက်က လူများတယ်<br><b>Thiri</b> · ကျန်စစ်သားလို့ ထင်ခဲ့တာ…</div>
+</section>
+
+<section class="screen" id="s-friends">
+<h1 class="pg">သူငယ်ချင်းများ</h1><p class="sub">အမည် သို့မဟုတ် ID နဲ့ ရှာပြီး စိန်ခေါ်ပါ</p>
+<div class="search"><input placeholder="အမည် / ID ရိုက်ရှာပါ"><button>ရှာမယ်</button></div>
+<div class="roomcode"><b>QZ-4821</b><span>ကျွန်တော့်အခန်းကုဒ် · သူငယ်ချင်းကို ပို့ပေးပါ</span></div>
+<div class="sec">အွန်လိုင်းရှိနေသူများ</div>
+<div class="row"><span class="av" style="background:linear-gradient(135deg,#7b3fe4,#4a2bb5)">M<i class="dot"></i></span><span><b>May Thazin</b><span>အဆင့် ၁၄ · ရွှေတန်း</span></span><button class="act" onclick="go('quiz')">စိန်ခေါ်မယ်</button></div>
+<div class="row"><span class="av" style="background:linear-gradient(135deg,#0e9f8a,#0b6e7d)">K<i class="dot"></i></span><span><b>Ko Aung</b><span>အဆင့် ၉ · ငွေတန်း</span></span><button class="act" onclick="go('quiz')">စိန်ခေါ်မယ်</button></div>
+<div class="row"><span class="av" style="background:linear-gradient(135deg,#e08a2e,#b53a5e)">S<i class="dot"></i></span><span><b>Su Su</b><span>အဆင့် ၁၁ · ရွှေတန်း</span></span><button class="act" onclick="go('quiz')">စိန်ခေါ်မယ်</button></div>
+<div class="sec">စိန်ခေါ်မှု အသစ်များ</div>
+<div class="banner" style="margin-top:0"><div><b>Thura က စိန်ခေါ်ထားတယ်</b><span>အားကစား · ၁၀ ခု · လောင်းကြေး ၂၀၀</span></div><button onclick="go('quiz')">လက်ခံ</button></div>
+</section>
+
+<section class="screen" id="s-tour">
+<h1 class="pg">အပတ်စဉ် ပြိုင်ပွဲကြီး</h1><p class="sub">ဆုစုစုပေါင်း ၁၀,၀၀၀ · တနင်္ဂနွေ ည ၈ နာရီ ပိတ်မယ်</p>
+<div class="podium">
+<div class="pod"><div class="av" style="background:#3a3670;border-color:#c0c6e8">K</div><b>Ko Aung</b><span>၈,၄၂၀</span><div class="base" style="height:42px;background:linear-gradient(180deg,#9aa3cc,#5d6699)">၂</div></div>
+<div class="pod"><div class="av" style="background:linear-gradient(135deg,#f6c453,#e08a2e);border-color:#ffe1a0;color:#3a2403;width:60px;height:60px">M</div><b>May Thazin</b><span>၉,၁၅၀</span><div class="base" style="height:60px;background:linear-gradient(180deg,#f6c453,#c47f1d);color:#3a2403">၁</div></div>
+<div class="pod"><div class="av" style="background:#5a3a2e;border-color:#e0a878">S</div><b>Su Su</b><span>၇,၉၈၀</span><div class="base" style="height:32px;background:linear-gradient(180deg,#c98a5a,#8a5a34)">၃</div></div>
+</div>
+<div class="row"><b style="color:#c9c3f2">၄</b><b>Thura</b><span class="sc">၇,၅၄၀</span></div>
+<div class="row me"><b style="color:#ffd982">၅</b><b>Yan (ကျွန်တော်)</b><span class="sc">၇,၃၁၀</span></div>
+<div class="row"><b style="color:#c9c3f2">၆</b><b>Nandar</b><span class="sc">၇,၀၂၀</span></div>
+<div class="count">ဝင်ခွင့် ပိတ်ရန် ကျန်ချိန်<br><b>၂ ရက် ၀၄ : ၁၇ : ၃၂</b></div>
+<button class="bigbtn pink" onclick="go('quiz')">ပြိုင်ပွဲ ဝင်မယ် · ဝင်ကြေး ၁၀၀</button>
+</section>
+
+<section class="screen" id="s-profile">
+<div class="top"><div class="avatar" style="width:54px;height:54px;font-size:22px">Y</div><div><div class="pname" style="font-size:17px">Yan</div><div class="psub">ID QZ-1024 · အဆင့် ၁၂ · ရွှေတန်း</div></div><div class="pill">◉ ၂,၄၅၀</div></div>
+<div class="stats">
+<div class="stat"><b>၁၂၈</b><span>ကစားပွဲ</span></div>
+<div class="stat"><b>၆၄%</b><span>အဖြေမှန်နှုန်း</span></div>
+<div class="stat"><b>၉</b><span>ချန်ပီယံဆု</span></div>
+</div>
+<div class="sec">ကျွန်တော့် character</div>
+<div class="chars" id="chars">
+<button class="charcard sel" onclick="sel(this)"><div class="fig"><div class="hd"></div><div class="bd" style="background:linear-gradient(160deg,#f6c453,#c47f1d)"></div></div><b>မောင်တိုက်ပုံ</b><span>သုံးနေသည်</span></button>
+<button class="charcard" onclick="sel(this)"><div class="fig"><div class="hd"></div><div class="bd" style="background:linear-gradient(160deg,#e05a8a,#b53a5e)"></div></div><b>မအချိတ်</b><span>◉ ၃၀၀</span></button>
+<button class="charcard" onclick="sel(this)"><div class="fig"><div class="hd"></div><div class="bd" style="background:linear-gradient(160deg,#0e9f8a,#0b6e7d)"></div></div><b>ရှမ်းမလေး</b><span>◉ ၆၀၀</span></button>
+</div>
+<div class="sec">ဆက်တင်များ</div>
+<div class="row"><span><b>အသံ</b><span>ဂီတနှင့် အသံအကျိုးသက်ရောက်မှု</span></span><span class="sc">ဖွင့်ထား</span></div>
+<div class="row"><span><b>အကြောင်းကြားစာ</b><span>ပွဲစချိန် သတိပေးရန်</span></span><span class="sc">ဖွင့်ထား</span></div>
+<div class="row"><span><b>ဘာသာစကား</b><span>မြန်မာ</span></span><span class="sc">›</span></div>
+</section>
+
+<section class="screen" id="s-login">
+<div class="logo" style="margin-top:26px"><div class="t1">SHWE QUIZ</div><div class="t2">ရွှေဉာဏ်စမ်း</div><div class="t3">မြန်မြန်ဖြေ · မှန်မှန်ဖြေ · ချန်ပီယံဖြစ်</div></div>
+<button class="bigbtn gold" style="margin-top:16px" onclick="go('home')">ဧည့်သည်အဖြစ် ချက်ချင်း ကစားမယ်</button>
+<div class="orline">အကောင့်ရှိပြီးသားဆိုရင်</div>
+<div class="field"><label>အမည်</label><input placeholder="ကစားသူ အမည် ရိုက်ပါ"></div>
+<div class="field"><label>အီးမေးလ်</label><input placeholder="name@example.com"></div>
+<div class="field"><label>စကားဝှက်</label><input type="password" placeholder="••••••••"></div>
+<button class="guestbtn" onclick="go('home')">အကောင့်ဖြင့် ဝင်ရောက်မယ်</button>
+<p class="sub" style="text-align:center;margin-top:14px">ဧည့်သည်အဖြစ် ကစားရင် တိုးတက်မှုကို နောက်မှ<br>အကောင့်ဖွင့်ပြီး ဆက်သိမ်းနိုင်ပါတယ်</p>
+</section>
+
+<section class="screen" id="s-result">
+<div class="trophy"><svg width="46" height="46" viewBox="0 0 24 24" fill="none" stroke="#3a2403" stroke-width="1.8"><path d="M7 4h10v5a5 5 0 0 1-10 0V4zM7 5H4a3 3 0 0 0 3 4M17 5h3a3 3 0 0 1-3 4M12 14v3M8.5 21h7M10 17h4l.7 4H9.3L10 17z"/></svg></div>
+<div class="winname">ချန်ပီယံ Yan</div>
+<div class="winsub">ရှင်သန်ဉာဏ်စမ်း · နောက်ဆုံးကျန်သူ</div>
+<div class="speech" style="margin-top:12px;text-align:center">ဂုဏ်ယူပါတယ်၊ ဒီညအတွက် ချန်ပီယံပါပဲ။</div>
+<div class="stats">
+<div class="stat"><b>၈/၈</b><span>အဖြေမှန်</span></div>
+<div class="stat"><b>+၅,၀၀၀</b><span>ဆုငွေ ◉</span></div>
+<div class="stat"><b>+၃၂၀</b><span>အတွေ့အကြုံ</span></div>
+</div>
+<div class="sec">နောက်ဆုံးအဆင့်များ</div>
+<div class="row me"><b style="color:#ffd982">၁</b><b>Yan</b><span class="sc">ချန်ပီယံ</span></div>
+<div class="row"><b style="color:#c9c3f2">၂</b><b>May Thazin</b><span class="sc">အကျော့ ၈ မှာ ထွက်</span></div>
+<div class="row"><b style="color:#c9c3f2">၃</b><b>Ko Aung</b><span class="sc">အကျော့ ၆ မှာ ထွက်</span></div>
+<button class="bigbtn gold" onclick="go('lobby')">နောက်ပွဲ ထပ်ကစားမယ်</button>
+<button class="guestbtn" onclick="this.textContent='ရလဒ်ပုံ သိမ်းပြီးပါပြီ'">ရလဒ်ကို Facebook / Messenger မှာ မျှဝေမယ်</button>
+<button class="guestbtn" onclick="go('home')">ပင်မသို့ ပြန်မယ်</button>
+</section>
+
+<section class="screen" id="s-shop">
+<div class="top"><div><h1 class="pg">ဆိုင်</h1><p class="sub" style="margin:0">coin နှင့် ပစ္စည်းများ</p></div><div class="pill">◉ ၂,၄၅၀</div></div>
+<div class="sec">Coin ထုပ်များ</div>
+<div class="shopgrid">
+<div class="shopitem"><div class="amt">◉ ၅၀၀</div><div class="lbl">အစမ်းထုပ်</div><button>၁,၀၀၀ ကျပ်</button></div>
+<div class="shopitem hot"><div class="amt">◉ ၃,၀၀၀</div><div class="lbl">အရောင်းရဆုံး</div><button>၅,၀၀၀ ကျပ်</button></div>
+<div class="shopitem"><div class="amt">◉ ၈,၀၀၀</div><div class="lbl">အပို ၂၀% ပါ</div><button>၁၀,၀၀၀ ကျပ်</button></div>
+<div class="shopitem"><div class="amt">◉ ၂၀,၀၀၀</div><div class="lbl">အပို ၅၀% ပါ</div><button>၂၀,၀၀၀ ကျပ်</button></div>
+</div>
+<div class="sec">အကူအညီ ပစ္စည်းများ</div>
+<div class="row"><span><b>၅၀ : ၅၀ ကတ် ×၃</b><span>Solo သာ · အဖြေမှား ၂ ခု ဖယ်ပေးသည်</span></span><span class="sc">◉ ၁၅၀</span></div>
+<div class="row"><span><b>အချိန်တိုးကတ် ×၃</b><span>Solo သာ · အချိန် ၅ စက္ကန့် တိုးပေးသည်</span></span><span class="sc">◉ ၁၂၀</span></div>
+<div class="row"><span><b>ရွှေရောင် profile frame</b><span>အလှအပ ပစ္စည်း</span></span><span class="sc">◉ ၄၀၀</span></div>
+<div class="row"><span><b>အားပေးသံ emote အစုံ</b><span>Live chat မှာ သုံးရန်</span></span><span class="sc">◉ ၂၅၀</span></div>
+<div class="sec">Character အလှဆင်ပစ္စည်းများ</div>
+<div class="row"><span><b>ဝတ်စုံအသစ်များ</b><span>သင်္ကြန် · မင်္ဂလာဆောင် · ရွှေရောင် အထူး</span></span><span class="sc">◉ ၈၀၀+</span></div>
+<div class="row"><span><b>ဆံပင်ပုံစံ + ပန်း</b><span>ဆံထုံး · ဆံပင်ရှည် · ပန်းအမျိုးမျိုး</span></span><span class="sc">◉ ၃၀၀+</span></div>
+<div class="row"><span><b>မျက်မှန် · ဦးထုပ် · လက်ဝတ်ရတနာ</b><span>ရွှေမျက်မှန် · ကျောက်မျက်လက်စွပ်</span></span><span class="sc">◉ ၂၀၀+</span></div>
+<div class="row"><span><b>စင်ပေါ်တက်လာပုံ effect</b><span>ကြယ်မှုန် · မီးပန်း · ရွှေရောင်အလင်း</span></span><span class="sc">◉ ၆၀၀+</span></div>
+<div class="row"><span><b>Podium အလှဆင်</b><span>ရွှေဘောင် · ကျောက်စိမ်းဘောင် · မီးရောင်</span></span><span class="sc">◉ ၄၀၀+</span></div>
+<div class="row"><span><b>အောင်ပွဲခံ animation</b><span>အက · ခုန်ပေါက် · လက်ဝှေ့ယမ်း အထူး</span></span><span class="sc">◉ ၅၀၀+</span></div>
+<div class="fair"><b>အလှဆင်ပစ္စည်းများ</b> · ဝယ်ခင် ကိုယ့် character ပေါ်မှာ စမ်းဝတ်ကြည့်နိုင်ပြီး Lobby / Live / ရလဒ် screen တွေမှာ ပေါ်ပါမည်။ အလှအပအတွက်သာ ဖြစ်ပြီး ကစားရာမှာ အသာစီး မရပါ။</div>
+<div class="fair"><b>တရားမျှတမှု စည်းကမ်း</b> · အကူအညီကတ်များကို Solo မှာသာ သုံးနိုင်ပြီး Live ပွဲနှင့် ပြိုင်ပွဲမှာ သုံးခွင့်မရှိပါ။ ပိုက်ဆံနဲ့ အနိုင်ဝယ်လို့ မရပါ။</div>
+<p class="sub" style="margin-top:13px;text-align:center">ငွေပေးချေမှုကို KBZPay / WavePay ဖြင့်<br>လက်ခံပြီး admin က စစ်ဆေးအတည်ပြုပေးမည်</p>
+</section>
+
+<section class="screen" id="s-daily">
+<h1 class="pg">နေ့စဉ်ဆု</h1><p class="sub">နေ့တိုင်း ဝင်ပြီး ဆုယူပါ · ဆက်တိုက် ၄ ရက်</p>
+<div class="rewards">
+<div class="rday done">၁ ရက်<b>✓ ၁၀၀</b></div>
+<div class="rday done">၂ ရက်<b>✓ ၁၅၀</b></div>
+<div class="rday done">၃ ရက်<b>✓ ၂၀၀</b></div>
+<div class="rday today">၄ ရက်<b>၃၀၀</b></div>
+<div class="rday">၅ ရက်<b>၄၀၀</b></div>
+<div class="rday">၆ ရက်<b>၅၀၀</b></div>
+<div class="rday">၇ ရက်<b>၁,၀၀၀</b></div>
+</div>
+<button class="bigbtn gold" style="margin-top:14px">ဒီနေ့ဆု ◉ ၃၀၀ ယူမယ်</button>
+<div class="sec">ဒီနေ့ တာဝန်များ</div>
+<div class="row mission"><span style="flex:1"><b>Solo ၃ ပွဲ ကစားပါ</b><span>၂ / ၃ ပွဲ ပြီးပြီ</span><div class="bar"><i style="width:66%"></i></div></span><span class="sc">◉ ၁၀၀</span></div>
+<div class="row mission"><span style="flex:1"><b>ခန့်မှန်းချက် ၅ ခု မှန်ပါ</b><span>၅ / ၅ ခု ပြီးပြီ</span><div class="bar"><i style="width:100%"></i></div></span><span class="sc">ယူမယ်</span></div>
+<div class="row mission"><span style="flex:1"><b>သူငယ်ချင်းတစ်ယောက် စိန်ခေါ်ပါ</b><span>၀ / ၁ ပြီးပြီ</span><div class="bar"><i style="width:4%"></i></div></span><span class="sc">◉ ၁၅၀</span></div>
+</section>
+
+<section class="screen" id="s-board">
+<h1 class="pg">အဆင့်ဇယား</h1><p class="sub">အမှတ်အများဆုံး ကစားသူများ</p>
+<div class="chips" id="boardtabs"><button class="sel" onclick="sel(this)">ဒီအပတ်</button><button onclick="sel(this)">တစ်လလုံး</button><button onclick="sel(this)">သူငယ်ချင်းများ</button></div>
+<div class="row" style="margin-top:14px"><b style="color:#ffd982">၁</b><span class="av" style="background:linear-gradient(135deg,#7b3fe4,#4a2bb5)">M</span><span><b>May Thazin</b><span>အဆင့် ၁၄ · ရွှေတန်း</span></span><span class="sc">၉,၁၅၀</span></div>
+<div class="row"><b style="color:#c0c6e8">၂</b><span class="av" style="background:linear-gradient(135deg,#0e9f8a,#0b6e7d)">K</span><span><b>Ko Aung</b><span>အဆင့် ၉ · ငွေတန်း</span></span><span class="sc">၈,၄၂၀</span></div>
+<div class="row"><b style="color:#e0a878">၃</b><span class="av" style="background:linear-gradient(135deg,#e08a2e,#b53a5e)">S</span><span><b>Su Su</b><span>အဆင့် ၁၁ · ရွှေတန်း</span></span><span class="sc">၇,၉၈၀</span></div>
+<div class="row"><b style="color:#c9c3f2">၄</b><span class="av" style="background:#3a7bd5">T</span><span><b>Thura</b><span>အဆင့် ၁၀</span></span><span class="sc">၇,၅၄၀</span></div>
+<div class="row me"><b style="color:#ffd982">၅</b><span class="av" style="background:linear-gradient(135deg,#f6c453,#e08a2e);color:#3a2403">Y</span><span><b>Yan (ကျွန်တော်)</b><span>အဆင့် ၁၂ · ရွှေတန်း</span></span><span class="sc">၇,၃၁၀</span></div>
+<div class="row"><b style="color:#c9c3f2">၆</b><span class="av" style="background:#2bb3a3">N</span><span><b>Nandar</b><span>အဆင့် ၈</span></span><span class="sc">၇,၀၂၀</span></div>
+<div class="banner"><div><b>အဆင့် ၄ ရောက်ဖို့ ၂၃၀ မှတ် လိုပါတယ်</b><span>Solo တစ်ပွဲနိုင်ရင် ရနိုင်ပါတယ်</span></div><button onclick="go('solo')">ကစားမယ်</button></div>
+</section>
+
+<nav class="nav">
+<button class="on" data-n="home" onclick="go('home')"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 11l8-7 8 7v9H14v-6h-4v6H4z"/></svg>ပင်မ</button>
+<button data-n="live" onclick="go('live')"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M5.5 5.5a9 9 0 0 0 0 13M18.5 5.5a9 9 0 0 1 0 13M8 8a5.5 5.5 0 0 0 0 8M16 8a5.5 5.5 0 0 1 0 8"/></svg>Live</button>
+<button data-n="friends" onclick="go('friends')"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.5 3-5 6.5-5s6.5 1.5 6.5 5M16 5.5a3.5 3.5 0 0 1 0 6"/></svg>သူငယ်ချင်း</button>
+<button data-n="tour" onclick="go('tour')"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M7 4h10v5a5 5 0 0 1-10 0V4zM12 14v3M8.5 21h7"/></svg>ပြိုင်ပွဲ</button>
+<button data-n="profile" onclick="go('profile')"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-6 8-6s8 2 8 6"/></svg>ပရိုဖိုင်</button>
+</nav>
+</div>
+<div class="tokens">
+<span>အရောင်စနစ်</span>
+<div class="sw" style="background:#1b1748"></div><div class="sw" style="background:#f6c453"></div><div class="sw" style="background:#0e9f8a"></div><div class="sw" style="background:#7b3fe4"></div><div class="sw" style="background:#b53a5e"></div><div class="sw" style="background:#9fe8dd"></div>
+<span>indigo stage · ရွှေ · teal · ခရမ်း · ပန်းရင့်</span>
+</div>
+</div>
+<script>
+function go(id){document.querySelectorAll('.screen').forEach(s=>s.classList.remove('on'));document.getElementById('s-'+id).classList.add('on');document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.s===id));document.querySelectorAll('.nav button').forEach(b=>b.classList.toggle('on',b.dataset.n===id));}
+function sel(el){el.parentElement.querySelectorAll('button').forEach(b=>b.classList.remove('sel'));el.classList.add('sel');}
+function pick(btn,ok){document.querySelectorAll('#ans button').forEach(b=>b.disabled=true);btn.classList.add(ok?'right':'wrong');if(!ok)document.querySelectorAll('#ans button')[1].classList.add('right');const fb=document.getElementById('fb');fb.textContent=ok?'မှန်ပါတယ် · +၃၈၀ မှတ်':'မှားပါတယ် · အဖြေမှန်က အနော်ရထာ';fb.style.color=ok?'#5eeab8':'#ff8fa3';document.getElementById('explain').style.display='block';}
+const LP=[['Yan','#f6c453',1],['May','#7b3fe4',0],['Ko Aung','#0e9f8a',0],['Su Su','#e05a8a',0],['Thura','#3a7bd5',0],['Nandar','#e08a2e',0],['Min','#2bb3a3',0]];
+const podback=document.getElementById('podback'),podfront=document.getElementById('podfront');
+for(let i=0;i<10;i++){const p=LP[i];const d=document.createElement('div');d.className='pod'+(p?(p[2]?' me':''):' empty');
+d.innerHTML='<div class="fig"><div class="hd"'+(p?'':' style="background:#8f8ac4"')+'></div><div class="bd" style="background:'+(p?p[1]:'#3a3670')+'"></div></div><div class="desk"><span class="num">'+(i+1)+'</span><span class="nm">'+(p?p[0]:'နေရာလွတ်')+'</span><span class="ready">'+(p?'● အဆင်သင့်':'○ စောင့်နေဆဲ')+'</span></div>';
+(i<5?podback:podfront).appendChild(d);}
+const AP=[['May','#7b3fe4',16,92],['Ko Aung','#0e9f8a',33,128],['Su Su','#e05a8a',24,150],['Thura','#3a7bd5',66,92],['Nandar','#e08a2e',82,118],['Min','#2bb3a3',72,150],['Ei Ei','#b53a5e',90,152]];
+const arena=document.getElementById('arena');
+AP.forEach(p=>{const d=document.createElement('div');d.className='p';d.style.left=p[2]+'%';d.style.top=p[3]+'px';d.innerHTML='<div class="hd"></div><div class="bd" style="background:'+p[1]+'"></div><span class="nm">'+p[0]+'</span>';arena.appendChild(d);});
+</script>
