@@ -7,10 +7,14 @@ Free plan ဖြင့် လည်ပတ်ရန် ဒီဇိုင်း�
 
 **Phase ၁ Yan ဖုန်းမှာ OK ပြီး။ Phase ၂ (Live survival show) online live ပြီး**
 (Cloudflare Worker deploy ပြီး၊ `assets/js/config.js` တွင် wss URL ထည့်ပြီး)။
-**Motion v2 + Live preview v2** — v1 motion ကို Yan က "အကုန်လုံး ထစ်တယ်" ဟု ငြင်းခဲ့သဖြင့် loop များကို single-pose micro-warp ဖြင့် ပြန်လုပ်ထားသည် (ဖုန်းစစ်ဆေးမှု စောင့်ဆိုင်းဆဲ)။ Character frame sequence
-24fps (optical-flow in-between၊ ဆွဲထားသော pose မှ ဖြည့်စွက်ထားခြင်း) နှင့်
-Shot ၆ ခု preview sequence (`design/preview-v2.html` တွင် သီးသန့် ကြည့်နိုင်သည်)။
-Yan ဖုန်းစစ်ဆေးမှု စောင့်ဆိုင်းဆဲ။
+**Movie-frame motion (Yan အတည်ပြုပြီး၊ 2026-12-18)** — morph motion ကို Yan က
+blur/ခေါင်းမူးသည်ဟု ငြင်းပြီး movie-frame demo v2 အနားသတ်ကို အတည်ပြုကာ
+"24 frame သုံး" ဟု ညွှန်ကြားခဲ့သည်။ Morph/warp လုံးဝ မပါ၊ ဆွဲထားသော frame သာ။
+24-frame timeline @24fps on ones: Host wave/talk = ပုံဆွဲ ၁၆ ပုံ + hold ၈;
+တိုက်ပုံ celebrate = ပုံဆွဲ ၈ ပုံ on twos; ကျန် celebrate = ပုံဆွဲ ၄ ပုံ on twos
+ping-pong x2; idle/think = ပုံဆွဲ ၁ ပုံ hold (မျက်တောင်/အသက်ရှူ မပါ);
+မျက်မှန်ဦး celebrate = pose hold (sheet စောင့်ဆိုင်း)။ Generator:
+`tools/make_motion_movie.py`။ Game ထဲ ထည့်ပြီး Yan ဖုန်းစစ်ဆေးမှု စောင့်ဆိုင်းဆဲ။
 **Live Show v6 (Yan approved preview v5 + BGM v3, 2026-12-18)** — TV stage
 environment အဆင့်မြှင့် (ရွှေတိုင်၊ မီးပုံး၊ အချိတ်အနားသတ်၊ သစ်သားစင်၊ ကော်ဇောနီ၊
 ပန်းအိုး၊ မြူ၊ ပရိသတ်)၊ lobby ကိုယ်တစ်ပိုင်း profile pose card များ၊ signal-light

@@ -1,8 +1,9 @@
 "use strict";
-/* ရွှေဉာဏ်စမ်း motion player v2
-   Yan v1 ကို "အကုန်လုံး ထစ်တယ်" ဟု ငြင်းခဲ့သည်။ v2 ပြင်ဆင်ချက်များ —
-   - Loop fps များသည် 60Hz vsync နှင့် စားပြတ်သည် (12fps=5 vsync, 20fps=3 vsync)
-     frame hold ညီညာစေရန် accumulator ကို vsync timestamp ဖြင့် ချိန်သည်
+/* ရွှေဉာဏ်စမ်း motion player — movie-frame (drawn only, morph မပါ)
+   Yan demo v2 အနားသတ်ကို အတည်ပြုပြီး "24 frame သုံး" ဟု ညွှန်ကြားခဲ့သည်။
+   - 24-frame timeline @24fps on ones; hold frame များကို seq.order ဖြင့်
+     ညွှန်းသည် (unique drawing သာ sheet ထဲ သိမ်းသည်)
+   - Accumulator ကို vsync timestamp ဖြင့် ချိန်သည်
    - IntersectionObserver ဖြင့် မြင်ရသော canvas သာ ဆွဲသည် (offsetParent layout read မရှိ)
    - တစ်� tick လျှင် canvas အများဆုံး ၈ ခုသာ ဆွဲသည်၊ tab ဖုံးထားရင် ရပ်သည်
    - Sheet ကို လိုအပ်သော character အတွက်သာ decode လုပ်သည် (အကုန် ကြိုမဖွင့်)
@@ -58,8 +59,11 @@
     if (idx === h.lastIdx && h.drawnOnce) return;
     h.lastIdx = idx; h.drawnOnce = true;
     const ctx = h.ctx;
+    const fi = seq.order ? seq.order[idx] : idx;
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = "high";
     ctx.clearRect(0, 0, h.canvas.width, h.canvas.height);
-    ctx.drawImage(entry.img, idx * meta.fw, seq.row * meta.fh, meta.fw, meta.fh,
+    ctx.drawImage(entry.img, fi * meta.fw, seq.row * meta.fh, meta.fw, meta.fh,
       0, 0, h.canvas.width, h.canvas.height);
     stats.drawn++; stats.uniqueFrames++;
   }
@@ -110,7 +114,7 @@
       seq: seq || "idle", then: opts.then || null, acc: 0, frameMs: 1000 / 12,
       phase: Math.floor(Math.random() * 24), lastIdx: -1, drawnOnce: false, visible: true };
     startSeq(handle, handle.seq);
-    handle.phase = Math.floor(Math.random() * 24);
+    handle.phase = (seqOf(handle) && seqOf(handle).loop) ? Math.floor(Math.random() * 24) : 0;
     canvas._sqHandle = handle;
     handles.set(canvas, handle);
     if (io) io.observe(canvas);
