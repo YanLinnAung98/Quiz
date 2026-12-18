@@ -451,7 +451,37 @@
     chatEl.scrollTop = chatEl.scrollHeight;
     updateStatus();
   }
-  function render() { renderLobby(); renderLive(); }
+  function worldHelpers() {
+    return {
+      charImg, mm, mmNum, iAmAlive,
+      qCat: q => { const c = (window.SQ_CATEGORIES || []).find(x => x.id === q.category);
+        return (c ? c.label : q.category || "") + " · " + ((window.SQ_DIFFICULTY || {})[q.difficulty] || ""); },
+      statusHtml: () => $("#lvStatus") ? $("#lvStatus").innerHTML : "",
+      showReady: () => V.role === "player" && (V.phase === "ready" || V.phase === "idle") && !(me() && me().ready),
+      ready: () => $("#lvReadyBtn").click(),
+      watch: () => $("#lvWatchBtn").click(),
+      leave: () => $("#lvLeaveBtn").click(),
+      choose: side => { const b = side === 0 ? $("#lvSideL") : $("#lvSideR"); if (b && !b.disabled) b.click(); },
+      revealHtml: () => $("#lvReveal") ? $("#lvReveal").innerHTML : "",
+      champHtml: () => `<div class="winname">${esc(V.champion.winnerName || "ချန်ပီယံ")}${V.champion.winnerId === V.myId ? " — ကျွန်တော် ချန်ပီယံ" : " ချန်ပီယံ"}</div>
+        <div class="winsub">ဆု ◉ ${mmNum(V.champion.prize)} · အကျော့ ${mm(V.round)} ခုအပြီး</div>
+        <button class="bigbtn gold" id="wAgain">နောက်ပွဲ တန်းစီမယ်</button>
+        <button class="guestbtn" id="wHome">ပင်မသို့ ပြန်မယ်</button>`,
+      again: () => { const b = $("#lvAgainBtn"); if (b) b.click(); },
+      home: () => leaveLive(),
+      mute: () => { const b = $("#lvMuteBtn"); if (b) b.click(); },
+      muted: () => !SQ.state.sound,
+      fillDrawer: drawer => {
+        const spec = $("#lvSpecPanel");
+        if (spec && drawer.dataset.filled !== "1") { drawer.appendChild(spec); drawer.dataset.filled = "1"; }
+        if (spec) spec.style.display = "block";
+      }
+    };
+  }
+  function render() {
+    renderLobby(); renderLive();
+    if (V.active && window.SQWorld && window.SQ_STAGE) SQWorld.update(V, worldHelpers());
+  }
   window.addEventListener("resize", () => { if (V.active) renderLive(); });
   function tick() {
     if (!V.active) return;
@@ -462,6 +492,7 @@
     updateStatus();
     const sec = secondsLeft();
     const num = $("#lvTimerNum"), fill = $("#lvTimerFill");
+    if (window.SQWorld && V.phaseEndsAt) { const tot = V.phase === "question" ? 10000 : 8000; SQWorld.setTimer((V.phaseEndsAt - Date.now()) / tot); }
     if (V.phase === "question" && V.question) {
       const total = (V.question.durationMs || 10000) * speedScale();
       const leftMs = Math.max(0, (V.phaseEndsAt || 0) - Date.now());
@@ -723,20 +754,20 @@
   }
   let previewHandle = null;
   function playPreview() {
-    if (!window.SQPreview) return;
-    if (previewHandle) previewHandle.skip();
     const sampleNames = ["အောင်လေး", "သီရိ", "ကိုဇော်", "မေသူ", "သူရ", "နန္ဒာ", "မင်းခန့်", "ဖြူဖြူ", "ကျော်စွာ"];
     const players = V.players.length >= 6 ? V.players
-      : [{ name: SQ.state.name, char: SQ.state.character, cosmetic: SQ.poseCode() }].concat(
-          sampleNames.map((name, i) => ({ name, char: SQ.CHARACTERS[(i + 1) % 6].id, cosmetic: "p" + (i % 3) + "f" + (i % 5) + "b" + (i % 4) })));
-    previewHandle = SQPreview.play($("#phone"), {
-      players, prize: V.prize, speed: 0.62 * speedScale(),
-      onDone: () => { previewHandle = null; render(); }
-    });
+      : [{ id: "me", name: SQ.state.name, char: SQ.state.character }].concat(
+          sampleNames.map((name, i) => ({ id: "pv" + i, name, char: SQ.CHARACTERS[(i + 1) % 6].id })));
+    const tryPlay = () => {
+      if (!V.active) return;
+      if (window.SQWorld && window.SQ_STAGE) SQWorld.playPreview(players, worldHelpers(), () => render());
+      else setTimeout(tryPlay, 300);
+    };
+    tryPlay();
   }
   function leaveLive() {
     if (bgm()) bgm().stop();
-    if (previewHandle) { previewHandle.skip(); previewHandle = null; }
+    if (window.SQWorld) SQWorld.hide();
     V.active = false;
     stopDemo();
     if (ws) { try { ws.close(); } catch (e) {} ws = null; }
