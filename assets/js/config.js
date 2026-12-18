@@ -8,5 +8,5 @@
 // အလွတ်ထားရင် game သည် "အစမ်းပွဲ (bot များ)" mode ဖြင့်
 // ပွဲအပြည့် ကစားစမ်းနိုင်ပြီး online အတု မလုပ်ပါ။
 window.SQ_CONFIG = {
-  LIVE_WS_URL: ""
+  LIVE_WS_URL: "wss://shwequiz-live.yanlinnaunginfo.workers.dev/ws"
 };
