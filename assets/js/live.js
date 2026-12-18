@@ -37,7 +37,7 @@
     if (window.SQ_STAGE) { applyStageBg(); return; }
     if (stageLoading) return; stageLoading = true;
     const sc = document.createElement("script");
-    sc.src = "assets/js/stage.js?v=15";
+    sc.src = "assets/js/stage.js?v=16";
     sc.onload = applyStageBg;
     document.head.appendChild(sc);
   }
@@ -506,7 +506,8 @@
       reactions: () => V.reactions,
       react: kind => { const b = $(`#lvReacts [data-react="${kind}"]`); if (b) b.click(); },
       joinQueue: () => enterLive("play"),
-      chatCount: () => V.chat.length
+      chatCount: () => V.chat.length,
+      secondsLeft
     };
   }
   function render() {
@@ -851,13 +852,31 @@
   $("#lvZoneR").onclick = () => choose(1);
   const guess = side => {
     if (V.phase !== "question" || iAmAlive()) return;
-    if (V.mode === "online") sendOnline({ type: "guess", side });
+    if (V.mode === "online") {
+      /* optimistic poll update — server summary overwrites on broadcast,
+         so the % never sits stuck at 50/50 after tapping */
+      const g = { left: V.guess.left || 0, right: V.guess.right || 0 };
+      if (V.myGuess === 0) g.left = Math.max(0, g.left - 1);
+      if (V.myGuess === 1) g.right = Math.max(0, g.right - 1);
+      if (side === 0) g.left++; else g.right++;
+      const total = g.left + g.right;
+      V.myGuess = side;
+      V.guess = { ...g, total,
+        pctLeft: total ? Math.round(g.left / total * 100) : 50,
+        pctRight: total ? 100 - Math.round(g.left / total * 100) : 50 };
+      render();
+      sendOnline({ type: "guess", side });
+    }
     else if (demo) demo.guess(side);
   };
   $("#lvGuessL").onclick = () => guess(0);
   $("#lvGuessR").onclick = () => guess(1);
   $$("#lvReacts [data-react]").forEach(b => b.onclick = () => {
-    if (V.mode === "online") sendOnline({ type: "react", kind: b.dataset.react });
+    if (V.mode === "online") {
+      V.reactions[b.dataset.react] = (V.reactions[b.dataset.react] || 0) + 1; /* optimistic count */
+      render();
+      sendOnline({ type: "react", kind: b.dataset.react });
+    }
     else if (demo) demo.react(b.dataset.react);
   });
   function sendChat() {

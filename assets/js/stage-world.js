@@ -15,7 +15,7 @@
   let bgEl = null, hostEl = null, bubbleEl = null, actorsEl = null;
   let zoneEls = [], confEl = null;
   let actors = new Map(), preview = null, previewTimers = [];
-  let specTimer = null, specShot = 0, lastLobbyKey = "", currentScene = "";
+  let specTimer = null, specShot = 0, lastLobbyKey = "", currentScene = "", lastQKey = "", lastPhase = "";
 
   /* Fixed percentage slots. x/y are the actor's feet; w is % of stage width. */
   const PLATFORM_SPOTS = [
@@ -38,7 +38,7 @@
       i -= ZONE_ROWS[row].xs.length; row++;
     }
     const x = ZONE_ROWS[row].xs[i];
-    return { x: side === 0 ? x : 100 - x, y: ZONE_ROWS[row].y, w: 15.5, row };
+    return { x: side === 0 ? x : 100 - x, y: ZONE_ROWS[row].y, w: 14.5, row };
   }
 
   function zoneHtml(side) {
@@ -84,6 +84,7 @@
             <b>ရွှေဉာဏ်စမ်း</b>
             <span>Live Show စတင်ရန် စောင့်ဆိုင်းနေပါသည်</span>
             <span class="count" id="fxLobbyCount">လူ ၀/၁၀</span>
+            <span class="fx-lobbycd" id="fxLobbyCd" style="display:none"></span>
           </div>
           <div class="fx-lobbytitle">— ပြိုင်ပွဲဝင်များ —</div>
           <div class="fx-cards" id="fxCards"></div>
@@ -92,6 +93,9 @@
         <div class="fx-studio" id="fxStudio">
           <div class="fx-sign"><i>?</i><b>ရွှေဉာဏ်စမ်း</b><span>LIVE SHOW</span></div>
           <div class="fx-beam l"></div><div class="fx-beam c"></div><div class="fx-beam r"></div>
+          <div class="fx-rays" aria-hidden="true"></div>
+          <div class="fx-sparkles" aria-hidden="true">${"<i></i>".repeat(26)}</div>
+          <div class="fx-flash" id="fxFlash" aria-hidden="true"></div>
           <div class="fx-hostplat"></div>
           <div class="fx-host" id="fxHost">
             <div class="fx-bubble" id="fxBubble"></div>
@@ -110,7 +114,7 @@
 
       <div class="fx-topbar">
         <span class="fx-live">LIVE</span><span class="fx-title">ရှင်သန်ဉာဏ်စမ်း</span>
-        <span class="fx-ver">v15</span>
+        <span class="fx-ver">v16</span>
         <span class="fx-specchip" id="fxSpecChip" style="display:none">ကြည့်ရှုနေသည်</span>
         <span class="fx-pill" id="fxWatching"></span>
         <button class="fx-pill fx-btn" id="fxMute" type="button">အသံ</button>
@@ -226,7 +230,7 @@
     if (!o) {
       const el = document.createElement("div");
       el.className = "fx-actor";
-      el.innerHTML = `<img alt=""><span class="fx-plate"></span>`;
+      el.innerHTML = `<i class="fx-shadow"></i><img alt=""><span class="fx-plate"></span>`;
       actorsEl.appendChild(el);
       o = { el, char: null, seq: "" };
       actors.set(p.id, o);
@@ -246,6 +250,14 @@
     return o;
   }
   function placeActor(o, spot, z, instant) {
+    const moved = !instant && o.spot &&
+      (Math.abs(o.spot.x - spot.x) > 1.5 || Math.abs(o.spot.y - spot.y) > 1.5);
+    o.spot = spot;
+    if (moved) {
+      o.el.classList.add("walking");
+      clearTimeout(o.walkTimer);
+      o.walkTimer = setTimeout(() => o.el.classList.remove("walking"), 920);
+    }
     if (instant) o.el.classList.add("noanim");
     o.el.style.left = spot.x + "%";
     o.el.style.top = spot.y + "%";
@@ -259,6 +271,14 @@
     q("#fxLobbyCount").textContent = V.players.length >= 10
       ? "လူ ၁၀/၁၀ ပြည့်ပြီ" : "လူ " + mm(V.players.length) + "/၁၀";
     q("#fxDoorLight").classList.toggle("on", V.players.length >= 10 || V.phase === "lobby");
+    const cd = q("#fxLobbyCd");
+    const sec = helpers.secondsLeft ? helpers.secondsLeft() : null;
+    if (cd) {
+      const show = (V.phase === "ready" || V.phase === "lobby") && sec != null;
+      cd.style.display = show ? "block" : "none";
+      if (show) cd.textContent = (V.phase === "ready" ? "အတည်ပြုရန် " : "ပွဲ စရန် ") + mm(sec) + " စက္ကန့်";
+      cd.classList.toggle("urgent", show && sec <= 3);
+    }
     const key = V.phase + "|" + V.myId + "|" +
       V.players.map(p => [p.id, p.char, p.name, p.bot ? 1 : 0, p.ready ? 1 : 0].join(":")).join(",");
     if (key === lastLobbyKey) return;
@@ -267,12 +287,12 @@
     for (let i = 0; i < 10; i++) {
       const p = V.players[i];
       if (!p) {
-        html += `<div class="fx-card empty"><div class="ph">?</div>
+        html += `<div class="fx-card empty" style="animation-delay:${i * 70}ms"><div class="ph">?</div>
           <div class="nm">နေရာလွတ်</div><div class="st">စောင့်နေသည်</div></div>`;
         continue;
       }
       const ready = p.ready || V.phase === "lobby";
-      html += `<div class="fx-card${p.id === V.myId ? " me" : ""}">
+      html += `<div class="fx-card${p.id === V.myId ? " me" : ""}" style="animation-delay:${i * 70}ms">
         <div class="no">${mm(i + 1)}</div>
         <div class="ph"><img src="${helpers.charImg(p.char)}" alt=""></div>
         <div class="nm">${esc(p.name)}</div>
@@ -307,10 +327,11 @@
         }
       } else if (V.regroup && V.phase === "reveal" && V.reveal && !V.reveal.revive) {
         if (out) {
-          const outs = V.players.filter(x => (x.eliminated || !x.alive) &&
-            V.positions[x.id] === side);
+          /* eliminated: walk off the stage edge and fade — no grey linger */
+          const outs = V.players.filter(x => (x.eliminated || !x.alive));
           const oi = Math.max(0, outs.indexOf(p));
-          spot = { x: side === 0 ? 7.5 : 92.5, y: 66 + (oi % 5) * 5.4, w: 11.5 }; z = 5;
+          const exitSide = side == null ? (oi % 2) : side;
+          spot = { x: exitSide === 0 ? -9 : 109, y: 90 + (oi % 3) * 2.5, w: 11 }; z = 5;
         } else {
           const alive = V.players.filter(x => x.alive && !x.eliminated);
           spot = PLATFORM_SPOTS[Math.max(0, alive.indexOf(p)) % PLATFORM_SPOTS.length];
@@ -323,6 +344,10 @@
         z = 24 + spot.row * 4 + list.indexOf(p);
       }
       placeActor(o, spot, z, false);
+      o.el.dataset.row = spot.row == null ? "" : String(spot.row);
+      o.el.classList.toggle("inzone", side != null && !(V.regroup && V.phase === "reveal"));
+      o.el.classList.toggle("densezone", side != null && bySide[String(side)].length > 6 && p.id !== V.myId);
+      o.el.classList.toggle("exiting", !!(V.regroup && V.phase === "reveal" && V.reveal && !V.reveal.revive && out));
       o.el.classList.toggle("out", out && V.phase !== "question");
       o.el.classList.toggle("me", p.id === V.myId);
       const seq = out ? "think"
@@ -342,6 +367,12 @@
       z.classList.toggle("chosen", V.myChoice === side);
     });
 
+    root.classList.toggle("is-champion", V.phase === "champion");
+    if (V.phase === "reveal" && lastPhase !== "reveal") {
+      const fl = q("#fxFlash");
+      if (fl) { fl.classList.remove("go"); void fl.offsetWidth; fl.classList.add("go"); }
+    }
+    lastPhase = V.phase;
     const hostSeq = V.phase === "reveal" || V.phase === "champion" ? "celebrate" : "talk";
     setSeq(hostEl, "host", hostSeq);
     const bub = V.phase === "reveal" && V.reveal
@@ -405,14 +436,24 @@
     if (showQ) {
       q("#fxQCat").textContent = helpers.qCat(question);
       q("#fxQText").textContent = question.q;
+      const qk = V.round + "|" + question.q;
+      if (qk !== lastQKey) {
+        lastQKey = qk;
+        const qe = q("#fxQuestion");
+        qe.classList.remove("slidein"); void qe.offsetWidth; qe.classList.add("slidein");
+      }
     }
 
     const answers = q("#fxAnswers");
     answers.style.display = !inLobby && !specMode && question && V.phase !== "champion" ? "flex" : "none";
     if (question) {
       const L = q("#fxAnsL"), R = q("#fxAnsR");
-      L.textContent = "က · " + question.choices[0];
-      R.textContent = "ခ · " + question.choices[1];
+      const cnt = s => Object.values(V.positions || {}).filter(v => v === s).length;
+      const plate = (letter, text, n) =>
+        `<span class="fx-ans-main">${letter} · ${esc(text)}</span>` +
+        `<span class="fx-ans-count">${n ? helpers.mm(n) + " ယောက် ရွေးထား" : "ရွေးရန် နှိပ်ပါ"}</span>`;
+      L.innerHTML = plate("က", question.choices[0], cnt(0));
+      R.innerHTML = plate("ခ", question.choices[1], cnt(1));
       const can = V.phase === "question" && helpers.iAmAlive();
       L.disabled = R.disabled = !can;
       L.classList.toggle("sel", V.myChoice === 0);
@@ -606,7 +647,12 @@
   function setTimer(frac) {
     if (!root) return;
     const fill = q("#fxQTimerFill");
-    if (fill) fill.style.transform = "scaleX(" + Math.max(0, Math.min(1, frac)) + ")";
+    if (!fill) return;
+    const f = Math.max(0, Math.min(1, frac));
+    fill.style.transform = "scaleX(" + f + ")";
+    fill.classList.toggle("low", f > 0 && f <= 0.3);
+    const qe = q("#fxQuestion");
+    if (qe) qe.classList.toggle("urgent", f > 0 && f <= 0.3);
   }
 
   window.SQWorld = { update, playPreview, hide, setTimer, build };

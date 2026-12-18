@@ -18,8 +18,8 @@ export const CFG = {
   chatSlowMs: 3000,
   chatMaxLen: 120,
   chatKeep: 30,
-  guessBroadcastMs: 1000,
-  reactBroadcastMs: 2000,
+  guessBroadcastMs: 400,
+  reactBroadcastMs: 700,
   botFillWaitMs: 10000 // လူစောင့်ပြီး bot ဖြည့်ချိန်
 };
 const BOT_NAMES=["အောင်လေး","သီရိ","ကိုဇော်","မေသူ","သူရ","နန္ဒာ","မင်းခန့်","ဖြူဖြူ","ကျော်စွာ","စုစု","ရဲရင့်","ခင်မာ"];

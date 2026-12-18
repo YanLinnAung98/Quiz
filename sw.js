@@ -2,16 +2,16 @@
    GitHub Pages serves index.html/sw.js with max-age=600, so the page registers
    this worker with updateViaCache:"none" and checks for updates on load and
    whenever the tab becomes visible again (see assets/js/app.js). */
-const CACHE = "shwequiz-v15";
+const CACHE = "shwequiz-v16";
 const SHELL = ["./", "index.html",
-  "assets/css/app.css?v=15", "data/questions.js?v=15",
-  "assets/js/images.js?v=15", "assets/js/motion.js?v=15",
-  "assets/js/motion-player.js?v=15", "assets/js/preview.js?v=15",
-  "assets/js/config.js?v=15", "assets/js/bgm.js?v=15",
-  "assets/js/app.js?v=15", "assets/js/stage-world.js?v=15",
-  "assets/js/live.js?v=15", "assets/js/stage.js?v=15",
-  "assets/js/intro.js?v=15", "assets/js/audio-pack.js?v=15",
-  "manifest.webmanifest?v=15"];
+  "assets/css/app.css?v=16", "data/questions.js?v=16",
+  "assets/js/images.js?v=16", "assets/js/motion.js?v=16",
+  "assets/js/motion-player.js?v=16", "assets/js/preview.js?v=16",
+  "assets/js/config.js?v=16", "assets/js/bgm.js?v=16",
+  "assets/js/app.js?v=16", "assets/js/stage-world.js?v=16",
+  "assets/js/live.js?v=16", "assets/js/stage.js?v=16",
+  "assets/js/intro.js?v=16", "assets/js/audio-pack.js?v=16",
+  "manifest.webmanifest?v=16"];
 self.addEventListener("install", e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));
 });

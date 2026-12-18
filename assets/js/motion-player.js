@@ -15,6 +15,21 @@
   const MAX_DRAW_PER_TICK = 8;
   let rafId = null, lastNow = 0;
   const stats = { drawn: 0, uniqueFrames: 0, startedAt: 0, intervals: [] };
+  /* v16 natural retiming (Yan: login host too fast). Drawn frames only, no
+     morph: same 24-frame timelines played slower with rest pauses, so the
+     host waves/talks like a person instead of a fast loop.
+     wave: 24f @8fps = 3.0s + 0.8s rest  | talk: 24f @10fps = 2.4s + 1.1s rest
+     celebrate (all chars): 24f @12fps = 2.0s (was 24fps = 1.0s). */
+  const TIMING = {
+    host: { wave: { fps: 8, pause: 800 }, talk: { fps: 10, pause: 1100 },
+            idle: { fps: 12, pause: 0 }, celebrate: { fps: 12, pause: 400 } },
+    "*": { celebrate: { fps: 12, pause: 300 } }
+  };
+  function timingOf(h) {
+    const t = (TIMING[h.charId] || {})[h.seq] || (TIMING["*"] || {})[h.seq];
+    if (t) return t;
+    return { fps: (seqOf(h) || {}).fps || 12, pause: 0 };
+  }
 
   const io = ("IntersectionObserver" in window)
     ? new IntersectionObserver(entries => {
@@ -42,16 +57,27 @@
   function startSeq(h, seq, now) {
     h.seq = seq;
     h.acc = 0; h.lastIdx = -1; h.drawnOnce = false;
-    h.frameMs = 1000 / ((seqOf(h) || {}).fps || 12);
+    const t = timingOf(h);
+    h.frameMs = 1000 / t.fps;
+    h.pauseMs = t.pause || 0;
+    if (h.canvas) h.canvas.classList.toggle("sq-breathe",
+      h.charId === "host" && (seq === "idle" || seq === "talk" || seq === "wave"));
   }
   function draw(h) {
     const entry = sheets[h.charId];
     if (!entry || !entry.ready) return;
     const meta = entry.meta, seq = seqOf(h);
     if (!seq) return;
-    let idx = Math.floor(h.acc / h.frameMs) + h.phase;
-    if (seq.loop) idx %= seq.n;
-    else if (idx >= seq.n) {
+    let idx;
+    if (seq.loop && h.pauseMs) {
+      const cycle = seq.n * h.frameMs + h.pauseMs;
+      const t = (h.acc + h.phase * h.frameMs) % cycle;
+      idx = Math.min(seq.n - 1, Math.floor(t / h.frameMs)); /* rest hold on last frame */
+    } else {
+      idx = Math.floor(h.acc / h.frameMs) + h.phase;
+      if (seq.loop) idx %= seq.n;
+    }
+    if (!seq.loop && idx >= seq.n) {
       const then = h.then || seq.then;
       if (then && then !== h.seq && meta.seqs[then]) { h.then = null; h.phase = 0; startSeq(h, then); return draw(h); }
       idx = seq.n - 1;
@@ -185,6 +211,7 @@
       activeCanvases: handles.size,
       visibleCanvases: [...handles.values()].filter(h => h.visible).length,
       intervals: stats.intervals.slice() }),
-    resetStats: () => { stats.drawn = 0; stats.uniqueFrames = 0; stats.intervals = []; stats.startedAt = performance.now(); }
+    resetStats: () => { stats.drawn = 0; stats.uniqueFrames = 0; stats.intervals = []; stats.startedAt = performance.now(); },
+    timing: () => JSON.parse(JSON.stringify(TIMING))
   };
 })();

@@ -215,7 +215,7 @@ function loadIntroArt() {
     const i = $(sel); if (i && window.SQ_INTRO_IMG) i.src = window.SQ_INTRO_IMG; }); };
   if (window.SQ_INTRO_IMG) { set(); return; }
   if (introArtLoading) return; introArtLoading = true;
-  const s = document.createElement("script"); s.src = "assets/js/intro.js?v=15";
+  const s = document.createElement("script"); s.src = "assets/js/intro.js?v=16";
   s.onload = set; document.head.appendChild(s);
 }
 function applyMotion() {
