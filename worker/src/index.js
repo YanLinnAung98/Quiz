@@ -1,6 +1,9 @@
 // ရွှေဉာဏ်စမ်း Live server — Cloudflare Worker + Durable Object (room တစ်ခု "main")
+// Account (Step 1): /account/* POST endpoint များ — account တစ်ခုချင်းစီကို
+// သီးခြား AccountStore DO ထဲ သိမ်းသည် (DO name = "acct:" + nameKey)။
 // Deploy လုပ်ပုံကို worker/README.md တွင် ကြည့်ပါ။
 import { RoomGame } from "./game.js";
+import { AccountCore, nameKey, validName } from "./account.js";
 
 export class QuizRoom {
   constructor(state, env) {
@@ -43,11 +46,57 @@ export class QuizRoom {
   }
 }
 
+/* Account တစ်ခုအတွက် DO တစ်ခု — storage ထဲ "account" key တစ်ခုသာ */
+export class AccountStore {
+  constructor(state, env) {
+    this.state = state;
+    this.core = new AccountCore({
+      get: k => state.storage.get(k),
+      put: (k, v) => state.storage.put(k, v),
+      delete: k => state.storage.delete(k)
+    });
+  }
+  async fetch(request) {
+    const url = new URL(request.url);
+    const action = url.pathname.split("/").pop();
+    let body = {};
+    try { body = await request.json(); } catch (e) { /* body မပါ */ }
+    const result = await this.core.handle(action, body);
+    const { status, ...rest } = result;
+    return Response.json({ ok: status === 200, ...rest }, { status });
+  }
+}
+
+const CORS = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+  "Access-Control-Allow-Headers": "Content-Type"
+};
+function withCors(resp) {
+  const h = new Headers(resp.headers);
+  Object.entries(CORS).forEach(([k, v]) => h.set(k, v));
+  return new Response(resp.body, { status: resp.status, headers: h });
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     if (url.pathname === "/health") {
-      return Response.json({ ok: true, game: "shwequiz-live", room: "main" });
+      return Response.json({ ok: true, game: "shwequiz-live", room: "main", account: !!env.ACCOUNT_STORE });
+    }
+    if (url.pathname.startsWith("/account/")) {
+      if (request.method === "OPTIONS")
+        return new Response(null, { status: 204, headers: CORS });
+      if (request.method !== "POST")
+        return withCors(Response.json({ ok: false, error: "method" }, { status: 405 }));
+      if (!env.ACCOUNT_STORE)
+        return withCors(Response.json({ ok: false, error: "account_not_deployed" }, { status: 501 }));
+      let body = {};
+      try { body = await request.clone().json(); } catch (e) { /* အောက်မှာ စစ်မည် */ }
+      if (!validName(body && body.name))
+        return withCors(Response.json({ ok: false, error: "bad_name" }, { status: 400 }));
+      const id = env.ACCOUNT_STORE.idFromName("acct:" + nameKey(body.name));
+      return withCors(await env.ACCOUNT_STORE.get(id).fetch(request));
     }
     if (url.pathname === "/ws" || url.pathname === "/") {
       const id = env.QUIZ_ROOM.idFromName("main");

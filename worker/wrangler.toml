@@ -7,6 +7,15 @@ compatibility_date = "2025-01-01"
 name = "QUIZ_ROOM"
 class_name = "QuizRoom"
 
+# Step 1: account + server coin ledger — account တစ်ခုချင်းစီ DO တစ်ခု
+[[durable_objects.bindings]]
+name = "ACCOUNT_STORE"
+class_name = "AccountStore"
+
 [[migrations]]
 tag = "v1"
 new_sqlite_classes = ["QuizRoom"]
+
+[[migrations]]
+tag = "v2"
+new_sqlite_classes = ["AccountStore"]

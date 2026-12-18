@@ -58,3 +58,17 @@ window.SQ_CONFIG = { LIVE_WS_URL: "wss://shwequiz-live.<သင့်အကော
   (ဝင်ကြေး coin က client ဘက်မှာ သိမ်းထားသဖြင့် ဆုံးရှုံးမှု မရှိပါ)
 - Coin စနစ်သည် client ဘက်မှာသာ ရှိသေးသည် (Phase ၃ မှာ account/server နှင့် ချိတ်မည်)
 - မေးခွန်း ၃၆ ခုသာ ရှိသေးသည် — launch အတွက် ၁,၀၀၀+ လိုသည်
+
+## Step 1 — အကောင့် + server coin ledger (v19)
+
+- `src/account.js` — account logic (unit test ပါ) · `src/index.js` မှာ
+  `AccountStore` Durable Object + `/account/register|login|recover|me|sync|logout`
+  POST endpoint များ (CORS ပါ)။ Account တစ်ခုချင်းစီကို DO တစ်ခုစီ
+  (`acct:` + အမည်) ထဲ သိမ်းသည်။
+- Deploy helper မှာ ပြင်ရန်: modules ထဲ `account.js` ထည့်၊ bindings ထဲ
+  `{"type":"durable_object_namespace","name":"ACCOUNT_STORE","class_name":"AccountStore"}`
+  ထည့်၊ migrations ကို `{"old_tag":"v1","new_tag":"v2","steps":[{"new_sqlite_classes":["AccountStore"]}]}`
+  ပြောင်း (ပထမအကြိမ်သာ; နောက်ပိုင်း old/new v2)။
+- PIN/recovery/token hash သာ သိမ်းသည်။ Coin sync delta ကို clamp လုပ်ပြီး
+  တစ်နာရီ ledger cap ရှိသည် — သို့သော် solo/live ရလဒ်ကို server က
+  သီးခြား မစစ်သေးသဖြင့် tamper လုံးဝ မကာကွယ်နိုင်သေးပါ (cap အတွင်းသာ)။

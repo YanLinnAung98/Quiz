@@ -215,7 +215,7 @@ function loadIntroArt() {
     const i = $(sel); if (i && window.SQ_INTRO_IMG) i.src = window.SQ_INTRO_IMG; }); };
   if (window.SQ_INTRO_IMG) { set(); return; }
   if (introArtLoading) return; introArtLoading = true;
-  const s = document.createElement("script"); s.src = "assets/js/intro.js?v=18";
+  const s = document.createElement("script"); s.src = "assets/js/intro.js?v=19";
   s.onload = set; document.head.appendChild(s);
 }
 function applyMotion() {
@@ -584,12 +584,7 @@ function renderBoard() {
 
 /* ---------- ဝင်/ထွက် / profile ---------- */
 $("#guestBtn").onclick = () => { save(); go("home"); toast("ဧည့်သည်အဖြစ် ဝင်လာပါပြီ"); };
-$("#loginBtn").onclick = () => {
-  const name = $("#loginName").value.trim().slice(0, 24);
-  if (!name) { toast("အမည် ရိုက်ထည့်ပါ"); return; }
-  S.name = name; S.guest = false; save(); go("home");
-  toast("အမည်သိမ်းပြီး ဝင်လာပါပြီ — online အကောင့်စနစ် မကြာမီ လာမည်");
-};
+/* login/register ကို assets/js/account.js က ကိုင်တွယ်သည် (Step 1) */
 $("#logoutBtn").onclick = () => { save(); go("login"); };
 $("#saveNameBtn").onclick = () => {
   const name = $("#nameInput").value.trim().slice(0, 24);

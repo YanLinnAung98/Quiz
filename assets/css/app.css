@@ -1976,3 +1976,11 @@ body.v18-entrance-goldrain .fx-card.me{animation:fxcardin .55s both,v18spot 1.4s
   .fx18-vs,.fx18-rays,.fx18-roundcard.fx18-show{animation:none!important}
   body[class*="v18-entrance-"] .fx-card.me{animation:none!important}
 }
+
+/* v19 account — recovery code overlay (တစ်ကြိမ်သာ ပြသည်) */
+.acct-recovery{position:fixed;inset:0;z-index:90;display:none;align-items:center;justify-content:center;background:rgba(8,5,35,.82);padding:22px}
+.acct-recovery-card{width:100%;max-width:380px;background:linear-gradient(180deg,#2a2270,#1b1748);border:1.5px solid rgba(246,196,83,.65);border-radius:22px;padding:22px 18px;text-align:center;box-shadow:0 24px 60px rgba(0,0,0,.55)}
+.acct-recovery-card h3{margin:0 0 8px;font-size:19px;color:#ffd982}
+.acct-recovery-card p{margin:0;font-size:13px;line-height:1.7;color:#e8e4ff}
+.acct-recovery-code{margin:16px 0 6px;font-size:26px;font-weight:900;letter-spacing:2px;color:#fff;background:rgba(255,255,255,.08);border:1.5px dashed rgba(246,196,83,.8);border-radius:16px;padding:16px 8px;font-family:ui-monospace,Menlo,Consolas,monospace}
+#acctBox .hbtns{margin-top:10px}

@@ -6,10 +6,10 @@
 <meta name="theme-color" content="#1b1748">
 <title>ရွှေဉာဏ်စမ်း · ShweQuiz</title>
 <meta name="description" content="မြန်မာဘာသာ quiz show game — တစ်ယောက်တည်း ကစားပါ၊ Live show ကြည့်ပါ၊ ချန်ပီယံဖြစ်ပါ။">
-<link rel="manifest" href="manifest.webmanifest?v=18">
-<link rel="icon" type="image/svg+xml" href="assets/img/icon.svg?v=18">
-<link rel="apple-touch-icon" href="assets/img/icon.svg?v=18">
-<link rel="stylesheet" href="assets/css/app.css?v=18">
+<link rel="manifest" href="manifest.webmanifest?v=19">
+<link rel="icon" type="image/svg+xml" href="assets/img/icon.svg?v=19">
+<link rel="apple-touch-icon" href="assets/img/icon.svg?v=19">
+<link rel="stylesheet" href="assets/css/app.css?v=19">
 </head>
 <body>
 <div class="phone" id="phone">
@@ -20,12 +20,18 @@
   <div class="logo" style="margin-top:20px"><div class="t1">SHWE QUIZ</div><div class="t2">ရွှေဉာဏ်စမ်း</div><div class="t3">မြန်မြန်ဖြေ · မှန်မှန်ဖြေ · ချန်ပီယံဖြစ်</div></div>
   <img id="loginHost" data-img="host-wave" alt="" style="height:190px;object-fit:contain;margin:10px auto 0;display:block">
   <button class="bigbtn gold" style="margin-top:14px" id="guestBtn">ဧည့်သည်အဖြစ် ချက်ချင်း ကစားမယ်</button>
-  <div class="orline">အကောင့်ရှိပြီးသားဆိုရင်</div>
-  <div class="field"><label for="loginName">အမည်</label><input id="loginName" placeholder="ကစားသူ အမည် ရိုက်ပါ" autocomplete="name" maxlength="24"></div>
-  <div class="field"><label for="loginEmail">အီးမေးလ်</label><input id="loginEmail" type="email" placeholder="name@example.com" autocomplete="email"></div>
-  <div class="field"><label for="loginPass">စကားဝှက်</label><input id="loginPass" type="password" placeholder="••••••••" autocomplete="current-password"></div>
-  <button class="guestbtn" id="loginBtn">အကောင့်ဖြင့် ဝင်ရောက်မယ်</button>
-  <p class="sub" style="text-align:center;margin-top:14px">ဧည့်သည်အဖြစ် ကစားရင် တိုးတက်မှုကို ဒီဖုန်းထဲမှာ<br>သိမ်းထားပြီး နောက်မှ အကောင့်နဲ့ ဆက်ချိတ်နိုင်ပါတယ်</p>
+  <div class="orline">အကောင့်ဖြင့် ဝင်ရန် / အသစ်ဖွင့်ရန်</div>
+  <div class="field"><label for="loginName">အမည် (အကောင့်အမည်)</label><input id="loginName" placeholder="ကစားသူ အမည် ရိုက်ပါ" autocomplete="username" maxlength="24"></div>
+  <div class="field"><label for="loginPin">PIN ဂဏန်း ၄–၆ လုံး</label><input id="loginPin" type="password" inputmode="numeric" placeholder="••••" autocomplete="current-password" maxlength="6"></div>
+  <button class="bigbtn gold" style="margin-top:14px" id="loginBtn">အကောင့်ဖြင့် ဝင်ရောက်မယ်</button>
+  <button class="guestbtn" id="registerBtn">အကောင့်အသစ် ဖွင့်မယ် (တိုးတက်မှု တင်သွင်းပေးမည်)</button>
+  <button class="guestbtn" id="recoverToggle" type="button">PIN မေ့သွားပါသလား</button>
+  <div id="recoverBox" style="display:none">
+    <div class="field"><label for="recoverCode">Recovery Code</label><input id="recoverCode" placeholder="XXXX-XXXX-XXXX" autocomplete="off" maxlength="14"></div>
+    <div class="field"><label for="recoverPin">PIN အသစ် ဂဏန်း ၄–၆ လုံး</label><input id="recoverPin" type="password" inputmode="numeric" placeholder="••••" autocomplete="new-password" maxlength="6"></div>
+    <button class="guestbtn" id="recoverBtn">Recovery code ဖြင့် ပြန်ဝင်မယ်</button>
+  </div>
+  <p class="sub" style="text-align:center;margin-top:14px">အကောင့်ဖွင့်ရင် coin၊ XP နဲ့ ပစ္စည်းများကို server မှာ<br>သိမ်းထားပြီး ဖုန်းပြောင်းလည်း ပြန်ဝင်နိုင်ပါတယ်။<br>ဧည့်သည်အဖြစ် ကစားရင် ဒီဖုန်းထဲမှာသာ သိမ်းထားပါမယ်။</p>
 </section>
 
 <!-- ပင်မ -->
@@ -322,16 +328,17 @@
 </nav>
 <div class="toast" id="toast"></div>
 </div>
-<script src="data/questions.js?v=18"></script>
-<script src="assets/js/images.js?v=18"></script>
+<script src="data/questions.js?v=19"></script>
+<script src="assets/js/images.js?v=19"></script>
 <script>document.querySelectorAll("[data-img]").forEach(function(el){var s=window.SQ_IMG&&SQ_IMG[el.getAttribute("data-img")];if(s)el.src=s;});</script>
-<script src="assets/js/motion.js?v=18"></script>
-<script src="assets/js/motion-player.js?v=18"></script>
-<script src="assets/js/preview.js?v=18"></script>
-<script src="assets/js/config.js?v=18"></script>
-<script src="assets/js/bgm.js?v=18"></script>
-<script src="assets/js/app.js?v=18"></script>
-<script src="assets/js/stage-world.js?v=18"></script>
-<script src="assets/js/live.js?v=18"></script>
+<script src="assets/js/motion.js?v=19"></script>
+<script src="assets/js/motion-player.js?v=19"></script>
+<script src="assets/js/preview.js?v=19"></script>
+<script src="assets/js/config.js?v=19"></script>
+<script src="assets/js/bgm.js?v=19"></script>
+<script src="assets/js/app.js?v=19"></script>
+<script src="assets/js/account.js?v=19"></script>
+<script src="assets/js/stage-world.js?v=19"></script>
+<script src="assets/js/live.js?v=19"></script>
 </body>
 </html>

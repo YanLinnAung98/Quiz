@@ -110,3 +110,14 @@ Live survival show (၁၀ ယောက်၊ အဖြေဘက်ရွေး�
 - `questions/starter-questions.md` — စတင်မေးခွန်း ၃၆ ခု (draft၊ စစ်ဆေးရန်လို)
 - `worker/` — Live server (Cloudflare Worker + Durable Object) + unit tests
 - `assets/js/live.js` — Live client (online + bot demo) · `assets/js/config.js` — server URL ထည့်ရန်
+
+## ၈။ အဆင့်ဆင့် ကျန်ရှိမှု (Yan: "အဆင့်ဆင့်လုပ်သွားပါ" — 2026-12-18)
+
+1. **Step 1 — အကောင့် + server coin ledger (v19, ဆောက်ပြီး deploy စောင့်)**
+   အမည်+PIN register/login၊ recovery code တစ်ကြိမ်သာ၊ account တစ်ခုချင်းစီ
+   AccountStore Durable Object၊ PIN/token hash သာ သိမ်း၊ guest migration cap၊
+   sync delta clamp + တစ်နာရီ ledger cap၊ server profile အမှန်။
+2. Step 2 — online သူငယ်ချင်း (ရှာ/ထည့်/server sync challenge)
+3. Step 3 — မေးခွန်း ၁,၀၀၀ အထိ တိုး
+4. Step 4 — ငွေပေးချေမှု (KBZPay/WavePay + admin) + admin panel
+5. Step 5 — Android APK
