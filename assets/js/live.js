@@ -37,7 +37,7 @@
     if (window.SQ_STAGE) { applyStageBg(); return; }
     if (stageLoading) return; stageLoading = true;
     const sc = document.createElement("script");
-    sc.src = "assets/js/stage.js?v=16";
+    sc.src = "assets/js/stage.js?v=17";
     sc.onload = applyStageBg;
     document.head.appendChild(sc);
   }
@@ -76,6 +76,33 @@
   const charImg = id => (SQ.CHARACTERS.find(c => c.id === id) || SQ.CHARACTERS[0]).img;
   const me = () => V.players.find(p => p.id === V.myId) || null;
   const iAmAlive = () => { const m = me(); return !!(m && m.alive && V.role === "player"); };
+  /* v17 comment overlay: one deduped stream feeds the 3-line social-style
+     overlay. Server state (full chatLog at reveal) + chatBatch (held
+     messages) can carry the same message twice — dedupe by identity. */
+  let chatSeq = 0;
+  const chatKey = m => [m.ts || "", m.from || "", m.char || "", m.text || ""].join("|");
+  function normalizeChat(m) {
+    if (!m) return null;
+    const out = { from: m.from || "ကြည့်သူ", char: m.char || null,
+      text: String(m.text || ""), ts: m.ts || (Date.now() + (++chatSeq)) };
+    out.key = chatKey(out);
+    return out.text ? out : null;
+  }
+  function addChat(m) {
+    const msg = normalizeChat(m);
+    if (!msg || V.chat.some(x => (x.key || chatKey(x)) === msg.key)) return;
+    V.chat.push(msg);
+    if (V.chat.length > 30) V.chat = V.chat.slice(-30);
+  }
+  function setChat(list) {
+    const seen = new Set(), out = [];
+    (list || []).forEach(m => {
+      const msg = normalizeChat(m);
+      if (msg && !seen.has(msg.key)) { seen.add(msg.key); out.push(msg); }
+    });
+    V.chat = out.slice(-30);
+  }
+  const canChatNow = () => !(V.phase === "question" && iAmAlive());
 
   /* ---------- coin effects ---------- */
   function applyEntry(msg) {
@@ -118,7 +145,7 @@
         V.matchId = msg.matchId || V.matchId;
         if (msg.question) { V.question = msg.question; }
         if (msg.myChoice != null) V.myChoice = msg.myChoice;
-        if (msg.chat) V.chat = msg.chat;
+        if (msg.chat) setChat(msg.chat);
         if (msg.guess) V.guess = msg.guess;
         if (msg.championId) V.champion = { winnerId: msg.championId, winnerName: msg.champion, prize: V.prize };
         break;
@@ -171,8 +198,8 @@
         applyChampion(msg); confetti();
         SQ.go("live");
         break;
-      case "chat": V.chat.push(msg); if (V.chat.length > 30) V.chat.shift(); break;
-      case "chatBatch": (msg.messages || []).forEach(m => { V.chat.push(m); }); if (V.chat.length > 30) V.chat = V.chat.slice(-30); break;
+      case "chat": addChat(msg); break;
+      case "chatBatch": (msg.messages || []).forEach(addChat); break;
       case "guess": V.guess = msg; break;
       case "myGuess": V.myGuess = msg.side; break;
       case "reactions": V.reactions = msg.counts || V.reactions; break;
@@ -476,22 +503,41 @@
       showReady: () => V.role === "player" && (V.phase === "ready" || V.phase === "idle") && !(me() && me().ready),
       ready: () => $("#lvReadyBtn").click(),
       watch: () => $("#lvWatchBtn").click(),
-      leave: () => $("#lvLeaveBtn").click(),
+      leave: () => { if (window.SQWorld && SQWorld.requestExit) SQWorld.requestExit(); else exitLive(); },
+      exitInfo: () => {
+        if (V.role === "player" && iAmAlive() && ["lobby", "question", "reveal"].includes(V.phase))
+          return { title: "ပွဲက ထွက်မှာ သေချာလား",
+            body: "ထွက်လိုက်ရင် ရှုံးသူအဖြစ် သတ်မှတ်ခံရပြီး ဝင်ကြေး ◉ " + mmNum(V.entryFee || ENTRY_FEE) + " ပြန်မရပါ။",
+            confirm: "ထွက်မယ်" };
+        if (V.role === "queue")
+          return { title: "တန်းစီက ထွက်မှာ သေချာလား",
+            body: "တန်းစီအဆင့် ပျောက်သွားပါမယ်။ ဝင်ကြေး မနှုတ်ထားပါ။", confirm: "ထွက်မယ်" };
+        if (V.role === "player" && ["idle", "ready"].includes(V.phase))
+          return { title: "Live show က ထွက်မှာ သေချာလား",
+            body: "ပွဲ မစသေးပါ။ ဝင်ကြေး မနှုတ်ထားပါ။", confirm: "ထွက်မယ်" };
+        return { title: "Live show က ထွက်မှာ သေချာလား",
+          body: "Live ပင်မသို့ ပြန်သွားပါမယ်။", confirm: "ထွက်မယ်" };
+      },
+      confirmExit: () => exitLive(),
       choose: side => { const b = side === 0 ? $("#lvSideL") : $("#lvSideR"); if (b && !b.disabled) b.click(); },
       revealHtml: () => $("#lvReveal") ? $("#lvReveal").innerHTML : "",
       champHtml: () => `<div class="winname">${esc(V.champion.winnerName || "ချန်ပီယံ")}${V.champion.winnerId === V.myId ? " — ကျွန်တော် ချန်ပီယံ" : " ချန်ပီယံ"}</div>
         <div class="winsub">ဆု ◉ ${mmNum(V.champion.prize)} · အကျော့ ${mm(V.round)} ခုအပြီး</div>
         <button class="bigbtn gold" id="wAgain">နောက်ပွဲ တန်းစီမယ်</button>
-        <button class="guestbtn" id="wHome">ပင်မသို့ ပြန်မယ်</button>`,
+        <button class="guestbtn" id="wHome">Live ပင်မသို့ ပြန်မယ်</button>`,
       again: () => { const b = $("#lvAgainBtn"); if (b) b.click(); },
       home: () => leaveLive(),
       mute: () => { const b = $("#lvMuteBtn"); if (b) b.click(); },
       muted: () => !SQ.state.sound,
-      fillDrawer: drawer => {
-        const spec = $("#lvSpecPanel");
-        if (spec && drawer.dataset.filled !== "1") { drawer.appendChild(spec); drawer.dataset.filled = "1"; }
-        if (spec) spec.style.display = "block";
-      },
+      /* v17 social-style comment overlay data + input (no chat drawer) */
+      chatMessages: () => V.chat,
+      chatState: () => canChatNow()
+        ? { canChat: true, note: "" }
+        : { canChat: false, note: "အဖြေ ပိတ်ပြီးမှ comment တွေ ပြပါမယ်" },
+      sendChat: text => sendChatText(text),
+      avatarImg: charId => charId === "host"
+        ? (window.SQ_IMG || {})["host-talk"]
+        : (SQ.CHARACTERS.some(c => c.id === charId) ? charImg(charId) : null),
       /* v14 spectator broadcast view (watch-only): pure spectators, queued
          viewers and eliminated players share the same TV frame */
       isSpectator: () => V.role !== "player" ||
@@ -599,13 +645,13 @@
     const D = {
       timers, players, alive: new Set(players.map(p => p.id)), round: 0, matchId: Date.now() % 100000,
       choices: {}, correct: 0, usedQ: new Set(), guessCounts: { 0: 0, 1: 0 }, myGuessSide: null,
-      stopped: false, chatTimer: null
+      stopped: false, chatTimer: null, heldChat: []
     };
     demo = D;
     V.myId = intent === "watch" ? null : myId;
     V.role = intent === "watch" ? "spectator" : "player";
     V.watching = 23 + Math.floor(Math.random() * 30);
-    V.chat = [{ from: "စနစ်", text: "အစမ်းပွဲ (bot များ) စတင်ပါပြီ — တကယ့် online မဟုတ်ပါ" }];
+    setChat([{ from: "စနစ်", char: "host", text: "အစမ်းပွဲ (bot များ) စတင်ပါပြီ — တကယ့် online မဟုတ်ပါ" }]);
     const stateMsg = () => ({
       type: "state", phase: V.phase, round: D.round, matchId: D.matchId,
       players: D.players.map((p, i) => ({ ...p, seat: i + 1, alive: D.alive.has(p.id) })),
@@ -703,9 +749,13 @@
       later(guessTick, 800);
       const chatTick = () => {
         if (D.stopped || !["question", "reveal"].includes(V.phase)) return;
-        const name = BOT_NAMES[Math.floor(Math.random() * BOT_NAMES.length)];
+        const bot = bots[Math.floor(Math.random() * bots.length)];
         const text = BOT_CHAT[Math.floor(Math.random() * BOT_CHAT.length)];
-        handleMsg({ type: "chat", from: name, text });
+        const msg = { type: "chat", from: bot.name, char: bot.char, text, ts: Date.now() };
+        /* anti-cheat (online အတိုင်း): ကစားနေဆဲသူ question မှာ chat မမြင်ရ၊
+           reveal ရောက်မှ ထိန်းထားတာတွေ တစ်ပြိုင်နက် ပြသည် */
+        if (V.phase === "question" && intent === "play" && D.alive.has(myId)) D.heldChat.push(msg);
+        else handleMsg(msg);
         if (Math.random() < 0.6) {
           const kinds = ["clap", "heart", "wow", "laugh"];
           V.reactions[kinds[Math.floor(Math.random() * 4)]] += 1 + Math.floor(Math.random() * 4);
@@ -745,6 +795,10 @@
         eliminated, alive: [...D.alive], revive, choices: { ...D.choices },
         guess: V.guess, reactions: { ...V.reactions }
       });
+      if (D.heldChat.length) {
+        handleMsg({ type: "chatBatch", messages: D.heldChat });
+        D.heldChat = [];
+      }
       pushState();
       later(() => { if (D.alive.size <= 1) finish(); else nextRound(); }, 4500);
     }
@@ -773,7 +827,7 @@
       handleMsg({ type: "positions", choices: { ...D.choices } });
     };
     D.guess = side => { D.myGuessSide = side; handleMsg({ type: "myGuess", side }); emitGuess(); };
-    D.chat = text => handleMsg({ type: "chat", from: SQ.state.name, text });
+    D.chat = text => handleMsg({ type: "chat", from: SQ.state.name, char: SQ.state.character, text, ts: Date.now() });
     D.react = kind => { V.reactions[kind]++; render(); };
     render();
   }
@@ -793,6 +847,7 @@
     if (bgm()) { bgm().unlock(); bgm().opening(); }
     V.phase = "idle"; V.players = []; V.question = null; V.reveal = null; V.champion = null;
     V.chat = []; V.myChoice = null; V.positions = {}; V.hostEnteredFor = null;
+    if (window.SQWorld && SQWorld.resetComments) SQWorld.resetComments();
     hostPose("wave"); setSpeech(intent === "watch" ? "ကြည့်သူအဖြစ် ကြိုဆိုပါတယ်။ ပွဲကို ကြည့်ပြီး အဖြေ ခန့်မှန်းကစားပါ။" : HOST_LINES.idle);
     SQ.go("lobby");
     if (V.mode === "online") startOnline(intent);
@@ -821,7 +876,21 @@
     stopDemo();
     if (wsRetryTimer) { clearTimeout(wsRetryTimer); wsRetryTimer = null; }
     if (ws) { const old = ws; ws = null; try { old.close(); } catch (e) {} }
-    SQ.go("home");
+    SQ.go("livehome");
+  }
+  /* v17 exit button: tell the server first (queue/seat/alive cleanup, no
+     ghost), give the leave frame a beat to flush, then close + live-home. */
+  let exiting = false;
+  function exitLive() {
+    if (exiting || !V.active) return;
+    exiting = true;
+    if (V.mode === "online" && ws && ws.readyState === 1) {
+      sendOnline({ type: "leave" });
+      setTimeout(() => { exiting = false; leaveLive(); }, 90);
+    } else {
+      exiting = false;
+      leaveLive();
+    }
   }
 
   /* ---------- UI wiring ---------- */
@@ -837,8 +906,8 @@
   };
   $("#lvWatchBtn").onclick = () => enterLive(V.role === "spectator" ? "play" : "watch");
   $("#lvLeaveBtn").onclick = () => {
-    if (V.mode === "online") sendOnline({ type: "leave" });
-    leaveLive();
+    if (window.SQWorld && SQWorld.requestExit) SQWorld.requestExit();
+    else exitLive();
   };
   const choose = side => {
     if (V.phase !== "question" || !iAmAlive()) return;
@@ -879,16 +948,20 @@
     }
     else if (demo) demo.react(b.dataset.react);
   });
-  function sendChat() {
-    const input = $("#lvChatInput");
-    const text = input.value.trim().slice(0, 120);
-    if (!text) return;
+  function sendChatText(raw) {
+    const text = String(raw || "").trim().slice(0, 120);
+    if (!text) return false;
+    if (!canChatNow()) { SQ.toast("ကစားနေဆဲမှာ comment ပို့လို့ မရပါ — အဖြေ ပိတ်ပြီးမှ ပို့ပါ"); return false; }
     const now = Date.now();
-    if (now - lastChatSent < Math.max(300, 3000 * speedScale())) { SQ.toast("၃ စက္ကန့်တစ်စောင်သာ ပို့နိုင်ပါတယ်"); return; }
+    if (now - lastChatSent < Math.max(300, 3000 * speedScale())) { SQ.toast("၃ စက္ကန့်တစ်စောင်သာ ပို့နိုင်ပါတယ်"); return false; }
     lastChatSent = now;
-    input.value = "";
     if (V.mode === "online") sendOnline({ type: "chat", text });
     else if (demo) demo.chat(text);
+    return true;
+  }
+  function sendChat() {
+    const input = $("#lvChatInput");
+    if (sendChatText(input.value)) input.value = "";
   }
   $("#lvChatSend").onclick = sendChat;
   $("#lvChatInput").addEventListener("keydown", e => { if (e.key === "Enter") sendChat(); });
@@ -911,7 +984,7 @@
   };
 
   window.SQ_LIVE = {
-    enter: enterLive, leave: leaveLive,
+    enter: enterLive, leave: leaveLive, exit: exitLive,
     view: () => V, speed: 1, rig: null,
     debugCorrectSide: () => (demo ? demo.correct : null),
     onShow: name => {

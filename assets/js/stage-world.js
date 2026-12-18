@@ -1,5 +1,5 @@
 "use strict";
-/* ShweQuiz live renderer v15 — FIXED PORTRAIT STAGE.
+/* ShweQuiz live renderer v17 — FIXED PORTRAIT STAGE + social comment overlay.
  *
  * The v10-v14 world-camera projection is abandoned for live screens: on tall
  * phones it sliced the backdrop into rectangles and scattered actors/cards.
@@ -16,6 +16,9 @@
   let zoneEls = [], confEl = null;
   let actors = new Map(), preview = null, previewTimers = [];
   let specTimer = null, specShot = 0, lastLobbyKey = "", currentScene = "", lastQKey = "", lastPhase = "";
+  /* v17 comment overlay state */
+  let commentSeen = new Set(), commentQueue = [], commentVisible = [];
+  let commentSeeded = false, commentPumpTimer = null, lastHelpers = null;
 
   /* Fixed percentage slots. x/y are the actor's feet; w is % of stage width. */
   const PLATFORM_SPOTS = [
@@ -113,8 +116,9 @@
       <div class="fx-frame" aria-hidden="true"><i class="tl"></i><i class="tr"></i><i class="bl"></i><i class="br"></i></div>
 
       <div class="fx-topbar">
+        <button class="fx-exit" id="fxExit" type="button" aria-label="Live show က ထွက်မယ်">✕<span>ထွက်မယ်</span></button>
         <span class="fx-live">LIVE</span><span class="fx-title">ရှင်သန်ဉာဏ်စမ်း</span>
-        <span class="fx-ver">v16</span>
+        <span class="fx-ver">v17</span>
         <span class="fx-specchip" id="fxSpecChip" style="display:none">ကြည့်ရှုနေသည်</span>
         <span class="fx-pill" id="fxWatching"></span>
         <button class="fx-pill fx-btn" id="fxMute" type="button">အသံ</button>
@@ -163,8 +167,25 @@
         </div>
       </div>
 
-      <button class="fx-chatbtn" id="fxChatBtn" type="button" style="display:none">Chat</button>
-      <div class="fx-drawer" id="fxDrawer" style="display:none"></div>
+      <div class="fx-comments" id="fxComments" aria-live="polite" aria-label="Live comment များ"></div>
+      <div class="fx-commentbar" id="fxCommentBar" style="display:none">
+        <div class="fx-commentpill" id="fxCommentPill">
+          <input id="fxCommentInput" maxlength="120" placeholder="comment ရေးပါ…" aria-label="comment ရေးပါ">
+          <button id="fxCommentSend" type="button">ပို့မယ်</button>
+        </div>
+        <div class="fx-commentnote" id="fxCommentNote" style="display:none"></div>
+      </div>
+
+      <div class="fx-exitconfirm" id="fxExitConfirm" style="display:none" role="alertdialog" aria-modal="true" aria-labelledby="fxExitTitle">
+        <div class="fx-exitcard">
+          <b id="fxExitTitle">Live show က ထွက်မှာ သေချာလား</b>
+          <p id="fxExitBody"></p>
+          <div class="fx-exitbtns">
+            <button id="fxExitCancel" type="button">ဆက်ကြည့်မယ်</button>
+            <button id="fxExitYes" type="button">ထွက်မယ်</button>
+          </div>
+        </div>
+      </div>
       <button class="fx-skip" id="fxSkip" type="button" style="display:none">ကျော်မယ် ›</button>`;
 
     document.querySelector(".phone").appendChild(root);
@@ -188,14 +209,115 @@
       c.style.animationDelay = (-Math.random() * 3.5) + "s";
       confEl.appendChild(c);
     }
-    root.querySelector("#fxChatBtn").onclick = () => {
-      const d = root.querySelector("#fxDrawer");
-      d.style.display = d.style.display === "none" ? "block" : "none";
+    root.querySelector("#fxExit").onclick = openExitConfirm;
+    root.querySelector("#fxExitCancel").onclick = closeExitConfirm;
+    root.querySelector("#fxExitConfirm").addEventListener("click", e => {
+      if (e.target.id === "fxExitConfirm") closeExitConfirm();
+    });
+    root.querySelector("#fxExitYes").onclick = () => {
+      closeExitConfirm();
+      if (lastHelpers && lastHelpers.confirmExit) lastHelpers.confirmExit();
     };
+    const sendComment = () => {
+      const input = root.querySelector("#fxCommentInput");
+      if (lastHelpers && lastHelpers.sendChat && lastHelpers.sendChat(input.value)) {
+        input.value = "";
+        input.blur();
+      }
+    };
+    root.querySelector("#fxCommentSend").onclick = sendComment;
+    root.querySelector("#fxCommentInput").addEventListener("keydown", e => {
+      if (e.key === "Enter") sendComment();
+    });
     return root;
   }
 
   const q = s => root.querySelector(s);
+
+  /* ---------- v17 exit confirm (always-visible ✕ ထွက်မယ်) ---------- */
+  function openExitConfirm() {
+    if (!root) return;
+    const info = lastHelpers && lastHelpers.exitInfo
+      ? lastHelpers.exitInfo()
+      : { title: "Live show က ထွက်မှာ သေချာလား", body: "Live ပင်မသို့ ပြန်သွားပါမယ်။", confirm: "ထွက်မယ်" };
+    q("#fxExitTitle").textContent = info.title;
+    q("#fxExitBody").textContent = info.body;
+    q("#fxExitYes").textContent = info.confirm || "ထွက်မယ်";
+    q("#fxExitConfirm").style.display = "flex";
+  }
+  function closeExitConfirm() {
+    if (root) q("#fxExitConfirm").style.display = "none";
+  }
+  function requestExit() { build(); openExitConfirm(); }
+
+  /* ---------- v17 social live comment overlay ----------
+     Max 3 lines bottom-left, pointer-events none. New comment slides in at
+     the bottom, the stack scrolls up, the oldest fades/collapses out.
+     Each comment also fades on its own after ~6s. Held anti-cheat messages
+     arrive as a batch at reveal and play through the same queue. */
+  function commentKey(m) {
+    return m.key || [m.ts || "", m.from || "", m.char || "", m.text || ""].join("|");
+  }
+  function resetComments() {
+    commentSeen = new Set(); commentQueue = []; commentSeeded = false;
+    commentVisible.forEach(v => { clearTimeout(v.timer); v.el.remove(); });
+    commentVisible = [];
+    if (commentPumpTimer) { clearTimeout(commentPumpTimer); commentPumpTimer = null; }
+    if (root) q("#fxComments").innerHTML = "";
+  }
+  function syncComments(helpers) {
+    const list = helpers.chatMessages ? helpers.chatMessages() : [];
+    const fresh = list.filter(m => !commentSeen.has(commentKey(m)));
+    fresh.forEach(m => commentSeen.add(commentKey(m)));
+    if (!fresh.length) return;
+    /* first sync (joining mid-show): seed history silently, show last 3 */
+    const show = commentSeeded ? fresh.slice(-12) : fresh.slice(-3);
+    commentSeeded = true;
+    commentQueue.push(...show);
+    if (commentQueue.length > 12) commentQueue = commentQueue.slice(-12);
+    pumpComments(helpers);
+  }
+  function pumpComments(helpers) {
+    if (commentPumpTimer || !commentQueue.length) return;
+    showComment(commentQueue.shift(), helpers);
+    if (commentQueue.length) {
+      /* batch (reveal) plays through briskly, live chat shows at once */
+      commentPumpTimer = setTimeout(() => {
+        commentPumpTimer = null;
+        pumpComments(helpers);
+      }, commentVisible.length >= 3 ? 650 : 120);
+    }
+  }
+  function showComment(m, helpers) {
+    const box = q("#fxComments");
+    const el = document.createElement("div");
+    el.className = "fx-comment";
+    const avatar = helpers.avatarImg ? helpers.avatarImg(m.char) : null;
+    el.innerHTML = (avatar
+      ? `<img class="fx-cavatar" src="${avatar}" alt="">`
+      : `<span class="fx-cavatar fx-cdot">${esc(String(m.from || "?").slice(0, 1))}</span>`) +
+      `<span class="fx-cbody"><b>${esc(m.from)}</b> ${esc(m.text)}</span>`;
+    box.appendChild(el);
+    const item = { el, timer: null };
+    commentVisible.push(item);
+    requestAnimationFrame(() => el.classList.add("in"));
+    while (commentVisible.length > 3) retireComment(commentVisible.shift());
+    item.timer = setTimeout(() => {
+      const i = commentVisible.indexOf(item);
+      if (i >= 0) commentVisible.splice(i, 1);
+      retireComment(item);
+    }, 6000);
+  }
+  function retireComment(item) {
+    if (!item || item.retiring) return;
+    item.retiring = true;
+    clearTimeout(item.timer);
+    const el = item.el;
+    el.style.height = el.offsetHeight + "px";
+    void el.offsetHeight;
+    el.classList.add("out");
+    setTimeout(() => el.remove(), 420);
+  }
 
   function setScene(name) {
     if (currentScene === name) return;
@@ -409,6 +531,7 @@
 
   function update(V, helpers) {
     build();
+    lastHelpers = helpers;
     if (preview) return; /* preview owns the scene until it ends */
     root.style.display = "block";
     const inLobby = ["idle", "ready", "lobby"].includes(V.phase);
@@ -498,8 +621,9 @@
     }
 
     const reacts = q("#fxReacts");
-    reacts.style.display = specMode ? "flex" : "none";
-    if (specMode && helpers.reactions) {
+    const showReacts = specMode || (!inLobby && ["reveal", "champion"].includes(V.phase));
+    reacts.style.display = showReacts ? "flex" : "none";
+    if (showReacts && helpers.reactions) {
       const counts = helpers.reactions();
       reacts.querySelectorAll("button").forEach(b => {
         b.querySelector("b").textContent = helpers.mmNum(counts[b.dataset.r] || 0);
@@ -528,7 +652,7 @@
         ? "ကစားသူအဖြစ် တန်းစီမယ်" : "ကြည့်သူအဖြစ် ကြည့်မယ်";
       q("#fxWatch").onclick = helpers.watch;
       q("#fxLeave").style.display = V.role === "spectator" ? "none" : "block";
-      q("#fxLeave").onclick = helpers.leave;
+      q("#fxLeave").onclick = openExitConfirm;
     }
 
     const reveal = q("#fxReveal");
@@ -554,25 +678,44 @@
       champ.dataset.html = "";
     }
 
-    const chatBtn = q("#fxChatBtn");
-    chatBtn.style.display = inLobby ? "none" : "block";
-    chatBtn.textContent = specMode
-      ? "Chat" + (helpers.chatCount && helpers.chatCount() ? " · " + helpers.mm(helpers.chatCount()) : "")
-      : "Chat · ခန့်မှန်း";
-    const drawer = q("#fxDrawer");
-    if (drawer.style.display !== "none") helpers.fillDrawer(drawer);
+    /* v17 comment overlay + input bar. Positioned above whichever bottom
+       control stack is live (answers / guess+queue / lobby buttons / champ
+       panel) so it never covers the contestant controls. Anti-cheat: an
+       alive player in question phase sees NO comments and a locked note;
+       held messages sync in at reveal. */
+    const chatSt = helpers.chatState ? helpers.chatState() : { canChat: true, note: "" };
+    const commentsEl = q("#fxComments"), barEl = q("#fxCommentBar");
+    let barBottom;
+    if (inLobby) barBottom = helpers.showReady() ? 156 : 96;
+    else if (V.phase === "champion") barBottom = 176;
+    else if (specMode) barBottom = 198;
+    else barBottom = 84;
+    barEl.style.display = "flex";
+    barEl.style.bottom = `calc(${barBottom}px + env(safe-area-inset-bottom,0px))`;
+    q("#fxCommentPill").style.display = chatSt.canChat ? "flex" : "none";
+    const noteEl = q("#fxCommentNote");
+    noteEl.style.display = chatSt.canChat ? "none" : "block";
+    noteEl.textContent = chatSt.note || "";
+    commentsEl.style.bottom = `calc(${barBottom + 52}px + env(safe-area-inset-bottom,0px))`;
+    if (chatSt.canChat) {
+      commentsEl.style.display = "flex";
+      syncComments(helpers);
+    } else {
+      commentsEl.style.display = "none";
+    }
   }
 
   /* Preview: same fixed scene; ONE transform on the whole scene container. */
   function playPreview(players, helpers, done) {
     build();
+    lastHelpers = helpers;
     stopSpecCamera();
     root.style.display = "block";
     root.classList.remove("spec");
     setScene("studio");
     confEl.classList.remove("on");
     ["#fxQuestion", "#fxAnswers", "#fxGuess", "#fxQueueBar", "#fxReacts",
-     "#fxReveal", "#fxChamp", "#fxLobbyUI", "#fxChatBtn", "#fxDrawer", "#fxStatus"]
+     "#fxReveal", "#fxChamp", "#fxLobbyUI", "#fxComments", "#fxCommentBar", "#fxStatus"]
       .forEach(s => { q(s).style.display = "none"; });
     q("#fxWatching").textContent = "";
     q("#fxMute").onclick = helpers.mute;
@@ -630,8 +773,10 @@
     if (root) {
       root.style.display = "none";
       root.classList.remove("spec");
-      const drawer = q("#fxDrawer");
-      if (drawer) drawer.style.display = "none";
+      closeExitConfirm();
+      resetComments();
+      const input = q("#fxCommentInput");
+      if (input) input.blur();
       confEl.classList.remove("on");
     }
   }
@@ -655,5 +800,5 @@
     if (qe) qe.classList.toggle("urgent", f > 0 && f <= 0.3);
   }
 
-  window.SQWorld = { update, playPreview, hide, setTimer, build };
+  window.SQWorld = { update, playPreview, hide, setTimer, build, requestExit, resetComments };
 })();

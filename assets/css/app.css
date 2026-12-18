@@ -1786,3 +1786,74 @@ h1.pg{font-size:21px;margin:2px 0 2px}.sub{font-size:12.5px;color:#c9c3f2;margin
 }
 .fx-actor.densezone .fx-plate{font-size:7.5px;padding:0 4px;opacity:.88}
 .fx-actor.densezone .fx-plate .bot-tag{display:none}
+
+/* ---------- v17 social live comments + exit button ----------
+   Comment overlay: bottom-left, max 3 lines, pointer-events none so it
+   never blocks answer/guess taps. Input pill sits above the bottom
+   control stack; reactions stay on the right edge. */
+.fx-exit{flex:none;display:flex;align-items:center;gap:5px;cursor:pointer;font-family:inherit;
+  background:rgba(69,10,10,.88);border:1.5px solid rgba(252,165,165,.75);color:#fecaca;
+  border-radius:999px;padding:5px 11px;font-size:12px;font-weight:900;line-height:1.3;
+  box-shadow:0 6px 18px rgba(0,0,0,.55)}
+.fx-exit:active{transform:scale(.94)}
+@media (max-width:380px){.fx-title{display:none}.fx-exit span{display:none}.fx-exit{padding:5px 9px}}
+
+.fx-comments{position:absolute;left:10px;z-index:72;width:min(74%,308px);
+  display:flex;flex-direction:column;justify-content:flex-end;gap:6px;
+  pointer-events:none}
+.fx-comment{display:flex;align-items:flex-start;gap:7px;width:fit-content;max-width:100%;
+  padding:5px 11px 5px 6px;border-radius:16px;overflow:hidden;
+  background:rgba(5,8,30,.62);border:1px solid rgba(255,255,255,.14);
+  box-shadow:0 6px 18px rgba(0,0,0,.45);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);
+  opacity:0;transform:translateY(16px);
+  transition:opacity .38s ease,transform .38s cubic-bezier(.2,.9,.3,1.15),
+    height .38s ease,padding .38s ease,margin .38s ease}
+.fx-comment.in{opacity:1;transform:translateY(0)}
+.fx-comment.out{opacity:0;transform:translateY(-10px);height:0!important;
+  padding-top:0;padding-bottom:0;margin-top:-6px;border-width:0}
+.fx-cavatar{flex:none;width:24px;height:24px;border-radius:50%;object-fit:cover;object-position:50% 12%;
+  border:1.5px solid rgba(255,217,130,.8);background:#1e1b4b}
+.fx-cdot{display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:900;
+  color:#3a2403;background:linear-gradient(180deg,#ffd982,#e8a83c)}
+.fx-cbody{font-size:12.5px;line-height:1.45;color:#fff;min-width:0;
+  text-shadow:0 1px 4px rgba(0,0,0,.9);word-break:break-word;
+  display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.fx-cbody b{color:#ffd982;font-weight:900}
+
+.fx-commentbar{position:absolute;left:10px;right:10px;z-index:74;
+  display:flex;align-items:center}
+.fx-commentpill{flex:1;display:flex;align-items:center;gap:6px;min-width:0;
+  background:rgba(5,8,30,.78);border:1.5px solid rgba(255,217,130,.55);border-radius:999px;
+  padding:4px 4px 4px 15px;box-shadow:0 10px 26px rgba(0,0,0,.6);
+  backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+.fx-commentpill input{flex:1;min-width:0;background:none;border:none;outline:none;color:#fff;
+  font-family:inherit;font-size:16px;line-height:1.4;padding:5px 0}
+.fx-commentpill input::placeholder{color:rgba(224,231,255,.65);font-size:13px}
+.fx-commentpill button{flex:none;border:none;cursor:pointer;font-family:inherit;
+  background:linear-gradient(180deg,#ffd982,#e8a83c);color:#3a2403;font-weight:900;
+  font-size:13px;border-radius:999px;padding:8px 16px}
+.fx-commentpill button:active{transform:scale(.94)}
+.fx-commentnote{padding:6px 13px;border-radius:999px;pointer-events:none;
+  background:rgba(5,8,30,.66);border:1px solid rgba(255,255,255,.18);color:#c7d2fe;
+  font-size:11px;font-weight:800;text-shadow:0 1px 4px #000;white-space:nowrap;
+  overflow:hidden;text-overflow:ellipsis;max-width:100%}
+
+.fx-exitconfirm{position:absolute;inset:0;z-index:90;display:flex;align-items:center;
+  justify-content:center;padding:24px;background:rgba(3,2,18,.66);
+  backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px)}
+.fx-exitcard{width:min(340px,100%);text-align:center;border-radius:20px;padding:20px 18px 16px;
+  background:linear-gradient(180deg,rgba(30,27,75,.98),rgba(10,15,40,.98));
+  border:2px solid rgba(245,197,81,.8);box-shadow:0 22px 54px rgba(0,0,0,.85);
+  animation:fxbubblepop .35s cubic-bezier(.2,1.4,.3,1)}
+.fx-exitcard b{font-size:17px;color:#ffe9a8;line-height:1.5}
+.fx-exitcard p{margin:9px 0 16px;font-size:13.5px;line-height:1.65;color:#e0e7ff}
+.fx-exitbtns{display:flex;gap:10px}
+.fx-exitbtns button{flex:1;height:48px;border-radius:14px;cursor:pointer;font-family:inherit;
+  font-size:14px;font-weight:900}
+#fxExitCancel{background:rgba(255,255,255,.1);border:1.5px solid rgba(255,255,255,.35);color:#fff}
+#fxExitYes{background:linear-gradient(180deg,#ef4444,#991b1b);border:1.5px solid #fca5a5;color:#fff}
+.fx-exitbtns button:active{transform:scale(.96)}
+/* v17 topbar: exit button takes the title's space — no right-edge clipping */
+.fx-title{display:none}
+.fx-topbar{gap:5px}
+.fx-pill{padding:4px 8px}
