@@ -118,11 +118,36 @@ function renderAll() {
     : "ဒီနေ့ဆု မယူရသေးပါ · နှိပ်ပြီး ယူပါ";
   renderChars(); renderDaily(); renderMissions(); renderShop(); renderBoard();
   if (window.SQ_LIVE && SQ_LIVE.onRender) SQ_LIVE.onRender();
+  applyMotion();
+}
+/* Cinematic motion တပ်ဆင်မှု — screen အလိုက် လိုအပ်တာသာ mount လုပ်သည် */
+function mountMotion(el, charId, seq, opts) {
+  if (!el || !window.SQMotion || !SQMotion.available(charId)) return;
+  const h = SQMotion.mount(el, charId, seq, opts);
+  if (!h) { SQMotion.setChar(el, charId, seq); }
+}
+function applyMotion() {
+  if (!window.SQMotion) return;
+  if (current === "login") mountMotion($("#loginHost"), "host", "wave");
+  if (current === "home") {
+    mountMotion($("#homeHost"), "host", "talk");
+    mountMotion($("#homeAvatar"), S.character, "idle");
+  }
+  if (current === "profile") {
+    mountMotion($("#profileAvatar"), S.character, "idle");
+    SQMotion.syncContainer($("#charSelect"));
+  }
+  if (current === "shop") mountMotion($("#tryChar"), S.character, "idle");
+  if (current === "result") {
+    const good = quiz && quiz.correct / quiz.qs.length >= 0.4;
+    mountMotion($("#resultChar"), S.character, good ? "celebrate" : "idle", { then: "idle" });
+    if (good) SQMotion.setSeq($("#resultChar"), "celebrate", { then: "idle", restart: true });
+  }
 }
 function renderChars() {
   $("#charSelect").innerHTML = CHARACTERS.map(c =>
     `<button class="charcard ${c.id === S.character ? "sel" : ""}" data-char="${c.id}">
-       <img src="${c.img}" alt=""><b>${c.name}</b><span>${c.id === S.character ? "သုံးနေသည်" : "ရွေးမယ်"}</span></button>`).join("");
+       <img src="${c.img}" alt="" data-motion="${c.id}:idle"><b>${c.name}</b><span>${c.id === S.character ? "သုံးနေသည်" : "ရွေးမယ်"}</span></button>`).join("");
   $$("#charSelect [data-char]").forEach(b => b.onclick = () => {
     S.character = b.dataset.char; save(); renderAll(); toast(myChar().name + " ကို ရွေးထားပါပြီ");
   });

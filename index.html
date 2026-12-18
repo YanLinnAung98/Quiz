@@ -18,7 +18,7 @@
 <!-- ဝင်ရောက်ရန် -->
 <section class="screen" id="s-login">
   <div class="logo" style="margin-top:20px"><div class="t1">SHWE QUIZ</div><div class="t2">ရွှေဉာဏ်စမ်း</div><div class="t3">မြန်မြန်ဖြေ · မှန်မှန်ဖြေ · ချန်ပီယံဖြစ်</div></div>
-  <img data-img="host-wave" alt="" style="height:190px;object-fit:contain;margin:10px auto 0;display:block">
+  <img id="loginHost" data-img="host-wave" alt="" style="height:190px;object-fit:contain;margin:10px auto 0;display:block">
   <button class="bigbtn gold" style="margin-top:14px" id="guestBtn">ဧည့်သည်အဖြစ် ချက်ချင်း ကစားမယ်</button>
   <div class="orline">အကောင့်ရှိပြီးသားဆိုရင်</div>
   <div class="field"><label for="loginName">အမည်</label><input id="loginName" placeholder="ကစားသူ အမည် ရိုက်ပါ" autocomplete="name"></div>
@@ -36,7 +36,7 @@
   <div class="logo"><div class="t1">SHWE QUIZ</div><div class="t2">ရွှေဉာဏ်စမ်း</div><div class="t3">မြန်မြန်ဖြေ · မှန်မှန်ဖြေ · ချန်ပီယံဖြစ်</div></div>
   <div class="hero">
     <div class="hrow">
-      <img class="hostimg" data-img="host-talk" alt="">
+      <img id="homeHost" class="hostimg" data-img="host-talk" alt="">
       <div class="speech"><b>ရှင်သန်ဉာဏ်စမ်း LIVE</b><span class="soon-tag" id="homeLiveTag">အစမ်းပွဲ</span><br>ကစားသူ ၁၀ ယောက်၊ အဖြေဘက်ရွေး၊ မှားရင်ထွက်၊ နောက်ဆုံးကျန်သူ ဆု ◉ ၅,၀၀၀ အထိ ရမယ်။</div>
     </div>
     <div class="showtime"><span>ည ၇ နာရီ</span><span class="next">ည ၈ နာရီ · နောက်ပွဲ</span><span>ည ၉ နာရီ</span></div>
@@ -265,6 +265,9 @@
 <script src="data/questions.js"></script>
 <script src="assets/js/images.js"></script>
 <script>document.querySelectorAll("[data-img]").forEach(function(el){var s=window.SQ_IMG&&SQ_IMG[el.getAttribute("data-img")];if(s)el.src=s;});</script>
+<script src="assets/js/motion.js"></script>
+<script src="assets/js/motion-player.js"></script>
+<script src="assets/js/preview.js"></script>
 <script src="assets/js/config.js"></script>
 <script src="assets/js/app.js"></script>
 <script src="assets/js/live.js"></script>

@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="my">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ရွှေဉာဏ်စမ်း · Live Preview v2 design</title>
+<link rel="stylesheet" href="../assets/css/app.css">
+<style>
+  .demo-wrap{position:relative;width:min(430px,100%);height:100dvh;margin:0 auto;overflow:hidden;background:#0d0b2e}
+  @media(min-width:700px){.demo-wrap{height:min(932px,100dvh);margin-top:max(0px,calc((100dvh - 932px)/2));border-radius:36px;box-shadow:0 24px 60px rgba(0,0,0,.6)}}
+  .demo-bar{position:absolute;left:0;right:0;bottom:0;z-index:40;display:flex;gap:8px;padding:12px 16px;background:rgba(10,8,36,.85)}
+  .demo-bar button{flex:1;border:none;border-radius:13px;padding:13px 4px;font-size:13.5px;font-weight:900;cursor:pointer;background:linear-gradient(180deg,#ffd982,#e8a83c);color:#3a2403}
+  .demo-bar button.alt{background:rgba(255,255,255,.13);color:#fff;border:1.5px solid rgba(255,255,255,.35)}
+  .demo-wrap .pv2-sign{top:108px}.demo-note{position:absolute;top:12px;left:16px;right:16px;z-index:40;text-align:center;font-size:12px;font-weight:800;color:#ffe9b0;background:rgba(10,8,36,.72);border:1px solid rgba(255,215,130,.5);border-radius:12px;padding:8px 10px;line-height:1.6}
+</style>
+</head>
+<body>
+<div class="demo-wrap" id="wrap">
+  <div class="demo-note">Live preview v2 design — တကယ့် game code ဖြင့် ဆောက်ထားသည်<br>Shot ၆ ခု · cinematic character motion (24fps frame)</div>
+  <div class="demo-bar">
+    <button id="playBtn">Preview ပြန်ကြည့်မယ်</button>
+    <button class="alt" id="motionBtn">Motion စမ်းမယ်</button>
+  </div>
+</div>
+<script src="../assets/js/images.js"></script>
+<script src="../assets/js/motion.js"></script>
+<script src="../assets/js/motion-player.js"></script>
+<script src="../assets/js/preview.js"></script>
+<script>
+  var wrap = document.getElementById("wrap");
+  var players = [
+    { name: "Yan", char: "taikpon" }, { name: "သီရိ", char: "acheik" },
+    { name: "ကိုဇော်", char: "modern" }, { name: "မေသူ", char: "shan" },
+    { name: "သူရ", char: "golden" }, { name: "နန္ဒာ", char: "glasses" },
+    { name: "မင်းခန့်", char: "modern" }, { name: "ဖြူဖြူ", char: "acheik" },
+    { name: "ကျော်စွာ", char: "taikpon" }, { name: "စုစု", char: "shan" }
+  ];
+  var handle = null;
+  function play() {
+    if (handle) handle.skip();
+    handle = SQPreview.play(wrap, { players: players, prize: 5000, onDone: function () { handle = null; } });
+  }
+  document.getElementById("playBtn").onclick = play;
+  document.getElementById("motionBtn").onclick = function () {
+    if (handle) handle.skip();
+    var old = document.getElementById("motionStage");
+    if (old) old.remove();
+    var stage = document.createElement("div");
+    stage.id = "motionStage";
+    stage.style.cssText = "position:absolute;inset:0;z-index:20;background:radial-gradient(120% 70% at 50% -10%,#3b2d7a,#0d0b2e);padding:84px 14px 84px;display:grid;grid-template-columns:repeat(3,1fr);gap:8px;align-content:start;text-align:center";
+    var chars = ["taikpon", "acheik", "modern", "shan", "golden", "glasses"];
+    var seqs = ["idle", "think", "celebrate", "idle", "think", "celebrate"];
+    stage.innerHTML = chars.map(function (c, i) {
+      return '<div><img alt="" data-motion="' + c + ':' + seqs[i] + '" data-motion-h="150" src="' + SQ_IMG["char-" + c] + '"><div style="font-size:11px;font-weight:800;color:#ffe9b0">' + c + " · " + seqs[i] + "</div></div>";
+    }).join("") +
+      '<div style="grid-column:1/-1"><img alt="" data-motion="host:talk" data-motion-h="170" src="' + SQ_IMG["host-talk"] + '"><div style="font-size:11px;font-weight:800;color:#ffe9b0">host · talk</div></div>';
+    wrap.appendChild(stage);
+    SQMotion.syncContainer(stage);
+  };
+  play();
+</script>
+</body>
+</html>

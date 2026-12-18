@@ -1,5 +1,5 @@
 /* ရွှေဉာဏ်စမ်း service worker — offline Solo အတွက် cache */
-const CACHE = "shwequiz-v3";
+const CACHE = "shwequiz-v4";
 const FILES = [
   "./",
   "index.html",
@@ -9,6 +9,9 @@ const FILES = [
   "assets/js/config.js",
   "assets/js/app.js",
   "assets/js/live.js",
+  "assets/js/motion.js",
+  "assets/js/motion-player.js",
+  "assets/js/preview.js",
   "assets/img/icon.svg",
   "data/questions.js"
 ];
