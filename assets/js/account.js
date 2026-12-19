@@ -43,7 +43,8 @@
       ownedBgs: s.ownedBgs, equippedBg: s.equippedBg,
       daily: s.daily, missions: s.missions, reported: s.reported,
       avatarVersion: (s.avatar && s.avatar.version) || 0,
-      roomCode: s.roomCode, feat: s.feat, v18: s.v18
+      roomCode: s.roomCode, feat: s.feat, v18: s.v18,
+      serverStats: s.serverStats || null
     };
   }
   /* server profile ကို local state ထဲ ထည့်သည် — feat/v18 object ကို
@@ -52,7 +53,7 @@
     if (!p) return;
     const s = S();
     ["name", "character", "coins", "xp", "games", "correctTotal", "answeredTotal",
-     "bestScore", "lifelines", "ownedCosmetics", "equippedCosmetic",
+     "bestScore", "lifelines", "ownedCosmetics", "equippedCosmetic", "serverStats",
      "ownedPoses", "equippedPose", "ownedFrames", "equippedFrame",
      "ownedBgs", "equippedBg", "daily", "missions", "reported", "roomCode"]
       .forEach(k => { if (p[k] !== undefined) s[k] = p[k]; });
@@ -332,6 +333,6 @@
   window.SQ_ACCOUNT = {
     get session() { return session; },
     syncNow, scheduleSync, snapshot, applyProfile, renderAccountBox,
-    apiBase
+    apiBase, api
   };
 })();

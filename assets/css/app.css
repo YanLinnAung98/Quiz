@@ -2220,3 +2220,14 @@ body.duel-on #sqFixed{visibility:hidden}
 .tour-row-meta b{display:block;font-size:14.5px}
 .tour-row-meta span{display:block;font-size:11.5px;color:#c9c3f2;margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tour-row-go{flex:none;font-size:12.5px;font-weight:800;color:#ffd982}
+
+/* v30 real server tournament — empty/loading board state */
+.tour-empty{line-height:1.8}
+
+/* v30 season card (single card under weekly board) */
+.season-card{margin-top:10px}
+.season-mission{align-items:center;gap:10px}
+.season-mission-meta{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
+.season-mission-meta span{color:var(--muted,#9aa3c7);font-size:.82em}
+.season-bar{display:block;height:6px;border-radius:3px;background:rgba(255,255,255,.12);overflow:hidden}
+.season-bar i{display:block;height:100%;background:linear-gradient(90deg,#e8b84b,#ffd982);border-radius:3px}

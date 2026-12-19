@@ -43,7 +43,7 @@
     if (window.SQ_STAGE) { applyStageBg(); return; }
     if (stageLoading) return; stageLoading = true;
     const sc = document.createElement("script");
-    sc.src = "assets/js/stage.js?v=29";
+    sc.src = "assets/js/stage.js?v=30";
     sc.onload = () => { applyStageBg(); if (V.active) render(); };
     document.head.appendChild(sc);
   }
@@ -909,7 +909,12 @@
     sock.onopen = () => {
       if (ws !== sock) return;
       wsRetry = 0;
-      sendOnline({ type: "join", name: S.name, char: S.character, cosmetic: SQ.poseCode(), token, spectate: intent === "watch" });
+      const sess = window.SQ_ACCOUNT && SQ_ACCOUNT.session;
+      sendOnline({ type: "join", name: S.name, char: S.character, cosmetic: SQ.poseCode(), token,
+        spectate: intent === "watch",
+        account: sess ? { name: sess.name, token: sess.token } : null,
+        avatar: (S.avatar && S.avatar.version)
+          ? { name: (sess && sess.name) || S.name, v: S.avatar.version } : null });
     };
     sock.onmessage = ev => { if (ws === sock) { try { handleMsg(JSON.parse(ev.data)); } catch (e) {} } };
     sock.onclose = () => {
@@ -1299,6 +1304,7 @@
       intent = "watch";
     }
     V.active = true; V.intent = intent;
+    if (window.SQ_IMG_LOAD) SQ_IMG_LOAD("all");
     loadStage();
     if (bgm()) { bgm().unlock(); bgm().opening(); }
     V.phase = "idle"; V.players = []; V.question = null; V.reveal = null; V.champion = null;
@@ -1350,6 +1356,48 @@
     }
   }
 
+  /* ---------- v30 server room reservation ---------- */
+  function roomApiBase() {
+    if (window.__SQ_ACCOUNT_API) return window.__SQ_ACCOUNT_API;
+    return ONLINE_URL ? ONLINE_URL.replace(/^ws/, "http").replace(/\/ws$/, "") : "";
+  }
+  async function roomApi(action, body) {
+    const base = roomApiBase();
+    if (!base) throw new Error("offline");
+    const sess = window.SQ_ACCOUNT && SQ_ACCOUNT.session;
+    const resp = await fetch(base + "/account/" + action, {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(Object.assign(
+        { name: (sess && sess.name) || SQ.state.name,
+          token: sess ? sess.token : undefined }, body || {})) });
+    let data = {};
+    try { data = await resp.json(); } catch (e) {}
+    data._status = resp.status;
+    return data;
+  }
+  async function reserveRoom(mode, bots) {
+    if (V.mode !== "online") return { code: genRoomCode(), mode, bots: bots !== false, demo: true };
+    const d = await roomApi("room-create", { mode, bots: bots !== false });
+    if (!d.ok || !d.code) throw new Error(d.error || "room_create_failed");
+    return d;
+  }
+  async function lookupRoom(code) {
+    if (V.mode !== "online") return { code, mode: "survival", bots: true, demo: true };
+    const d = await roomApi("room-lookup", { code });
+    if (!d.ok || !d.code) throw new Error(d.error || "room_not_found");
+    return d;
+  }
+  async function createReservedRoom(mode, bots) {
+    const r = await reserveRoom(mode, bots);
+    enterLive("play", { room: r.code, mode: r.mode, bots: r.bots, create: true });
+    return r;
+  }
+  async function joinReservedRoom(code, watch) {
+    const r = await lookupRoom(code);
+    enterLive(watch ? "watch" : "play", { room: r.code, mode: r.mode, bots: r.bots });
+    return r;
+  }
+
   /* ---------- UI wiring ---------- */
   document.addEventListener("click", e => {
     const b = e.target.closest("[data-live]");
@@ -1362,15 +1410,19 @@
     $$("#roomModeChips [data-room-mode]").forEach(x => x.classList.toggle("sel", x === b));
   });
   const createBtn = $("#createRoomBtn");
-  if (createBtn) createBtn.onclick = () => {
+  if (createBtn) createBtn.onclick = async () => {
     const bots = $("#roomBots") ? $("#roomBots").checked : true;
-    enterLive("play", { room: genRoomCode(), mode: roomModeSel, bots, create: true });
+    createBtn.disabled = true;
+    try { await createReservedRoom(roomModeSel, bots); }
+    catch (e) { SQ.toast("အခန်း ဖွင့်လို့ မရပါ — internet စစ်ပြီး ထပ်ကြိုးစားပါ"); }
+    createBtn.disabled = false;
   };
-  const joinByCode = watch => {
+  const joinByCode = async watch => {
     const input = $("#joinRoomCode");
     const code = (input ? input.value : "").trim().toUpperCase();
     if (!/^[A-Z0-9]{4,8}$/.test(code)) { SQ.toast("အခန်းကုဒ် မှန်မှန်ကန်ကန် ရိုက်ပါ"); return; }
-    enterLive(watch ? "watch" : "play", { room: code, mode: roomModeSel });
+    try { await joinReservedRoom(code, watch); }
+    catch (e) { SQ.toast("အခန်း မတွေ့ပါ — ကုဒ် မှန်မမှန် စစ်ပါ (သက်တမ်း ၆ နာရီ)"); }
   };
   const joinBtn = $("#joinRoomBtn"); if (joinBtn) joinBtn.onclick = () => joinByCode(false);
   const joinWatchBtn = $("#joinRoomWatchBtn"); if (joinWatchBtn) joinWatchBtn.onclick = () => joinByCode(true);
@@ -1471,10 +1523,11 @@
   };
   window.SQ_LIVE = {
     enter: enterLive, leave: leaveLive, exit: exitLive,
-    createRoom: (mode, bots) => enterLive("play",
-      { room: genRoomCode(), mode: mode === "duel" ? "duel" : "survival", bots: bots !== false, create: true }),
-    joinRoom: (code, mode, watch) => enterLive(watch ? "watch" : "play",
-      { room: String(code || "").trim().toUpperCase(), mode: mode === "duel" ? "duel" : "survival" }),
+    createRoom: (mode, bots) => createReservedRoom(
+      mode === "duel" ? "duel" : "survival", bots !== false),
+    reserveRoom, lookupRoom,
+    joinRoom: (code, mode, watch) => joinReservedRoom(
+      String(code || "").trim().toUpperCase(), !!watch),
     genRoomCode,
     view: () => V, speed: 1, rig: null,
     debugCorrectSide: () => (demo ? demo.correct : null),
@@ -1492,9 +1545,10 @@
     const params = new URLSearchParams(location.search);
     const roomCode = (params.get("room") || "").toUpperCase();
     if (/^[A-Z0-9]{4,8}$/.test(roomCode)) {
-      setTimeout(() => {
-        if (!V.active) enterLive(params.get("watch") ? "watch" : "play",
-          { room: roomCode, mode: params.get("mode") === "duel" ? "duel" : "survival" });
+      setTimeout(async () => {
+        if (V.active) return;
+        try { await joinReservedRoom(roomCode, !!params.get("watch")); }
+        catch (e) { SQ.toast("အခန်း မတွေ့ပါ — link သက်တမ်း ကုန်သွားနိုင်ပါတယ်"); }
       }, 900);
     }
   } catch (e) {}

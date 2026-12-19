@@ -6,10 +6,10 @@
 <meta name="theme-color" content="#1b1748">
 <title>ရွှေဉာဏ်စမ်း · ShweQuiz</title>
 <meta name="description" content="မြန်မာဘာသာ quiz show game — တစ်ယောက်တည်း ကစားပါ၊ Live show ကြည့်ပါ၊ ချန်ပီယံဖြစ်ပါ။">
-<link rel="manifest" href="manifest.webmanifest?v=29">
-<link rel="icon" type="image/svg+xml" href="assets/img/icon.svg?v=29">
-<link rel="apple-touch-icon" href="assets/img/icon.svg?v=29">
-<link rel="stylesheet" href="assets/css/app.css?v=29">
+<link rel="manifest" href="manifest.webmanifest?v=30">
+<link rel="icon" type="image/svg+xml" href="assets/img/icon.svg?v=30">
+<link rel="apple-touch-icon" href="assets/img/icon.svg?v=30">
+<link rel="stylesheet" href="assets/css/app.css?v=30">
 </head>
 <body>
 <div id="sqLoading" role="status" aria-label="ဖွင့်နေပါတယ်">
@@ -63,7 +63,7 @@ setTimeout(function(){el.remove()},450);}};})();
   </div>
   <button class="mode m1" data-go="solo"><span class="ic"><svg width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-6 8-6s8 2 8 6"/></svg></span><span><h3>တစ်ယောက်တည်း</h3><p>အမျိုးအစားရွေး · မေးခွန်း ၁၀ ခု · offline ရသည်</p></span><span class="go">›</span></button>
   <button class="mode m2" data-go="friends"><span class="ic"><svg width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.5 3-5 6.5-5s6.5 1.5 6.5 5M16 5.5a3.5 3.5 0 0 1 0 6"/></svg></span><span><h3>သူငယ်ချင်းနဲ့ ပြိုင်</h3><p>ရှာဖွေ · စိန်ခေါ် · 1v1 · ကိုယ်ပိုင်အခန်း</p></span><span class="go">›</span></button>
-  <button class="tour-row" data-go="tour" aria-label="ယနေ့ ပြိုင်ပွဲကို ဝင်ကြည့်မယ်"><span class="tour-row-ic"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#ffd982" stroke-width="2"><path d="M7 4h10v5a5 5 0 0 1-10 0V4zM7 5H4a3 3 0 0 0 3 4M17 5h3a3 3 0 0 1-3 4M12 14v3M8.5 21h7"/></svg></span><span class="tour-row-meta"><b>ယနေ့ ပြိုင်ပွဲ</b><span id="homeTourSub">ဆု ◉ ၄၀၀ အထိ · မကစားရသေးပါ</span></span><span class="tour-row-go">ဝင်ကြည့် ›</span></button>
+  <button class="tour-row" data-go="tour" aria-label="ယနေ့ ပြိုင်ပွဲကို ဝင်ကြည့်မယ်"><span class="tour-row-ic"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#ffd982" stroke-width="2"><path d="M7 4h10v5a5 5 0 0 1-10 0V4zM7 5H4a3 3 0 0 0 3 4M17 5h3a3 3 0 0 1-3 4M12 14v3M8.5 21h7"/></svg></span><span class="tour-row-meta"><b>ယနေ့ ပြိုင်ပွဲ</b><span id="homeTourSub">ဆု ◉ ၂၀၀ အထိ · ဝင်ကြည့်ပါ</span></span><span class="tour-row-go">ဝင်ကြည့် ›</span></button>
   <div class="banner"><div><b>နေ့စဉ်ဆု</b><span id="homeDailySub">နေ့တိုင်း ဝင်ပြီး coin ဆုယူပါ</span></div><button data-go="daily">ယူမယ်</button></div>
 </section>
 
@@ -260,17 +260,10 @@ setTimeout(function(){el.remove()},450);}};})();
   <button class="bigbtn" data-go="solo" style="margin-top:16px">တစ်ယောက်တည်း ကစားမယ်</button>
 </section>
 
-<!-- ပြိုင်ပွဲ (Phase ၃) -->
+<!-- ပြိုင်ပွဲ — v30 real server tournament (app.js renders the live screen) -->
 <section class="screen" id="s-tour">
-  <h1 class="pg">အပတ်စဉ် ပြိုင်ပွဲကြီး<span class="soon-tag">မကြာမီ</span></h1>
-  <p class="sub">ဆုစုစုပေါင်း ◉ ၁၀,၀၀၀ · ပြိုင်ပွဲစနစ် မကြာမီ လာပါမယ်။ အောက်ကပုံစံက အစမ်းပြသမှုသာ ဖြစ်သည်။</p>
-  <div class="podium">
-    <div class="pod"><img data-img="char-modern" alt=""><b>နမူနာ</b><span>၈,၄၂၀</span><div class="base" style="height:42px;background:linear-gradient(180deg,#9aa3cc,#5d6699)">၂</div></div>
-    <div class="pod"><img data-img="char-acheik" alt=""><b>နမူနာ</b><span>၉,၁၅၀</span><div class="base" style="height:60px;background:linear-gradient(180deg,#f6c453,#c47f1d);color:#3a2403">၁</div></div>
-    <div class="pod"><img data-img="char-shan" alt=""><b>နမူနာ</b><span>၇,၉၈၀</span><div class="base" style="height:32px;background:linear-gradient(180deg,#c98a5a,#8a5a34)">၃</div></div>
-  </div>
-  <div class="count">ဝင်ကြေး ◉ ၁၀၀ · တနင်္ဂနွေ ည ၈ နာရီ ပိတ်မည်<br><b>မကြာမီ စတင်မည်</b></div>
-  <div class="banner"><div><b>အခုတော့ လေ့ကျင့်ထားပါ</b><span>တစ်ယောက်တည်း ကစားပြီး coin နဲ့ အတွေ့အကြုံ စုထားပါ</span></div><button data-go="solo">ကစားမယ်</button></div>
+  <h1 class="pg">ပြိုင်ပွဲ</h1>
+  <p class="sub">အဆင့်ဇယား ဖွင့်နေပါတယ်…</p>
 </section>
 
 <!-- ဆိုင် -->
@@ -335,7 +328,7 @@ setTimeout(function(){el.remove()},450);}};})();
   <div class="search"><input id="nameInput" placeholder="အမည်အသစ် ရိုက်ပါ" maxlength="24"><button id="saveNameBtn">သိမ်းမယ်</button></div>
   <div class="sec">ဆက်တင်များ</div>
   <button class="row" id="soundRow"><span><b>အသံ</b><span>ဂီတနှင့် အသံအကျိုးသက်ရောက်မှု</span></span><span class="sc" id="soundState">ဖွင့်ထား</span></button>
-  <button class="row" id="notifRow"><span><b>အကြောင်းကြားစာ</b><span>ပွဲစချိန် သတိပေးရန်</span></span><span class="sc" id="notifState">ဖွင့်ထား</span></button>
+  <button class="row" id="notifRow"><span><b>အကြောင်းကြားစာ</b><span>သူငယ်ချင်း တောင်းဆိုမှု · စိန်ခေါ်မှု သတိပေးရန်</span></span><span class="sc" id="notifState">ဖွင့်ထား</span></button>
   <div class="row"><span><b>ဘာသာစကား</b><span>မြန်မာ</span></span><span class="sc">›</span></div>
   <button class="guestbtn" id="logoutBtn">ထွက်မယ် (တိုးတက်မှု သိမ်းထားမည်)</button>
 </section>
@@ -349,20 +342,20 @@ setTimeout(function(){el.remove()},450);}};})();
 </nav>
 <div class="toast" id="toast"></div>
 </div>
-<script src="data/questions.js?v=29"></script>
-<script src="assets/js/images.js?v=29"></script>
+<script src="data/questions.js?v=30"></script>
+<script src="assets/js/images.js?v=30"></script>
 <script>document.querySelectorAll("[data-img]").forEach(function(el){var s=window.SQ_IMG&&SQ_IMG[el.getAttribute("data-img")];if(s)el.src=s;});</script>
-<script src="assets/js/motion-player.js?v=29"></script>
-<script src="assets/js/preview.js?v=29"></script>
-<script src="assets/js/config.js?v=29"></script>
-<script src="assets/js/pay-config.js?v=29"></script>
-<script src="assets/js/bgm.js?v=29"></script>
-<script src="assets/js/app.js?v=29"></script>
-<script src="assets/js/account.js?v=29"></script>
-<script src="assets/js/friends.js?v=29"></script>
-<script src="assets/js/pay.js?v=29"></script>
-<script src="assets/js/avatar.js?v=29"></script>
-<script src="assets/js/stage-world.js?v=29"></script>
-<script src="assets/js/live.js?v=29"></script>
+<script src="assets/js/motion-player.js?v=30"></script>
+<script src="assets/js/preview.js?v=30"></script>
+<script src="assets/js/config.js?v=30"></script>
+<script src="assets/js/pay-config.js?v=30"></script>
+<script src="assets/js/bgm.js?v=30"></script>
+<script src="assets/js/app.js?v=30"></script>
+<script src="assets/js/account.js?v=30"></script>
+<script src="assets/js/friends.js?v=30"></script>
+<script src="assets/js/pay.js?v=30"></script>
+<script src="assets/js/avatar.js?v=30"></script>
+<script src="assets/js/stage-world.js?v=30"></script>
+<script src="assets/js/live.js?v=30"></script>
 </body>
 </html>

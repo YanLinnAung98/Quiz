@@ -67,6 +67,7 @@ export class RoomGame {
     this.cancel = opts.cancel || (id => clearTimeout(id));
     this.questions = opts.questions || QUESTIONS;
     this.botsEnabled = opts.bots !== false;
+    this.onMatchResult = opts.onMatchResult || null; /* v30 server stats */
     this.clients = new Map();      // id -> client {id,name,char,cosmetic,role,token,connected,...}
     this.byToken = new Map();      // token -> client id
     this.seats = [];               // player client ids (match forming / playing)
@@ -138,6 +139,14 @@ export class RoomGame {
   _isActive(c) { return this.seats.includes(c.id) && this.alive.has(c.id) && ["lobby", "question", "reveal"].includes(this.phase); }
   watching() { return this._spectators().filter(c => c.connected).length; }
 
+  _accountOf(msg) {
+    const a = msg && msg.account;
+    if (!a || typeof a !== "object") return null;
+    const name = String(a.name || "").replace(/\s+/g, " ").trim().slice(0, 24);
+    const token = String(a.token || "");
+    if (!name || token.length < 32 || token.length > 128) return null;
+    return { name, token };
+  }
   _avatarOf(msg) {
     const a = msg && msg.avatar;
     if (!a || typeof a !== "object") return null;
@@ -226,6 +235,7 @@ export class RoomGame {
         if (BOT_CHARS.includes(msg.char)) old.char = msg.char;
         if (msg.cosmetic && /^p\df\db\d$/.test(String(msg.cosmetic))) old.cosmetic = String(msg.cosmetic);
         if ("avatar" in msg) old.avatar = this._avatarOf(msg);
+        if ("account" in msg) old.account = this._accountOf(msg);
         // ရည်ရွယ်ချက် ပြောင်းလာရင် (play<->watch) ပွဲမစသေးခင် လိုက်ပြောင်းပေးသည်
         if (msg.spectate && (old.role === "player" || old.role === "queue")
             && ["idle", "ready"].includes(this.phase)) {
@@ -261,7 +271,7 @@ export class RoomGame {
       name: String(msg.name || "").trim().slice(0, 24) || "ဧည့်သည်",
       char: BOT_CHARS.includes(msg.char) ? msg.char : "taikpon",
       cosmetic: msg.cosmetic && /^p\df\db\d$/.test(String(msg.cosmetic)) ? String(msg.cosmetic) : null,
-      avatar: this._avatarOf(msg),
+      avatar: this._avatarOf(msg), account: this._accountOf(msg),
       token: msg.token || ("t" + (++seq) + "-" + Math.floor(this.random() * 1e9)),
       role: "spectator", ready: false, lastChatAt: 0, eliminatedRound: null
     };
@@ -738,6 +748,7 @@ export class RoomGame {
     }, revealMs);
   }
   _finishMatch() {
+    if (this.phase === "champion") return; /* duplicate finish guard */
     this.phase = "champion";
     this.duel = false;
     this.phaseEndsAt = this.now() + CFG.championMs;
@@ -767,6 +778,20 @@ export class RoomGame {
     if (winner && !winner.bot && !winner.connected) {
       /* ချန်ပီယံ offline ဖြစ်နေရင် ဆုကို နောက်ပြန်ဝင်ချိန် ပေးရန် သိမ်းထားသည် */
       this._queueRefund(winner.token, this.prize, "championPrize");
+    }
+    /* v30: server-recorded duel/private stats (account players only,
+       bots excluded; index.js verifies each session in account DO) */
+    if (this.onMatchResult && (this.isDuel() || this.isPrivate())) {
+      const participants = this.seats.map(id => this.clients.get(id))
+        .filter(c => c && !c.bot && c.account)
+        .map(c => ({ name: c.account.name, token: c.account.token,
+          outcome: draw ? "draw" : (c.id === winnerId ? "win" : "lose") }));
+      if (participants.length) {
+        try { this.onMatchResult({
+          ref: "match:" + (this.room.code || "main") + ":" + this.matchId + ":" + this.room.mode,
+          mode: this.room.mode, private: this.isPrivate(), draw, participants }); }
+        catch (e) { /* stats are best-effort, never break the match */ }
+      }
     }
     this._broadcast({
       type: "champion", matchId: this.matchId,

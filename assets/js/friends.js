@@ -326,7 +326,9 @@
   /* v27 live 1v1: create a duel room, share its link, enter as host */
   async function startDuel(friendName) {
     if (!window.SQ_LIVE || !SQ_LIVE.createRoom) { toast("Live မရသေးပါ"); return; }
-    const code = SQ_LIVE.genRoomCode();
+    let code;
+    try { code = (await SQ_LIVE.reserveRoom("duel", true)).code; }
+    catch (e) { toast("အခန်း ဖွင့်လို့ မရပါ — internet စစ်ပါ"); return; }
     const link = location.origin + location.pathname + "?room=" + code + "&mode=duel";
     const text = "ရွှေဉာဏ်စမ်း 1v1 ပြိုင်ပွဲ ကစားရအောင်" +
       (friendName ? " " + friendName + " ရေ" : "") +

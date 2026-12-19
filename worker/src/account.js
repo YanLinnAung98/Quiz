@@ -58,7 +58,7 @@ const POSES = ["wave", "celebrate", "think"];
 const FRAMES = ["gold", "teal", "pink", "violet", "rainbow", "ruby", "sapphire", "goldroyal"];
 const BGS = ["indigo", "sunset", "jade", "royal", "festival", "nightmarket", "dawn"];
 const ENTRANCES = ["none", "spotlight", "confetti", "lantern", "goldrain"];
-const BADGES = ["first-win", "wins-10", "streak-7", "perfect-solo", "guess-streak-3", "live-first", "live-champion", "correct-100"];
+const BADGES = ["first-win", "wins-10", "streak-7", "perfect-solo", "guess-streak-3", "live-first", "live-champion", "correct-100", "duel-first", "duel-wins-10", "private-champion", "season-star"];
 
 /* ---------- helpers ---------- */
 const MM_DIGITS = "၀၁၂၃၄၅၆၇၈၉";
@@ -165,6 +165,71 @@ export function avatarUrl(name, version) {
   return version ? "/avatar/" + encodeURIComponent(name) + "?v=" + version : null;
 }
 
+/* ---------- v30 real server tournament ----------
+   Daily: same 10 questions for everyone (Asia/Yangon date, chosen
+   server-side from the 1,000-question bank), one attempt per account
+   per day, per-question server clock, correct answer + explanation
+   revealed only after answering/timing out that question. Attempts
+   and boards live in the directory DO (same class/binding, no new
+   deploy binding). Prize = correct x 20 coins, credited once on
+   completion (idempotent ref). There is NO instant rank bonus: rank
+   is not final until the day ends, so paying it early would be wrong. */
+export const TOUR_CFG = {
+  questions: 10,
+  prizePerCorrect: 20,
+  /* same per-question limits as the solo quiz screen */
+  timeLimitSec: { easy: 20, medium: 15, hard: 10 },
+  /* network grace after the limit: a correct answer arriving inside
+     grace still counts (speed bonus 0); later than that = timeout */
+  graceMs: 1500,
+  boardTop: 50,
+  keepDays: 70 /* v30 season board needs a full calendar month */
+};
+export function yangonDateStr(nowMs) {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Yangon",
+    year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(nowMs));
+}
+export function tourAddDays(iso, n) {
+  const d = new Date(iso + "T00:00:00Z");
+  d.setUTCDate(d.getUTCDate() + n);
+  return d.toISOString().slice(0, 10);
+}
+export function tourWeekStart(iso) {
+  const d = new Date(iso + "T00:00:00Z");
+  return tourAddDays(iso, -((d.getUTCDay() + 6) % 7)); /* Mon=0 .. Sun=6 */
+}
+function tourSeedRng(str) {
+  let h = 2166136261;
+  for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); }
+  return function () {
+    h |= 0; h = h + 0x6D2B79F5 | 0;
+    let t = Math.imul(h ^ h >>> 15, 1 | h);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  };
+}
+function tourShuffle(a, rnd) {
+  a = a.slice();
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(rnd() * (i + 1)); [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+/* deterministic per Yangon date — every player gets the same 10, in
+   the same order; the ids are also stored on the day record */
+export function tourQuestionIds(date) {
+  const rnd = tourSeedRng("shwequiz-tour-" + date);
+  return tourShuffle(QUESTIONS.map(q => q.id), rnd).slice(0, TOUR_CFG.questions);
+}
+/* choice order shuffled per user (deterministic per date+user+question) */
+export function tourChoiceOrder(date, key, q) {
+  const rnd = tourSeedRng("shwequiz-tour-choice-" + date + "|" + key + "|" + q.id);
+  return tourShuffle([q.correct, ...(q.wrong || [])], rnd);
+}
+export function tourTimeLimitSec(q) {
+  return TOUR_CFG.timeLimitSec[q && q.difficulty] || 15;
+}
+
 export function defaultProfile(name) {
   return {
     name: normalizeName(name), character: "taikpon",
@@ -176,6 +241,10 @@ export function defaultProfile(name) {
     ownedFrames: ["gold"], equippedFrame: "gold",
     ownedBgs: ["indigo"], equippedBg: "indigo",
     daily: { lastClaim: null, streakDay: 0 },
+    /* v30 server-recorded duel/private stats — written ONLY by
+       int-match-result (room DO), never by profile sync */
+    serverStats: { duelMatches: 0, duelWins: 0, duelLosses: 0, duelDraws: 0,
+                   privateMatches: 0, privateWins: 0, lastMatchAt: 0 },
     missions: { date: null, games: 0, correct: 0, claimed: [] },
     reported: [], roomCode: "QZ-1000",
     feat: { friendCode: "", friends: [], challenges: [], tournament: {},
@@ -189,7 +258,8 @@ export function defaultProfile(name) {
            ownedEntrance: ["none"], equippedEntrance: "none",
            mirrorFrame: null, mirrorBg: null, badges: {},
            flags: { perfectSolo: false, liveChampion: false, liveMatchesTotal: 0 },
-           guessStreak: 0, bestGuessStreak: 0, liveCounted: [], installed: false }
+           guessStreak: 0, bestGuessStreak: 0, liveCounted: [], installed: false,
+           season: { month: null, soloGames: 0, correct: 0, tourDays: [], claims: [] } }
   };
 }
 
@@ -279,6 +349,14 @@ function sanitizeV18(v) {
   out.liveCounted = Array.isArray(v.liveCounted)
     ? v.liveCounted.filter(x => typeof x === "string").map(x => x.slice(0, 64)).slice(-40) : [];
   out.installed = !!v.installed;
+  const se = (v.season && typeof v.season === "object") ? v.season : {};
+  out.season = {
+    month: (typeof se.month === "string" && /^\d{4}-\d{2}$/.test(se.month)) ? se.month : null,
+    soloGames: num(se.soloGames, 100000), correct: num(se.correct, 1000000),
+    tourDays: Array.isArray(se.tourDays) ? se.tourDays.filter(k => dateStr(k)).slice(0, 31) : [],
+    claims: Array.isArray(se.claims)
+      ? [...new Set(se.claims.filter(x => typeof x === "string" && /^season-[a-z0-9-]{1,24}$/.test(x)))].slice(0, 20) : []
+  };
   return out;
 }
 
@@ -325,6 +403,11 @@ export function sanitizeProfile(p, prev) {
     ? [...new Set(p.reported.map(x => num(x, 100000)).filter(x => x > 0))].slice(0, 500) : [];
   out.roomCode = /^QZ-\d{4}$/.test(str(p.roomCode, 8)) ? p.roomCode
     : (prev ? prev.roomCode : "QZ-1000");
+  const ss = (prev && prev.serverStats) || {};
+  out.serverStats = { duelMatches: num(ss.duelMatches, 1000000),
+    duelWins: num(ss.duelWins, 1000000), duelLosses: num(ss.duelLosses, 1000000),
+    duelDraws: num(ss.duelDraws, 1000000), privateMatches: num(ss.privateMatches, 1000000),
+    privateWins: num(ss.privateWins, 1000000), lastMatchAt: num(ss.lastMatchAt, 9999999999999) };
   out.feat = sanitizeFeat(p.feat, prev ? prev.feat : null);
   out.v18 = sanitizeV18(p.v18);
   return out;
@@ -391,12 +474,111 @@ export function clampSync(prev, next, ledger, now) {
       next.v18.weekly.totalScore = prev.v18.weekly.totalScore + 20000; clamped.push("weekly");
     }
   }
+  /* season counters monotonic within the same month */
+  if (next.v18.season.month && next.v18.season.month === prev.v18.season.month) {
+    [["soloGames", 50], ["correct", 500]].forEach(([k, cap]) => {
+      if (next.v18.season[k] < prev.v18.season[k]) { next.v18.season[k] = prev.v18.season[k]; clamped.push("season." + k); }
+      else if (next.v18.season[k] - prev.v18.season[k] > cap) { next.v18.season[k] = prev.v18.season[k] + cap; clamped.push("season." + k); }
+    });
+    const addedClaims = next.v18.season.claims.filter(x => !prev.v18.season.claims.includes(x));
+    if (addedClaims.length > 2) {
+      next.v18.season.claims = prev.v18.season.claims.concat(addedClaims.slice(0, 2));
+      clamped.push("season.claims");
+    }
+  }
   /* feat stats monotonic */
   ["matches", "wins"].forEach(k => {
     if (next.feat[k] < prev.feat[k]) { next.feat[k] = prev.feat[k]; clamped.push("feat." + k); }
     else if (next.feat[k] - prev.feat[k] > 10) { next.feat[k] = prev.feat[k] + 10; clamped.push("feat." + k); }
   });
   return { profile: next, coinDelta: next.coins - prev.coins, clamped };
+}
+
+
+/* ---------- v30 Web Push (RFC 8291 aes128gcm + VAPID RFC 8292) ----------
+   VAPID keypair is generated once and stored in the directory DO
+   (private JWK never leaves the server). Payload encryption is the
+   standard aes128gcm scheme; subscriptions live on the account
+   record (max 5). Sending is best-effort: dead endpoints (404/410)
+   are pruned. */
+export function b64url(bytes) {
+  let bin = "";
+  new Uint8Array(bytes).forEach(b => { bin += String.fromCharCode(b); });
+  return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+export function unb64url(str) {
+  const b64 = String(str || "").replace(/-/g, "+").replace(/_/g, "/");
+  const bin = atob(b64 + "=".repeat((4 - b64.length % 4) % 4));
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+async function hkdf(ikm, salt, info, len) {
+  const key = await crypto.subtle.importKey("raw", ikm, "HKDF", false, ["deriveBits"]);
+  const bits = await crypto.subtle.deriveBits(
+    { name: "HKDF", hash: "SHA-256", salt, info }, key, len * 8);
+  return new Uint8Array(bits);
+}
+export async function vapidKeypair() {
+  const kp = await crypto.subtle.generateKey(
+    { name: "ECDSA", namedCurve: "P-256" }, true, ["sign", "verify"]);
+  const pubRaw = await crypto.subtle.exportKey("raw", kp.publicKey);
+  const privJwk = await crypto.subtle.exportKey("jwk", kp.privateKey);
+  return { publicKey: b64url(pubRaw), privateJwk: privJwk };
+}
+export async function vapidJwt(vapid, endpoint, nowMs) {
+  const aud = new URL(endpoint).origin;
+  const enc = o => b64url(new TextEncoder().encode(JSON.stringify(o)));
+  const unsigned = enc({ typ: "JWT", alg: "ES256" }) + "." + enc({
+    aud, exp: Math.floor(nowMs / 1000) + 12 * 3600,
+    sub: "https://yanlinnaung98.github.io/Quiz/" });
+  const key = await crypto.subtle.importKey("jwk", vapid.privateJwk,
+    { name: "ECDSA", namedCurve: "P-256" }, false, ["sign"]);
+  const sig = await crypto.subtle.sign(
+    { name: "ECDSA", hash: "SHA-256" }, key, new TextEncoder().encode(unsigned));
+  return unsigned + "." + b64url(sig);
+}
+export async function encryptPushPayload(sub, payloadText) {
+  const uaPublic = unb64url(sub.keys.p256dh);
+  const authSecret = unb64url(sub.keys.auth);
+  if (uaPublic.length !== 65 || authSecret.length < 16) throw new Error("bad_subscription");
+  const eph = await crypto.subtle.generateKey(
+    { name: "ECDH", namedCurve: "P-256" }, true, ["deriveBits"]);
+  const asPublic = new Uint8Array(await crypto.subtle.exportKey("raw", eph.publicKey));
+  const uaKey = await crypto.subtle.importKey("raw", uaPublic,
+    { name: "ECDH", namedCurve: "P-256" }, false, []);
+  const shared = new Uint8Array(await crypto.subtle.deriveBits(
+    { name: "ECDH", public: uaKey }, eph.privateKey, 256));
+  const te = new TextEncoder();
+  const info = new Uint8Array([...te.encode("WebPush: info\0"), ...uaPublic, ...asPublic]);
+  const ikm = await hkdf(shared, authSecret, info, 32);
+  const salt = crypto.getRandomValues(new Uint8Array(16));
+  const cek = await hkdf(ikm, salt, te.encode("Content-Encoding: aes128gcm\0"), 16);
+  const nonce = await hkdf(ikm, salt, te.encode("Content-Encoding: nonce\0"), 12);
+  const aesKey = await crypto.subtle.importKey("raw", cek, "AES-GCM", false, ["encrypt"]);
+  const plain = new Uint8Array([...te.encode(payloadText), 0x02]); /* last-record delimiter */
+  const cipher = new Uint8Array(await crypto.subtle.encrypt(
+    { name: "AES-GCM", iv: nonce }, aesKey, plain));
+  const header = new Uint8Array(16 + 4 + 1 + asPublic.length);
+  header.set(salt, 0);
+  new DataView(header.buffer).setUint32(16, 4096);
+  header[20] = asPublic.length;
+  header.set(asPublic, 21);
+  return new Uint8Array([...header, ...cipher]);
+}
+export function validPushSub(sub) {
+  if (!sub || typeof sub !== "object") return null;
+  const endpoint = String(sub.endpoint || "");
+  let u;
+  try { u = new URL(endpoint); } catch (e) { return null; }
+  if (u.protocol !== "https:" || endpoint.length > 1024) return null;
+  const keys = sub.keys || {};
+  try {
+    if (unb64url(keys.p256dh).length !== 65) return null;
+    if (unb64url(keys.auth).length < 16) return null;
+  } catch (e) { return null; }
+  return { endpoint, keys: { p256dh: String(keys.p256dh), auth: String(keys.auth) },
+           expirationTime: sub.expirationTime || null };
 }
 
 /* ---------- account core ---------- */
@@ -409,6 +591,7 @@ export class AccountCore {
     this.callAccount = opts.callAccount || null;     /* (nameKey, action, body) => result */
     this.callDirectory = opts.callDirectory || null; /* (action, body) => result */
     this.adminKeyHash = opts.adminKeyHash || null;   /* env ADMIN_KEY_HASH (sha256 hex) */
+    this.pushFetch = opts.pushFetch || null;         /* tests inject; default global fetch */
   }
   async _load() { return (await this.storage.get("account")) || null; }
   /* DO ကို အမည်အလိုက် route လုပ်ထားသော်လည်း အမည်လွဲနေရင် မပေးပါ */
@@ -725,7 +908,7 @@ export class AccountCore {
     if (!this.callAccount || !this.callDirectory) return { status: 501, error: "friends_not_deployed" };
     const dir = await this.callDirectory("dir-get", { nameKey: targetKey });
     if (!dir.entry) return { status: 404, error: "target_not_found" };
-    const add = await this.callAccount(targetKey, "int-request-add", { fromKey: rec.nameKey });
+    const add = await this.callAccount(targetKey, "int-request-add", { fromKey: rec.nameKey, fromName: rec.name });
     if (!add || add.status !== 200) return add || { status: 502, error: "peer_failed" };
     soc.outgoing.push(targetKey);
     rec.lastActive = this.now();
@@ -893,6 +1076,178 @@ export class AccountCore {
       { code: String(body && body.code || "").toUpperCase().trim() });
   }
 
+  /* ---------- v30 tournament (account side) ---------- */
+  _tourIdentity(rec) {
+    return { nameKey: rec.nameKey, name: rec.name,
+             character: rec.profile.character,
+             avatarVersion: (rec.avatar && rec.avatar.version) ||
+               rec.profile.avatarVersion || 0 };
+  }
+  /* boards are public: guests may view; "me"/attempt only with a
+     valid session, so a guest typing someone's name learns nothing
+     beyond the public board */
+  async tournamentBoard(body) {
+    if (!this.callDirectory) return { status: 501, error: "tournament_not_deployed" };
+    let me = null, sessionExpired = false;
+    if (body && body.token) {
+      const rec = await this._load();
+      if (rec && !this._nameMismatch(rec, body) && await this._auth(rec, body.token))
+        me = this._tourIdentity(rec);
+      else sessionExpired = true;
+    }
+    const r = await this.callDirectory("dir-tournament-board", { me });
+    if (r && r.status === 200) r.sessionExpired = sessionExpired;
+    return r;
+  }
+  /* ranked play requires an account — guests cannot start or submit */
+  async tournamentStart(body) {
+    const { rec, err } = await this._authed(body); if (err) return err;
+    if (!this.callDirectory) return { status: 501, error: "tournament_not_deployed" };
+    const r = await this.callDirectory("dir-tournament-start",
+      { me: this._tourIdentity(rec) });
+    if (r && r.status === 200 && r.done) {
+      const fresh = await this._load();
+      if (fresh) r.coins = fresh.profile.coins;
+    }
+    return r;
+  }
+  async tournamentAnswer(body) {
+    const { rec, err } = await this._authed(body); if (err) return err;
+    if (!this.callDirectory) return { status: 501, error: "tournament_not_deployed" };
+    const r = await this.callDirectory("dir-tournament-answer", {
+      me: this._tourIdentity(rec),
+      idx: Number(body && body.idx),
+      choice: (body && typeof body.choice === "string") ? body.choice.slice(0, 200) : null
+    });
+    if (r && r.status === 200 && r.done) {
+      const fresh = await this._load();
+      if (fresh) r.coins = fresh.profile.coins;
+    }
+    return r;
+  }
+
+
+  /* ---------- v30 private-room reservation (directory registry) ----------
+     Server generates the code, so two hosts can never collide on the
+     same room; joining by code looks the mode/bots up server-side.
+     Guests may reserve too (private rooms were guest-friendly), the
+     registry is capped + expiring to bound abuse. */
+  async roomCreate(body) {
+    if (!this.callDirectory) return { status: 501, error: "rooms_not_deployed" };
+    let hostKey = null;
+    if (body && body.token) {
+      const { rec, err } = await this._authed(body);
+      if (!err) hostKey = rec.nameKey;
+    }
+    return this.callDirectory("dir-room-create", {
+      mode: body && body.mode === "duel" ? "duel" : "survival",
+      bots: !(body && body.bots === false), hostKey });
+  }
+  async roomLookup(body) {
+    if (!this.callDirectory) return { status: 501, error: "rooms_not_deployed" };
+    return this.callDirectory("dir-room-lookup",
+      { code: String(body && body.code || "").toUpperCase().trim() });
+  }
+
+  /* ---------- v30 Web Push opt-in ---------- */
+  async pushConfig(body) {
+    const { err } = await this._authed(body); if (err) return err;
+    if (!this.callDirectory) return { status: 501, error: "push_not_deployed" };
+    return this.callDirectory("dir-push-config", {});
+  }
+  async pushSubscribe(body) {
+    const { rec, err } = await this._authed(body); if (err) return err;
+    const sub = validPushSub(body && body.subscription);
+    if (!sub) return { status: 400, error: "bad_subscription" };
+    rec.pushSubs = Array.isArray(rec.pushSubs) ? rec.pushSubs : [];
+    rec.pushSubs = rec.pushSubs.filter(x => x.endpoint !== sub.endpoint);
+    rec.pushSubs.push({ ...sub, at: this.now() });
+    if (rec.pushSubs.length > 5) rec.pushSubs = rec.pushSubs.slice(-5);
+    await this._save(rec);
+    return { status: 200, ok: true, subscriptions: rec.pushSubs.length };
+  }
+  async pushUnsubscribe(body) {
+    const { rec, err } = await this._authed(body); if (err) return err;
+    const endpoint = String(body && body.endpoint || "");
+    rec.pushSubs = (Array.isArray(rec.pushSubs) ? rec.pushSubs : [])
+      .filter(x => x.endpoint !== endpoint);
+    await this._save(rec);
+    return { status: 200, ok: true, subscriptions: rec.pushSubs.length };
+  }
+  /* internal: send one notification to all of this account's devices */
+  async intPushNotify(body) {
+    const rec = await this._load();
+    if (!rec || !Array.isArray(rec.pushSubs) || !rec.pushSubs.length)
+      return { status: 200, ok: true, sent: 0 };
+    if (!this.callDirectory) return { status: 200, ok: true, sent: 0 };
+    const cfg = await this.callDirectory("dir-push-config", { withPrivate: true });
+    if (!cfg || !cfg.vapid) return { status: 200, ok: true, sent: 0 };
+    const payload = JSON.stringify({
+      title: String(body && body.title || "ရွှေဉာဏ်စမ်း").slice(0, 80),
+      body: String(body && body.body || "").slice(0, 180),
+      url: String(body && body.url || "./").slice(0, 200),
+      tag: String(body && body.tag || "shwequiz").slice(0, 40) });
+    const doFetch = this.pushFetch || fetch;
+    let sent = 0;
+    const keep = [];
+    for (const sub of rec.pushSubs) {
+      try {
+        const jwt = await vapidJwt(cfg.vapid, sub.endpoint, this.now());
+        const bodyBytes = await encryptPushPayload(sub, payload);
+        const resp = await doFetch(sub.endpoint, {
+          method: "POST",
+          headers: { "Content-Type": "application/octet-stream",
+            "Content-Encoding": "aes128gcm", TTL: "86400", Urgency: "normal",
+            Authorization: "vapid t=" + jwt + ", k=" + cfg.vapid.publicKey },
+          body: bodyBytes });
+        if (resp.status === 404 || resp.status === 410) continue; /* dead: prune */
+        keep.push(sub);
+        if (resp.status >= 200 && resp.status < 300) sent++;
+      } catch (e) { keep.push(sub); }
+    }
+    if (keep.length !== rec.pushSubs.length) { rec.pushSubs = keep; await this._save(rec); }
+    return { status: 200, ok: true, sent };
+  }
+
+  /* ---------- v30 server-recorded duel/private result ----------
+     Called DO-to-DO by the room (index.js) at match finish with the
+     player's own session token, so stats cannot be forged by sync
+     and cannot be recorded for someone else. Idempotent per ref. */
+  async intMatchResult(body) {
+    const rec = await this._load();
+    if (!rec) return { status: 404, error: "no_account" };
+    if (!(await this._auth(rec, body && body.token)))
+      return { status: 401, error: "bad_token" };
+    const ref = String(body && body.ref || "").slice(0, 96);
+    if (!ref) return { status: 400, error: "bad_ref" };
+    rec.matchRefs = Array.isArray(rec.matchRefs) ? rec.matchRefs : [];
+    if (rec.matchRefs.includes(ref))
+      return { status: 200, ok: true, already: true, serverStats: rec.profile.serverStats };
+    const mode = body.mode === "duel" ? "duel" : "survival";
+    const outcome = ["win", "lose", "draw"].includes(body.outcome) ? body.outcome : null;
+    if (!outcome) return { status: 400, error: "bad_outcome" };
+    const ss = rec.profile.serverStats = Object.assign(
+      { duelMatches: 0, duelWins: 0, duelLosses: 0, duelDraws: 0,
+        privateMatches: 0, privateWins: 0, lastMatchAt: 0 },
+      rec.profile.serverStats || {});
+    if (mode === "duel") {
+      ss.duelMatches++;
+      if (outcome === "win") ss.duelWins++;
+      else if (outcome === "lose") ss.duelLosses++;
+      else ss.duelDraws++;
+    }
+    if (body.private) {
+      ss.privateMatches++;
+      if (outcome === "win") ss.privateWins++;
+    }
+    ss.lastMatchAt = this.now();
+    rec.matchRefs.push(ref);
+    if (rec.matchRefs.length > 300) rec.matchRefs = rec.matchRefs.slice(-300);
+    rec.lastActive = this.now();
+    await this._save(rec);
+    return { status: 200, ok: true, serverStats: ss };
+  }
+
   /* ---------- internal (DO-to-DO only; index.js က public route မှာ ပိတ်ထားသည်) ---------- */
   async intCheckBlock(body) {
     const rec = await this._load();
@@ -907,8 +1262,13 @@ export class AccountCore {
     if (soc.blocked.includes(fromKey)) return { status: 403, error: "blocked_by_target" };
     if (soc.friends.includes(fromKey)) return { status: 409, error: "already_friends" };
     if (soc.incoming.length >= 100) return { status: 429, error: "inbox_full" };
-    if (!soc.incoming.includes(fromKey)) soc.incoming.push(fromKey);
+    const isNew = !soc.incoming.includes(fromKey);
+    if (isNew) soc.incoming.push(fromKey);
     await this._save(rec);
+    if (isNew) { try { await this.intPushNotify({
+      title: "သူငယ်ချင်း တောင်းဆိုမှု",
+      body: (body && body.fromName ? body.fromName : "ကစားသူတစ်ယောက်") + " က သူငယ်ချင်း ဖြစ်ချင်ပါတယ်",
+      url: "./#friends", tag: "friend-request" }); } catch (e) {} }
     return { status: 200, ok: true };
   }
   async intRequestRemove(body) {
@@ -1045,6 +1405,10 @@ export class AccountCore {
     if (!Array.isArray(d.audit)) d.audit = [];
     if (!d.reportsByUser || typeof d.reportsByUser !== "object") d.reportsByUser = {};
     if (!d.avatarReports || typeof d.avatarReports !== "object") d.avatarReports = {};
+    if (!d.tournament || typeof d.tournament !== "object" ||
+        !d.tournament.days || typeof d.tournament.days !== "object")
+      d.tournament = { days: {} };
+    if (!d.rooms || typeof d.rooms !== "object") d.rooms = {};
     if (!d.admin || typeof d.admin !== "object")
       d.admin = { sessions: [], fails: 0, lockUntil: 0, keyHash: null };
     if (!Array.isArray(d.admin.sessions)) d.admin.sessions = [];
@@ -1144,6 +1508,10 @@ export class AccountCore {
       if (x.status !== "open" && now - x.createdAt > 30 * 24 * 3600 * 1000) delete d.challenges[k];
     });
     await this._dirSave(d);
+    if (this.callAccount) { try { await this.callAccount(body.toKey, "int-push-notify", {
+      title: "စိန်ခေါ်မှု အသစ်",
+      body: body.fromName + " က ဉာဏ်စမ်း စိန်ခေါ်ထားပါတယ်",
+      url: "./#friends", tag: "challenge" }); } catch (e) {} }
     return { status: 200, challenge: this._challengeView(c, body.fromKey) };
   }
   async dirChallengePlay(body) {
@@ -1212,6 +1580,10 @@ export class AccountCore {
       }
     }
     await this._dirSave(d);
+    if (settled && this.callAccount) { try { await this.callAccount(oppKey, "int-push-notify", {
+      title: "စိန်ခေါ်မှု ရလဒ်",
+      body: "စိန်ခေါ်မှု ရလဒ် ထွက်ပါပြီ — ဝင်ကြည့်ပါ",
+      url: "./#friends", tag: "challenge-result" }); } catch (e) {} }
     return { status: 200, challenge: this._challengeView(c, body.nameKey),
              settled, reward, rewardFor };
   }
@@ -1274,6 +1646,340 @@ export class AccountCore {
              hostCharacter: hostEntry.character || "taikpon",
              hostAvatarVersion: hostEntry.avatarVersion || 0,
              hostAvatarUrl: avatarUrl(inv.hostName, hostEntry.avatarVersion || 0) };
+  }
+
+  /* ---------- v30 tournament (directory DO) ---------- */
+  _tourPrune(d, today) {
+    const cutoff = tourAddDays(today, -TOUR_CFG.keepDays);
+    Object.keys(d.tournament.days).forEach(k => {
+      if (k < cutoff) delete d.tournament.days[k];
+    });
+  }
+  _tourDay(d, date, create) {
+    let day = d.tournament.days[date];
+    if (!day && create) {
+      day = { date, questionIds: tourQuestionIds(date), attempts: {} };
+      d.tournament.days[date] = day;
+    }
+    if (day && (!day.attempts || typeof day.attempts !== "object")) day.attempts = {};
+    return day || null;
+  }
+  _tourQ(qid) { return QUESTIONS.find(q => q.id === qid) || null; }
+  /* identity shown on boards: freshest directory index wins (photo
+     changes show up), attempt snapshot is the fallback */
+  _tourRow(d, key, att, extra) {
+    const e = d.index[key] || {};
+    const v = e.avatarVersion != null ? e.avatarVersion : (att.avatarVersion || 0);
+    return { name: e.name || att.name, character: e.character || att.character || "taikpon",
+             avatarVersion: v, avatarUrl: avatarUrl(e.name || att.name, v),
+             score: att.score, correct: att.correct, ...extra };
+  }
+  _tourDailyBoard(d, date, meKey) {
+    const day = this._tourDay(d, date, false);
+    const finished = day ? Object.entries(day.attempts)
+      .filter(([, a]) => a.finishedAt) : [];
+    const sorted = finished.sort((x, y) =>
+      y[1].score - x[1].score || y[1].correct - x[1].correct ||
+      x[1].finishedAt - y[1].finishedAt || String(x[1].name).localeCompare(String(y[1].name)));
+    const rows = sorted.slice(0, TOUR_CFG.boardTop).map(([key, a], i) =>
+      ({ rank: i + 1, ...this._tourRow(d, key, a, { me: key === meKey }) }));
+    let me = null;
+    if (meKey) {
+      const i = sorted.findIndex(([key]) => key === meKey);
+      if (i >= 0) me = { rank: i + 1, ...this._tourRow(d, meKey, sorted[i][1], { me: true }) };
+    }
+    return { rows, participants: sorted.length, me };
+  }
+  _tourWeeklyBoard(d, date, meKey) {
+    const ws = tourWeekStart(date), we = tourAddDays(ws, 6);
+    const agg = {};
+    for (let i = 0; i < 7; i++) {
+      const day = this._tourDay(d, tourAddDays(ws, i), false);
+      if (!day) continue;
+      Object.entries(day.attempts).forEach(([key, a]) => {
+        if (!a.finishedAt) return;
+        const cur = agg[key] || (agg[key] =
+          { name: a.name, character: a.character, avatarVersion: a.avatarVersion,
+            score: 0, correct: 0, days: 0, myDays: {} });
+        cur.score += a.score; cur.correct += a.correct; cur.days++;
+        cur.myDays[tourAddDays(ws, i)] = a.score;
+        cur.name = a.name; cur.character = a.character;
+        cur.avatarVersion = a.avatarVersion;
+      });
+    }
+    const sorted = Object.entries(agg).sort((x, y) =>
+      y[1].score - x[1].score || y[1].correct - x[1].correct ||
+      y[1].days - x[1].days || String(x[1].name).localeCompare(String(y[1].name)));
+    const rows = sorted.slice(0, TOUR_CFG.boardTop).map(([key, a], i) =>
+      ({ rank: i + 1, ...this._tourRow(d, key, a, { me: key === meKey, days: a.days }) }));
+    let me = null;
+    if (meKey && agg[meKey]) {
+      const i = sorted.findIndex(([key]) => key === meKey);
+      me = { rank: i + 1, ...this._tourRow(d, meKey, agg[meKey],
+             { me: true, days: agg[meKey].days, myDays: agg[meKey].myDays }) };
+    }
+    return { weekStart: ws, weekEnd: we, rows, participants: sorted.length, me };
+  }
+  /* v30 season board: calendar-month (Yangon) sum of daily tournament
+     scores — real server rows, same identity/photo handling */
+  _tourSeasonBoard(d, date, meKey) {
+    const month = date.slice(0, 7);
+    const agg = {};
+    Object.keys(d.tournament.days).filter(k => k.slice(0, 7) === month).sort()
+      .forEach(dayKey => {
+        const day = d.tournament.days[dayKey];
+        if (!day || !day.attempts) return;
+        Object.entries(day.attempts).forEach(([key, a]) => {
+          if (!a.finishedAt) return;
+          const cur = agg[key] || (agg[key] =
+            { name: a.name, character: a.character, avatarVersion: a.avatarVersion,
+              score: 0, correct: 0, days: 0 });
+          cur.score += a.score; cur.correct += a.correct; cur.days++;
+          cur.name = a.name; cur.character = a.character; cur.avatarVersion = a.avatarVersion;
+        });
+      });
+    const sorted = Object.entries(agg).sort((x, y) =>
+      y[1].score - x[1].score || y[1].correct - x[1].correct ||
+      y[1].days - x[1].days || String(x[1].name).localeCompare(String(y[1].name)));
+    const rows = sorted.slice(0, TOUR_CFG.boardTop).map(([key, a], i) =>
+      ({ rank: i + 1, ...this._tourRow(d, key, a, { me: key === meKey, days: a.days }) }));
+    let me = null;
+    if (meKey && agg[meKey]) {
+      const i = sorted.findIndex(([key]) => key === meKey);
+      me = { rank: i + 1, ...this._tourRow(d, meKey, agg[meKey],
+             { me: true, days: agg[meKey].days }) };
+    }
+    return { month, rows, participants: sorted.length, me };
+  }
+  _tourAttemptView(att) {
+    if (!att) return { status: "not_started", idx: 0, total: TOUR_CFG.questions,
+                        score: 0, correct: 0, prize: 0 };
+    return { status: att.finishedAt ? "done" : "in_progress",
+             idx: att.idx, total: TOUR_CFG.questions,
+             score: att.score, correct: att.correct,
+             prize: att.prize || 0, prizeCredited: !!att.prizeCredited,
+             startedAt: att.startedAt, finishedAt: att.finishedAt || null };
+  }
+  /* question payload NEVER carries the correct answer or explanation */
+  _tourQuestionPayload(date, key, att) {
+    const qid = (att.questionIds || [])[att.idx];
+    const q = this._tourQ(qid);
+    if (!q) return null;
+    const limit = tourTimeLimitSec(q);
+    const elapsed = att.qStartedAt ? this.now() - att.qStartedAt : 0;
+    return { idx: att.idx, total: TOUR_CFG.questions, id: q.id,
+             category: q.category, difficulty: q.difficulty, q: q.q,
+             choices: tourChoiceOrder(date, key, q),
+             timeLimitSec: limit,
+             remainingMs: Math.max(0, limit * 1000 - elapsed),
+             scoreSoFar: att.score, correctSoFar: att.correct };
+  }
+  _tourReveal(date, key, att, rec) {
+    const q = this._tourQ(rec.qid);
+    return { idx: rec.idx, total: TOUR_CFG.questions, id: rec.qid,
+             category: q ? q.category : "", difficulty: q ? q.difficulty : "",
+             q: q ? q.q : "",
+             choices: q ? tourChoiceOrder(date, key, q) : [],
+             yourChoice: rec.choice, correctChoice: q ? q.correct : "",
+             explanation: q ? q.explanation : "",
+             wasCorrect: rec.correct, timedOut: rec.timedOut,
+             points: rec.points, scoreSoFar: att.score, correctSoFar: att.correct };
+  }
+  /* record one answer (choice text, or null = timeout/give up).
+     Caller saves. Returns the reveal record. */
+  _tourRecordAnswer(date, key, att, choice) {
+    const qid = att.questionIds[att.idx];
+    const q = this._tourQ(qid);
+    const limit = tourTimeLimitSec(q);
+    const elapsedMs = att.qStartedAt ? Math.max(0, this.now() - att.qStartedAt) : 0;
+    const timedOut = choice == null || elapsedMs > limit * 1000 + TOUR_CFG.graceMs;
+    const correct = !timedOut && q && String(choice) === String(q.correct);
+    /* existing quiz scoring: 100 + speed bonus (time left x 10) */
+    const timeLeftSec = Math.max(0, Math.min(limit, limit - elapsedMs / 1000));
+    const points = correct ? 100 + Math.round(timeLeftSec) * 10 : 0;
+    const rec = { idx: att.idx, qid, choice: timedOut ? null : choice,
+                  correct: !!correct, timedOut, points, elapsedMs, at: this.now() };
+    att.answers.push(rec);
+    att.score += points;
+    if (correct) att.correct++;
+    att.idx++;
+    att.qStartedAt = null; /* next clock starts only when issued */
+    if (att.idx >= TOUR_CFG.questions && !att.finishedAt) {
+      att.finishedAt = this.now();
+      att.prize = att.correct * TOUR_CFG.prizePerCorrect;
+    }
+    return rec;
+  }
+  /* credit the completion prize exactly once (idempotent ref);
+     safe to call again on board/start to heal a failed credit */
+  async _tourCreditPrize(d, date, key, att) {
+    if (!att || !att.finishedAt || att.prizeCredited) return;
+    if (!att.prize) { att.prizeCredited = true; return; }
+    if (!this.callAccount) return;
+    try {
+      const r = await this.callAccount(key, "int-credit",
+        { amount: att.prize, why: "tournament", ref: "tour:" + date + ":" + key });
+      if (r && r.status === 200) att.prizeCredited = true;
+    } catch (e) { /* stays pending; next board/start retries */ }
+  }
+  _tourResult(d, date, key, att) {
+    const daily = this._tourDailyBoard(d, date, key);
+    const weekly = this._tourWeeklyBoard(d, date, key);
+    return { date, score: att.score, correct: att.correct,
+             total: TOUR_CFG.questions, prize: att.prize || 0,
+             prizeCredited: !!att.prizeCredited,
+             rank: daily.me ? daily.me.rank : null,
+             participants: daily.participants,
+             weeklyRank: weekly.me ? weekly.me.rank : null,
+             weeklyScore: weekly.me ? weekly.me.score : null,
+             weeklyParticipants: weekly.participants };
+  }
+  async dirTournamentBoard(body) {
+    const d = await this._dirLoad();
+    const date = yangonDateStr(this.now());
+    this._tourPrune(d, date);
+    const me = body && body.me;
+    const meKey = me && me.nameKey ? me.nameKey : null;
+    let attempt = this._tourAttemptView(null);
+    if (meKey) {
+      const day = this._tourDay(d, date, false);
+      const att = day && day.attempts[meKey];
+      if (att) {
+        await this._tourCreditPrize(d, date, meKey, att);
+        attempt = this._tourAttemptView(att);
+      }
+    }
+    await this._dirSave(d);
+    return { status: 200, date, serverNow: this.now(),
+             guest: !meKey, attempt,
+             daily: this._tourDailyBoard(d, date, meKey),
+             weekly: this._tourWeeklyBoard(d, date, meKey),
+             season: this._tourSeasonBoard(d, date, meKey),
+             prizePerCorrect: TOUR_CFG.prizePerCorrect,
+             maxPrize: TOUR_CFG.questions * TOUR_CFG.prizePerCorrect };
+  }
+  async dirTournamentStart(body) {
+    const me = body && body.me;
+    if (!me || !me.nameKey) return { status: 401, error: "account_required" };
+    const d = await this._dirLoad();
+    const date = yangonDateStr(this.now());
+    this._tourPrune(d, date);
+    const day = this._tourDay(d, date, true);
+    let att = day.attempts[me.nameKey];
+    if (!att) {
+      att = { name: me.name, character: me.character || "taikpon",
+              avatarVersion: me.avatarVersion || 0,
+              questionIds: day.questionIds.slice(), idx: 0, score: 0,
+              correct: 0, answers: [], startedAt: this.now(),
+              qStartedAt: null, finishedAt: null, prize: 0,
+              prizeCredited: false };
+      day.attempts[me.nameKey] = att;
+    } else {
+      att.name = me.name; att.character = me.character || att.character;
+      att.avatarVersion = me.avatarVersion || 0;
+    }
+    let reveal = null;
+    /* resume with an expired current question: it times out (the
+       clock never paused), reveal is returned and the NEXT question
+       is not issued yet, so reading time costs nothing */
+    if (!att.finishedAt && att.qStartedAt) {
+      const q = this._tourQ(att.questionIds[att.idx]);
+      const limit = tourTimeLimitSec(q);
+      if (this.now() - att.qStartedAt > limit * 1000 + TOUR_CFG.graceMs) {
+        const rec = this._tourRecordAnswer(date, me.nameKey, att, null);
+        reveal = this._tourReveal(date, me.nameKey, att, rec);
+      }
+    }
+    let question = null;
+    if (!att.finishedAt && !reveal) {
+      if (!att.qStartedAt) att.qStartedAt = this.now();
+      question = this._tourQuestionPayload(date, me.nameKey, att);
+    }
+    if (att.finishedAt) await this._tourCreditPrize(d, date, me.nameKey, att);
+    await this._dirSave(d);
+    return { status: 200, date, serverNow: this.now(),
+             attempt: this._tourAttemptView(att),
+             question, reveal, done: !!att.finishedAt,
+             result: att.finishedAt ? this._tourResult(d, date, me.nameKey, att) : null };
+  }
+  async dirTournamentAnswer(body) {
+    const me = body && body.me;
+    if (!me || !me.nameKey) return { status: 401, error: "account_required" };
+    const d = await this._dirLoad();
+    const date = yangonDateStr(this.now());
+    const day = this._tourDay(d, date, false);
+    const att = day && day.attempts[me.nameKey];
+    if (!att) return { status: 409, error: "not_started" };
+    if (att.finishedAt) {
+      await this._tourCreditPrize(d, date, me.nameKey, att);
+      await this._dirSave(d);
+      return { status: 200, date, attempt: this._tourAttemptView(att),
+               reveal: null, done: true, alreadyDone: true,
+               result: this._tourResult(d, date, me.nameKey, att) };
+    }
+    if (Number(body.idx) !== att.idx)
+      return { status: 409, error: "stale_question",
+               attempt: this._tourAttemptView(att) };
+    if (!att.qStartedAt) return { status: 409, error: "not_issued",
+               attempt: this._tourAttemptView(att) };
+    att.name = me.name; att.character = me.character || att.character;
+    att.avatarVersion = me.avatarVersion || 0;
+    let choice = (body && typeof body.choice === "string") ? body.choice : null;
+    if (choice != null) {
+      const q = this._tourQ(att.questionIds[att.idx]);
+      const valid = q && [q.correct, ...(q.wrong || [])].map(String).includes(String(choice));
+      if (!valid) return { status: 400, error: "bad_choice" };
+    }
+    const rec = this._tourRecordAnswer(date, me.nameKey, att, choice);
+    const reveal = this._tourReveal(date, me.nameKey, att, rec);
+    if (att.finishedAt) await this._tourCreditPrize(d, date, me.nameKey, att);
+    await this._dirSave(d);
+    return { status: 200, date, serverNow: this.now(),
+             attempt: this._tourAttemptView(att), reveal,
+             done: !!att.finishedAt,
+             result: att.finishedAt ? this._tourResult(d, date, me.nameKey, att) : null };
+  }
+
+
+  /* ---------- v30 room registry + push config (directory DO) ---------- */
+  async dirRoomCreate(body) {
+    const d = await this._dirLoad();
+    const now = this.now();
+    Object.keys(d.rooms).forEach(k => { if (d.rooms[k].expiresAt < now) delete d.rooms[k]; });
+    if (Object.keys(d.rooms).length >= 500)
+      return { status: 429, error: "rooms_full" };
+    let code = this._genId("").slice(0, 6);
+    let tries = 0;
+    while (d.rooms[code] && tries++ < 50) code = this._genId("").slice(0, 6);
+    if (d.rooms[code]) return { status: 503, error: "code_unavailable" };
+    d.rooms[code] = { code, mode: body && body.mode === "duel" ? "duel" : "survival",
+      bots: !(body && body.bots === false), hostKey: (body && body.hostKey) || null,
+      createdAt: now, expiresAt: now + 6 * 3600 * 1000 };
+    await this._dirSave(d);
+    return { status: 200, code, mode: d.rooms[code].mode,
+             bots: d.rooms[code].bots, expiresAt: d.rooms[code].expiresAt };
+  }
+  async dirRoomLookup(body) {
+    const d = await this._dirLoad();
+    const code = String(body && body.code || "").toUpperCase().trim();
+    const room = d.rooms[code];
+    if (!room || room.expiresAt < this.now()) {
+      if (room) { delete d.rooms[code]; await this._dirSave(d); }
+      return { status: 404, error: "room_not_found" };
+    }
+    return { status: 200, code, mode: room.mode, bots: room.bots,
+             expiresAt: room.expiresAt };
+  }
+  async dirPushConfig(body) {
+    const d = await this._dirLoad();
+    if (!d.vapid || !d.vapid.publicKey || !d.vapid.privateJwk) {
+      d.vapid = await vapidKeypair();
+      await this._dirSave(d);
+    }
+    /* private JWK only for internal DO-to-DO callers */
+    if (body && body.withPrivate)
+      return { status: 200, vapid: d.vapid, publicKey: d.vapid.publicKey };
+    return { status: 200, publicKey: d.vapid.publicKey };
   }
 
   /* ---------- v28 avatar reports (directory DO) ---------- */
@@ -1613,6 +2319,16 @@ export class AccountCore {
       case "challenge-decline": return this.challengeDecline(body);
       case "live-invite-create": return this.liveInviteCreate(body);
       case "live-invite-redeem": return this.liveInviteRedeem(body);
+      /* v30 tournament: board public (guest view), play account-only */
+      case "tournament-board": return this.tournamentBoard(body);
+      case "tournament-start": return this.tournamentStart(body);
+      case "tournament-answer": return this.tournamentAnswer(body);
+      /* v30 rooms + push */
+      case "room-create": return this.roomCreate(body);
+      case "room-lookup": return this.roomLookup(body);
+      case "push-config": return this.pushConfig(body);
+      case "push-subscribe": return this.pushSubscribe(body);
+      case "push-unsubscribe": return this.pushUnsubscribe(body);
       /* Step 4 public (user orders) */
       case "order-create": return this.orderCreate(body);
       case "order-submit-slip": return this.orderSubmitSlip(body);
@@ -1643,6 +2359,8 @@ export class AccountCore {
       case "int-admin-user": return this.intAdminUser(body);
       case "int-tally": return this.intTally(body);
       case "int-avatar-remove-admin": return this.intAvatarRemoveAdmin(body);
+      case "int-match-result": return this.intMatchResult(body);
+      case "int-push-notify": return this.intPushNotify(body);
       case "dir-upsert": return this.dirUpsert(body);
       case "dir-search": return this.dirSearch(body);
       case "dir-get": return this.dirGet(body);
@@ -1661,6 +2379,12 @@ export class AccountCore {
       case "dir-orders-for": return this.dirOrdersFor(body);
       case "dir-avatar-report": return this.dirAvatarReport(body);
       case "dir-avatar-clear-reports": return this.dirAvatarClearReports(body);
+      case "dir-tournament-board": return this.dirTournamentBoard(body);
+      case "dir-tournament-start": return this.dirTournamentStart(body);
+      case "dir-tournament-answer": return this.dirTournamentAnswer(body);
+      case "dir-room-create": return this.dirRoomCreate(body);
+      case "dir-room-lookup": return this.dirRoomLookup(body);
+      case "dir-push-config": return this.dirPushConfig(body);
       default: return { status: 404, error: "unknown_action" };
     }
   }

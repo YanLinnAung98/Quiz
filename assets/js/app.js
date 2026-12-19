@@ -7,14 +7,13 @@ const mm = n => String(n).replace(/\d/g, d => MM[d]);
 const mmNum = n => mm(Number(n).toLocaleString("en-US"));
 const KEYS = ["က", "ခ", "ဂ", "ဃ"];
 
+/* v30: contestant images lazy-load (images-chars.js); img is a getter
+   so every existing .img use picks the data URI up once loaded. */
 const CHARACTERS = [
-  { id: "taikpon", name: "မောင်တိုက်ပုံ", img: window.SQ_IMG["char-taikpon"] },
-  { id: "acheik", name: "မအချိတ်", img: window.SQ_IMG["char-acheik"] },
-  { id: "modern", name: "ကိုခေတ်မီ", img: window.SQ_IMG["char-modern"] },
-  { id: "shan", name: "ရှမ်းမလေး", img: window.SQ_IMG["char-shan"] },
-  { id: "golden", name: "မရွှေဝါ", img: window.SQ_IMG["char-golden"] },
-  { id: "glasses", name: "ဦးမျက်မှန်", img: window.SQ_IMG["char-glasses"] }
-];
+  ["taikpon", "မောင်တိုက်ပုံ"], ["acheik", "မအချိတ်"], ["modern", "ကိုခေတ်မီ"],
+  ["shan", "ရှမ်းမလေး"], ["golden", "မရွှေဝါ"], ["glasses", "ဦးမျက်မှန်"]
+].map(([id, name]) => ({ id, name,
+  get img() { return (window.SQ_IMG || {})["char-" + id] || ""; } }));
 const COSMETICS = [
   { id: "frame-gold", name: "ရွှေရောင် profile frame", desc: "profile နဲ့ စင်မြင့်မှာ ရွှေဘောင် တောက်ပမည်", price: 400, kind: "frame-gold" },
   { id: "frame-jade", name: "ကျောက်စိမ်း profile frame", desc: "ကျောက်စိမ်းရောင် ဘောင် အလင်းဖြင့်", price: 400, kind: "frame-jade" },
@@ -172,6 +171,8 @@ const NAV_SCREENS = { home: "home", live: "live", livehome: "live", lobby: "live
 let current = "login";
 function go(name) {
   current = name;
+  /* v30 lazy images: contestants + host poses after login screen */
+  if (name !== "login" && window.SQ_IMG_LOAD) SQ_IMG_LOAD("all");
   $$(".screen").forEach(s => s.classList.toggle("on", s.id === "s-" + name));
   $("#mainNav").style.display = ["login", "lobby", "live", "admin"].includes(name) ? "none" : "flex";
   $$("#mainNav button").forEach(b => b.classList.toggle("on", NAV_SCREENS[name] === b.dataset.nav));
@@ -227,7 +228,7 @@ function loadIntroArt() {
     const i = $(sel); if (i && window.SQ_INTRO_IMG) i.src = window.SQ_INTRO_IMG; }); };
   if (window.SQ_INTRO_IMG) { set(); return; }
   if (introArtLoading) return; introArtLoading = true;
-  const s = document.createElement("script"); s.src = "assets/js/intro.js?v=29";
+  const s = document.createElement("script"); s.src = "assets/js/intro.js?v=30";
   s.onload = set; document.head.appendChild(s);
 }
 function applyMotion() {
@@ -636,7 +637,56 @@ $("#soundRow").onclick = () => {
   }
   if (S.sound) beep(880, 0.15);
 };
-$("#notifRow").onclick = () => { S.notif = !S.notif; save(); renderAll(); toast(S.notif ? "အကြောင်းကြားစာ ဖွင့်ထားပါပြီ" : "အကြောင်းကြားစာ ပိတ်ထားပါပြီ"); };
+/* v30 real Web Push opt-in (friend request / challenge alerts).
+   Needs account + browser/PWA push support; the Android WebView APK
+   cannot receive Web Push — say so honestly instead of faking a toggle. */
+function pushSupported() {
+  return "serviceWorker" in navigator && "PushManager" in window &&
+    "Notification" in window;
+}
+function b64urlToBytes(str) {
+  const pad = "=".repeat((4 - str.length % 4) % 4);
+  const raw = atob((str + pad).replace(/-/g, "+").replace(/_/g, "/"));
+  return Uint8Array.from(raw, c => c.charCodeAt(0));
+}
+$("#notifRow").onclick = async () => {
+  const row = $("#notifRow");
+  if (!pushSupported()) {
+    S.notif = false; save(); renderAll();
+    toast("ဒီ browser/app မှာ push အကြောင်းကြားစာ မရပါ — browser မှာ ဖွင့်ပြီး ဖွင့်ကြည့်ပါ");
+    return;
+  }
+  const sess = window.SQ_ACCOUNT && SQ_ACCOUNT.session;
+  if (!sess) { toast("အကြောင်းကြားစာ ရဖို့ အကောင့် ဝင်ပါ"); go("login"); return; }
+  row.disabled = true;
+  try {
+    const reg = await navigator.serviceWorker.ready;
+    const existing = await reg.pushManager.getSubscription();
+    if (existing && S.notif) {
+      await SQ_ACCOUNT.api("push-unsubscribe", { endpoint: existing.endpoint });
+      await existing.unsubscribe();
+      S.notif = false; save(); renderAll();
+      toast("အကြောင်းကြားစာ ပိတ်ထားပါပြီ");
+      return;
+    }
+    const perm = await Notification.requestPermission();
+    if (perm !== "granted") {
+      S.notif = false; save(); renderAll();
+      toast("အကြောင်းကြားစာ ခွင့်ပြုချက် မရပါ — browser settings မှာ ဖွင့်ပါ");
+      return;
+    }
+    const cfg = await SQ_ACCOUNT.api("push-config", {});
+    if (!cfg.publicKey) throw new Error("no_key");
+    const sub = existing || await reg.pushManager.subscribe({
+      userVisibleOnly: true,
+      applicationServerKey: b64urlToBytes(cfg.publicKey) });
+    await SQ_ACCOUNT.api("push-subscribe", { subscription: sub.toJSON() });
+    S.notif = true; save(); renderAll();
+    toast("အကြောင်းကြားစာ ဖွင့်ထားပါပြီ — သူငယ်ချင်း တောင်းဆိုမှုနဲ့ စိန်ခေါ်မှုတွေ သိရပါမယ်");
+  } catch (e) {
+    toast("အကြောင်းကြားစာ ဖွင့်လို့ မရပါ — internet စစ်ပြီး ထပ်ကြိုးစားပါ");
+  } finally { row.disabled = false; }
+};
 $("#friendSearchBtn").onclick = () => toast("သူငယ်ချင်း ရှာဖွေမှုစနစ် မကြာမီ လာပါမယ်");
 
 /* ---------- စတင် ---------- */
@@ -674,9 +724,9 @@ window.SQ = { get state() { return S; }, go, startSolo, answer, save, toast, bee
 /* ============================================================
    v14 features — Friends (code/async) · Daily Tournament ·
    Settings · Profile stats · Share
-   Honest scope: friends/tournament are LOCAL + code-based async
-   (no server account sync yet); tournament leaderboard samples
-   are labelled နမူနာ. Additive section: wraps existing result
+   Honest scope: local friends are code-based async; the daily
+   tournament (v30) is a REAL server tournament — no sample rows.
+   Additive section: wraps existing result
    paths, replaces only the old friends/tour placeholder screens.
    ============================================================ */
 (function () {
@@ -733,8 +783,7 @@ window.SQ = { get state() { return S; }, go, startSolo, answer, save, toast, bee
     quiz = { qs: seededQuestions(seed, 10), idx: 0, score: 0, correct: 0, locked: false,
              used5050: false, usedTime: false, timeLeft: 0, timeTotal: 0, mode, seed, meta: meta || {} };
     go("quiz"); showQuestion();
-    toast(mode === "tour" ? "နေ့စဉ် ပြိုင်ပွဲ စတင်ပါပြီ — ဒီနေ့ တစ်ကြိမ်သာ ကစားခွင့်ရှိပါတယ်"
-                          : "စိန်ခေါ်မှု စတင်ပါပြီ — မေးခွန်း ၁၀ ခု");
+    toast("စိန်ခေါ်မှု စတင်ပါပြီ — မေးခွန်း ၁၀ ခု");
   }
 
   /* ---------- share (Web Share API + clipboard + textarea fallback) ---------- */
@@ -834,23 +883,6 @@ window.SQ = { get state() { return S; }, go, startSolo, answer, save, toast, bee
       again.onclick = () => go("friends");
       if (window.SQ_FRIENDS && SQ_FRIENDS.onChallengeFinish)
         SQ_FRIENDS.onChallengeFinish(meta, quiz.answers || []);
-    } else if (mode === "tour") {
-      const today = yangonToday();
-      const board = tourBoard(today, score);
-      const rank = board.findIndex(r => r.me) + 1;
-      const prize = correct * 20 + (rank === 1 ? 200 : 0);
-      F.tournament[today] = { score, correct, prize, rank };
-      S.coins += prize;
-      if (rank === 1 || correct / total >= 0.7) F.wins++;
-      $("#resultTitle").textContent = "နေ့စဉ် ပြိုင်ပွဲ ရလဒ်";
-      $("#resultSub").textContent = "ယနေ့ အဆင့် " + mm(rank) + " · " + mmNum(score) + " မှတ် (နမူနာစာရင်းနှင့် နှိုင်းယှဉ်)";
-      $("#resultCoins").textContent = "+" + mmNum(correct * 10 + (correct === total ? 50 : 0) + prize);
-      extra.innerHTML = `<div class="fx-verdict">ပြိုင်ပွဲဆု ◉ ${mmNum(prize)} ရပါပြီ (အဖြေမှန် ၁ ခုလျှင် ◉ ၂၀${rank === 1 ? " + အဆင့် ၁ အပိုဆု ◉ ၂၀၀" : ""}) · ဒီနေ့ ထပ်ကစားခွင့် မရှိတော့ပါ၊ မနက်ဖြန် မေးခွန်းအသစ် လာပါမယ်။</div>`;
-      extra.style.display = "block";
-      lastShareText = "ရွှေဉာဏ်စမ်း နေ့စဉ် ပြိုင်ပွဲ (" + today + ")\n" + S.name + " — " + score +
-        " မှတ် (" + correct + "/" + total + " မှန်) · ဆု ◉ " + prize + " ရခဲ့ပါတယ်။";
-      again.textContent = "ပြိုင်ပွဲ စာမျက်နှာသို့";
-      again.onclick = () => go("tour");
     } else {
       if (correct / total >= 0.7) F.wins++;
       extra.style.display = "none"; extra.innerHTML = "";
@@ -860,8 +892,7 @@ window.SQ = { get state() { return S; }, go, startSolo, answer, save, toast, bee
       again.onclick = startSolo;
     }
     if (window.SQ_AVATAR) SQ_AVATAR.setLastResult({
-      title: mode === "tour" ? "နေ့စဉ် ပြိုင်ပွဲ"
-        : mode === "challenge" || mode === "online-challenge" ? "စိန်ခေါ်မှု ရလဒ်"
+      title: mode === "challenge" || mode === "online-challenge" ? "စိန်ခေါ်မှု ရလဒ်"
         : "တစ်ယောက်တည်း ကစားပွဲ",
       scoreLine: mmNum(score) + " မှတ်",
       detailLine: "အဖြေမှန် " + mm(correct) + "/" + mm(total),
@@ -1000,17 +1031,15 @@ window.SQ = { get state() { return S; }, go, startSolo, answer, save, toast, bee
     save(); renderFriends();
   };
 
-  /* ---------- Daily Tournament screen (replaces placeholder) ---------- */
-  const TOUR_SAMPLE_NAMES = ["နမူနာ ကစားသူ က", "နမူနာ ကစားသူ ခ", "နမူနာ ကစားသူ ဂ", "နမူနာ ကစားသူ ဃ", "နမူနာ ကစားသူ င"];
-  function tourBoard(date, myScore) {
-    const rnd = seedRng("tour-board-" + date);
-    const rows = TOUR_SAMPLE_NAMES.map(name => ({ name, score: 750 + Math.floor(rnd() * 900), sample: true }));
-    if (myScore != null) rows.push({ name: S.name + " (ကျွန်တော်)", score: myScore, me: true });
-    return rows.sort((a, b) => b.score - a.score);
-  }
+  /* ---------- Daily Tournament screen (v30: REAL server tournament) ----------
+     Same clean v28/v29 layout (one hero, your-rank card, top-3 podium
+     with photos, clean rows, weekly collapsed below) — but every row
+     now comes from the server. No sample players anywhere here.
+     Guests can view the boards; ranked play needs an account.
+     Prize: correct x ◉20, credited server-side on completion.
+     There is no instant rank bonus (rank is final only at day end),
+     so the hero honestly says ဆု ◉ ၂၀၀ အထိ. */
   const tourScr = $("#s-tour");
-  /* v28 tournament redesign — one hero, your-rank card, top-3 podium,
-     clean leaderboard rows, weekly collapsed below. No competing banners. */
   tourScr.innerHTML = `
     <h1 class="pg">ပြိုင်ပွဲ</h1>
     <p class="sub tour-date" id="fxTourDate"></p>
@@ -1019,23 +1048,50 @@ window.SQ = { get state() { return S; }, go, startSolo, answer, save, toast, bee
         <span class="tour-trophy" aria-hidden="true"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#ffd982" stroke-width="2"><path d="M7 4h10v5a5 5 0 0 1-10 0V4zM7 5H4a3 3 0 0 0 3 4M17 5h3a3 3 0 0 1-3 4M12 14v3M8.5 21h7"/></svg></span>
         <div class="tour-hero-meta">
           <b>ယနေ့ ပြိုင်ပွဲ</b>
-          <span>မေးခွန်း ၁၀ ခု · တစ်ကြိမ်သာ</span>
+          <span>မေးခွန်း ၁၀ ခု · တစ်ကြိမ်သာ · လူတိုင်း မေးခွန်းအတူတူ</span>
         </div>
-        <span class="tour-prize">ဆု ◉ ၄၀၀ အထိ</span>
+        <span class="tour-prize">ဆု ◉ ၂၀၀ အထိ</span>
       </div>
-      <div class="tour-hero-state" id="fxTourState"></div>
-      <button class="bigbtn gold tour-play" id="fxTourBtn">ယနေ့ ပြိုင်ပွဲ ကစားမယ်</button>
+      <div class="tour-hero-state" id="fxTourState">အဆင့်ဇယား ဖွင့်နေပါတယ်…</div>
+      <button class="bigbtn gold tour-play" id="fxTourBtn" disabled>ဖွင့်နေပါတယ်…</button>
       <div class="tour-hero-foot">
         <span id="fxTourLeft"></span>
-        <span>အဖြေမှန် ၁ ခုလျှင် ◉ ၂၀ · အဆင့် ၁ အပို ◉ ၂၀၀</span>
+        <span>အဖြေမှန် ၁ ခုလျှင် ◉ ၂၀ · ပြီးတာနဲ့ ဆုဝင်ပါမယ်</span>
       </div>
     </div>
     <div id="fxTourMe"></div>
     <div class="sec tour-sec">ယနေ့ အဆင့်ဇယား</div>
     <div id="fxTourPodium"></div>
     <div id="fxTourBoard"></div>
-    <p class="tour-note">အခြားသူများက နမူနာစာရင်း ဖြစ်ပါတယ် — online အဆင့်ဇယား မကြာမီ လာပါမယ်။</p>
+    <p class="tour-note" id="fxTourNote"></p>
     <div id="fxTourWeeklySlot"></div>`;
+
+  const tourServer = { status: "idle", data: null, error: "",
+                       fetchedAt: 0, fetching: false };
+  window.__sqTour = tourServer; /* v18 weekly section reads this */
+  const tourSession = () => (window.SQ_ACCOUNT && SQ_ACCOUNT.session) || null;
+  const tourApiBase = () => (window.SQ_ACCOUNT && SQ_ACCOUNT.apiBase()) || "";
+  async function tourApi(action, body) {
+    const base = tourApiBase();
+    if (!base) throw new Error("offline_config");
+    const ses = tourSession();
+    const resp = await fetch(base + "/account/" + action, {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(Object.assign(
+        ses ? { name: ses.name, token: ses.token }
+            : { name: (S.name && S.name.trim().length >= 2) ? S.name : "ဧည့်သည်" },
+        body || {}))
+    });
+    let data = {};
+    try { data = await resp.json(); } catch (e) { /* ignore */ }
+    data._status = resp.status;
+    if (!resp.ok || data.ok === false) {
+      const err = new Error(data.error || ("http_" + resp.status));
+      err.data = data;
+      throw err;
+    }
+    return data;
+  }
   function tourTimeLeft() {
     /* Yangon = UTC+6:30; time until next Yangon midnight */
     const now = Date.now();
@@ -1046,74 +1102,386 @@ window.SQ = { get state() { return S; }, go, startSolo, answer, save, toast, bee
     const h = Math.floor(left / 3600000), m = Math.floor(left % 3600000 / 60000);
     return "ယနေ့ ကုန်ရန် " + mm(h) + " နာရီ " + mm(m) + " မိနစ် ကျန်";
   }
-  function tourThumb(r, i, cls) {
+  function tourThumb(r, cls) {
     if (!window.SQ_AVATAR) return "";
     return SQ_AVATAR.thumbHtml(r.me
-      ? { me: true, char: S.character, cls }
-      : { char: CHARACTERS[i % CHARACTERS.length].id, cls });
+      ? { me: true, name: r.name, version: r.avatarVersion, char: r.character || S.character, cls }
+      : { name: r.name, version: r.avatarVersion, char: r.character, cls });
+  }
+  function tourStale(ms) {
+    return !tourServer.fetching &&
+      (tourServer.status === "idle" || Date.now() - tourServer.fetchedAt > ms);
+  }
+  async function fetchTourBoard(force) {
+    if (tourServer.fetching) return tourServer.data;
+    /* account.js loads after app.js: until it exists, stay idle
+       instead of latching an error state at boot */
+    if (!window.SQ_ACCOUNT) return tourServer.data;
+    if (!tourApiBase()) {
+      tourServer.status = tourServer.data ? "ready" : "error";
+      tourServer.error = "offline_config";
+      tourServer.fetchedAt = Date.now();
+      if (current === "tour") renderTour();
+      return tourServer.data;
+    }
+    if (!force && tourServer.data && Date.now() - tourServer.fetchedAt < 20000)
+      return tourServer.data;
+    tourServer.fetching = true;
+    if (!tourServer.data) tourServer.status = "loading";
+    try {
+      const data = await tourApi("tournament-board", {});
+      tourServer.data = data;
+      tourServer.status = "ready";
+      tourServer.error = "";
+      /* keep the local record in step (home row / missions fallback) */
+      if (data.attempt && data.attempt.status === "done" && data.daily.me) {
+        F.tournament[data.date] = { score: data.daily.me.score,
+          correct: data.daily.me.correct, prize: data.attempt.prize,
+          rank: data.daily.me.rank };
+        save();
+      }
+    } catch (e) {
+      tourServer.status = tourServer.data ? "ready" : "error";
+      tourServer.error = (e && e.message) || "network";
+    } finally {
+      tourServer.fetching = false;
+      tourServer.fetchedAt = Date.now();
+    }
+    if (current === "tour") renderTour();
+    renderHomeTour();
+    if (window.SQ && SQ.v18 && SQ.v18.render) SQ.v18.render();
+    return tourServer.data;
   }
   function renderTour() {
-    const today = yangonToday();
-    const rec = F.tournament[today];
-    const recDone = rec && rec.score != null;
-    const board = tourBoard(today, recDone ? rec.score : null);
-    const myRank = recDone ? board.findIndex(r => r.me) + 1 : null;
-    $("#fxTourDate").textContent = "ယနေ့ · " + today;
+    if (tourStale(30000)) fetchTourBoard(false);
+    const data = tourServer.data;
+    const ses = tourSession();
+    const guest = !ses || (data && (data.guest || data.sessionExpired));
+    const att = data && data.attempt;
+    const daily = data && data.daily;
+    const rows = daily ? daily.rows : [];
+    $("#fxTourDate").textContent = "ယနေ့ · " + (data ? data.date : yangonToday()) +
+      (daily ? " · ကစားပြီးသူ " + mmNum(daily.participants) + " ယောက်" : "");
     $("#fxTourLeft").textContent = tourTimeLeft();
-    $("#fxTourState").innerHTML = recDone
-      ? "ယနေ့ ကစားပြီးပါပြီ · <b>" + mmNum(rec.score) + " မှတ်</b> · အဖြေမှန် " +
-        mm(rec.correct) + "/၁၀ · ဆု ◉ " + mmNum(rec.prize) + " ရပြီးပါပြီ"
-      : rec
-      ? "ယနေ့ ပြိုင်ပွဲ စတင်ပြီးပါပြီ — ပြီးအောင် မကစားလိုက်ရပါ။ မနက်ဖြန် မေးခွန်းအသစ်နဲ့ ပြန်လာပါ။"
-      : "လူတိုင်း ဒီနေ့အတွက် မေးခွန်းအတူတူ ရပါမယ်။ အဆင့်မြင့်အောင် ကြိုးစားပါ။";
-    const btn = $("#fxTourBtn");
-    btn.disabled = !!rec;
-    btn.textContent = rec ? "ယနေ့ ကစားပြီးပါပြီ" : "ယနေ့ ပြိုင်ပွဲ ကစားမယ်";
+    const stateEl = $("#fxTourState"), btn = $("#fxTourBtn");
+    if (!data && tourServer.status === "error") {
+      stateEl.textContent = "Server နဲ့ ချိတ်မရပါ — internet စစ်ပြီး ထပ်ကြိုးစားပါ။ အဆင့်ဇယားအတု မပြထားပါ။";
+      btn.disabled = false; btn.textContent = "ထပ်ကြိုးစားမယ်";
+      btn.onclick = () => fetchTourBoard(true);
+    } else if (!data) {
+      stateEl.textContent = "အဆင့်ဇယား ဖွင့်နေပါတယ်…";
+      btn.disabled = true; btn.textContent = "ဖွင့်နေပါတယ်…";
+      btn.onclick = null;
+    } else if (guest) {
+      stateEl.innerHTML = data.sessionExpired
+        ? "အကောင့် session ကုန်သွားပါပြီ — ပြန်ဝင်ပြီးမှ ကစားနိုင်ပါမယ်။ အဆင့်ဇယားကိုတော့ ကြည့်နိုင်ပါတယ်။"
+        : "အဆင့်ဇယားကို ကြည့်နိုင်ပါတယ်။ ကစားပြီး အဆင့်ဝင်ဖို့နဲ့ ဆုရဖို့ <b>အကောင့် လိုပါတယ်</b>။";
+      btn.disabled = false; btn.textContent = "အကောင့်ဖြင့် ဝင်ပြီး ကစားမယ်";
+      btn.onclick = () => { toast("ပြိုင်ပွဲ ကစားဖို့ အကောင့် ဝင်ပါ (သို့) အသစ်ဖွင့်ပါ"); go("login"); };
+    } else if (att.status === "done") {
+      stateEl.innerHTML = "ယနေ့ ကစားပြီးပါပြီ · <b>" + mmNum(att.score) + " မှတ်</b> · အဖြေမှန် " +
+        mm(att.correct) + "/၁၀ · ဆု ◉ " + mmNum(att.prize) +
+        (att.prizeCredited ? " ရပြီးပါပြီ" : " ဝင်ရန် စောင့်နေပါတယ်") +
+        (daily.me ? " · လက်ရှိ အဆင့် " + mm(daily.me.rank) + " / " + mmNum(daily.participants) : "");
+      btn.disabled = true; btn.textContent = "ယနေ့ ကစားပြီးပါပြီ — မနက်ဖြန် ပြန်လာပါ";
+      btn.onclick = null;
+    } else if (att.status === "in_progress") {
+      stateEl.innerHTML = "ယနေ့ ပြိုင်ပွဲ စထားပြီးပါပြီ · မေးခွန်း <b>" + mm(att.idx) +
+        "/၁၀</b> ပြီးပြီ · " + mmNum(att.score) + " မှတ်။ ဆက်ကစားနိုင်ပါတယ် — လက်ရှိမေးခွန်း ဖွင့်ထားပြီးရင် အချိန်က ဆက်သွားနေပါတယ်။";
+      btn.disabled = false; btn.textContent = "ဆက်ကစားမယ်";
+      btn.onclick = startTourPlay;
+    } else {
+      stateEl.textContent = "လူတိုင်း ဒီနေ့အတွက် မေးခွန်းအတူတူ ရပါမယ်။ တစ်ကြိမ်သာ ကစားခွင့်ရှိပြီး အဖြေကို server က စစ်ပေးပါမယ်။";
+      btn.disabled = false; btn.textContent = "ယနေ့ ပြိုင်ပွဲ ကစားမယ်";
+      btn.onclick = startTourPlay;
+    }
     /* your rank card */
+    const myRank = daily && daily.me ? daily.me.rank : null;
     $("#fxTourMe").innerHTML = `
       <div class="tour-me">
         ${window.SQ_AVATAR ? SQ_AVATAR.badgeHtml({ me: true, char: S.character, cls: "sq-photo-lg" }) : ""}
         <div class="tour-me-meta">
           <b>${esc(S.name)}</b>
-          <span>${recDone
-            ? "ယနေ့ အဆင့် " + mm(myRank) + " · " + mmNum(rec.score) + " မှတ်"
-            : rec ? "ယနေ့ အခွင့်အရေး သုံးပြီးပါပြီ"
+          <span>${guest ? "ဧည့်သည် — အကောင့်ဝင်မှ အဆင့်ဝင်ပါမယ်"
+            : att && att.status === "done"
+              ? "ယနေ့ အဆင့် " + mm(myRank || "—") + " · " + mmNum(att.score) + " မှတ် · အဖြေမှန် " + mm(att.correct) + "/၁၀"
+            : att && att.status === "in_progress"
+              ? "ကစားနေဆဲ · မေးခွန်း " + mm(att.idx) + "/၁၀ ပြီးပြီ · " + mmNum(att.score) + " မှတ်"
             : "ယနေ့ မကစားရသေးပါ — ကစားပြီးရင် အဆင့် ဒီမှာ ပြပါမယ်"}</span>
         </div>
-        <span class="tour-me-rank">${recDone ? "အဆင့် " + mm(myRank) : "—"}</span>
+        <span class="tour-me-rank">${myRank ? "အဆင့် " + mm(myRank) : "—"}</span>
       </div>`;
-    /* top-3 podium: 2nd · 1st · 3rd */
-    const order = [1, 0, 2].filter(i => board[i]);
-    $("#fxTourPodium").innerHTML = `<div class="tour-podium">` + order.map(i => {
-      const r = board[i];
-      return `<div class="tour-pod pod-${i + 1}${r.me ? " me" : ""}">
-        ${tourThumb(r, i, "sq-photo-pod")}
-        <b class="tour-pod-name">${esc(r.me ? S.name : r.name)}</b>
-        <span class="tour-pod-score">${mmNum(r.score)} မှတ်</span>
-        <span class="tour-pod-step">${mm(i + 1)}</span>
-      </div>`;
-    }).join("") + `</div>`;
-    /* remaining rows (4th down) — clean rank / photo / name / score */
-    $("#fxTourBoard").innerHTML = board.slice(3).map((r, j) => {
-      const i = j + 3;
-      return `<div class="row lb-row${r.me ? " me" : ""}">
-        <b class="lb-rank">${mm(i + 1)}</b>${tourThumb(r, i, "sq-photo-md")}
-        <span class="lb-name"><b>${esc(r.name)}</b><span>${r.me ? "ယနေ့ ကိုယ့်ရမှတ်" : "နမူနာစာရင်း"}</span></span>
-        <span class="sc">${mmNum(r.score)}</span></div>`;
-    }).join("");
+    /* podium + rows: real server rows only */
+    const podEl = $("#fxTourPodium"), boardEl = $("#fxTourBoard");
+    if (!data && tourServer.status === "error") {
+      podEl.innerHTML = "";
+      boardEl.innerHTML = `<div class="count">အဆင့်ဇယား ဖွင့်မရသေးပါ။<br>internet စစ်ပြီး «ထပ်ကြိုးစားမယ်» နှိပ်ပါ။</div>`;
+    } else if (!data) {
+      podEl.innerHTML = "";
+      boardEl.innerHTML = `<div class="count">အဆင့်ဇယား ဖွင့်နေပါတယ်…</div>`;
+    } else if (!rows.length) {
+      podEl.innerHTML = "";
+      boardEl.innerHTML = `<div class="count tour-empty">ဒီနေ့ ဘယ်သူမှ မကစားရသေးပါ။<br>${guest
+        ? "အကောင့်ဝင်ပြီး ပထမဆုံး ကစားသူ ဖြစ်လိုက်ပါ။"
+        : "ပထမဆုံး ကစားပြီး အဆင့် ၁ ကို ယူလိုက်ပါ။"}</div>`;
+    } else {
+      const order = [1, 0, 2].filter(i => rows[i]);
+      podEl.innerHTML = `<div class="tour-podium">` + order.map(i => {
+        const r = rows[i];
+        return `<div class="tour-pod pod-${i + 1}${r.me ? " me" : ""}">
+          ${tourThumb(r, "sq-photo-pod")}
+          <b class="tour-pod-name">${esc(r.name)}${r.me ? " (ကျွန်တော်)" : ""}</b>
+          <span class="tour-pod-score">${mmNum(r.score)} မှတ် · မှန် ${mm(r.correct)}/၁၀</span>
+          <span class="tour-pod-step">${mm(i + 1)}</span>
+        </div>`;
+      }).join("") + `</div>`;
+      let html = rows.slice(3).map(r => `
+        <div class="row lb-row${r.me ? " me" : ""}">
+          <b class="lb-rank">${mm(r.rank)}</b>${tourThumb(r, "sq-photo-md")}
+          <span class="lb-name"><b>${esc(r.name)}${r.me ? " (ကျွန်တော်)" : ""}</b><span>အဖြေမှန် ${mm(r.correct)}/၁၀</span></span>
+          <span class="sc">${mmNum(r.score)}</span></div>`).join("");
+      /* my row when ranked below the shown top rows */
+      if (daily.me && daily.me.rank > rows.length) {
+        const r = daily.me;
+        html += `<div class="row lb-row me">
+          <b class="lb-rank">${mm(r.rank)}</b>${tourThumb(r, "sq-photo-md")}
+          <span class="lb-name"><b>${esc(r.name)} (ကျွန်တော်)</b><span>အဖြေမှန် ${mm(r.correct)}/၁၀</span></span>
+          <span class="sc">${mmNum(r.score)}</span></div>`;
+      }
+      boardEl.innerHTML = html;
+    }
+    $("#fxTourNote").textContent = data
+      ? "အဆင့်ဇယားက server က အစစ်အမှန်ပါ · ကစားပြီးသူ " + mmNum(daily.participants) +
+        " ယောက် · အဆင့်က လူထပ်ကစားလာရင် ပြောင်းနိုင်ပြီး နေ့ကုန်မှ အတည် ဖြစ်ပါမယ်။ အဆင့် ၁ အပိုဆု မရှိပါ — ဆုက အဖြေမှန် ၁ ခုလျှင် ◉ ၂၀ သာ ဖြစ်ပါတယ်။"
+      : "";
   }
   setInterval(() => {
     const el = $("#fxTourLeft");
     if (el && $("#s-tour").classList.contains("on")) el.textContent = tourTimeLeft();
   }, 60000);
-  $("#fxTourBtn").onclick = () => {
-    const today = yangonToday();
-    if (F.tournament[today]) { toast("ယနေ့ ပြိုင်ပွဲ ကစားပြီးပါပြီ — မနက်ဖြန် ပြန်လာပါ"); return; }
-    /* စတင်တာနဲ့ ယနေ့အခွင့်အရေး သုံးပြီးသားအဖြစ် မှတ်သည် (မေးခွန်းကြည့်ပြီး ထွက်ကာ ပြန်စလို့ မရစေရန်) */
-    F.tournament[today] = { started: true, score: null, correct: 0, prize: 0, rank: null };
+
+  /* ---------- server play flow (reuses the quiz screen look) ---------- */
+  let tourPlay = null; /* {question, reveal, result, busy, fromAnswer} */
+  function tourQuizShell(qid, idx, score, correct) {
+    quiz = { qs: [{ id: qid }], idx: 0, score: score || 0, correct: correct || 0,
+             locked: false, timeLeft: 0, timeTotal: 0, baseTotal: 0,
+             mode: "tour-server", answers: [] };
+    const life = document.querySelector(".life");
+    if (life) life.style.display = "none"; /* no lifelines in ranked play */
+  }
+  async function startTourPlay() {
+    if (!tourSession()) {
+      toast("ပြိုင်ပွဲ ကစားဖို့ အကောင့် ဝင်ပါ (သို့) အသစ်ဖွင့်ပါ");
+      go("login");
+      return;
+    }
+    if (tourPlay && tourPlay.busy) return;
+    tourPlay = tourPlay || {};
+    tourPlay.busy = true;
+    const btn = $("#fxTourBtn");
+    if (btn && current === "tour") { btn.disabled = true; btn.textContent = "ဖွင့်နေပါတယ်…"; }
+    try {
+      const r = await tourApi("tournament-start", {});
+      tourPlay.busy = false;
+      if (r.done) { showTourResult(r.result, r.coins, false); return; }
+      if (r.reveal) { showTourReveal(r.reveal, null); return; }
+      if (r.question) { showTourQuestion(r.question); return; }
+      toast("မေးခွန်း မရပါ — ထပ်ကြိုးစားပါ", "bad");
+      fetchTourBoard(true);
+    } catch (e) {
+      tourPlay.busy = false;
+      if (e.data && (e.data.error === "bad_token" || e.data.error === "no_account")) {
+        toast("အကောင့် session ကုန်သွားပါပြီ — ပြန်ဝင်ပါ", "bad");
+        go("login");
+        return;
+      }
+      toast("Server နဲ့ ချိတ်မရပါ — internet စစ်ပြီး ထပ်ကြိုးစားပါ", "bad");
+      if (current === "tour") renderTour();
+    }
+  }
+  function showTourQuestion(q) {
+    tourPlay = { question: q, reveal: null, result: null, busy: false };
+    tourQuizShell(q.id, q.idx, q.scoreSoFar, q.correctSoFar);
+    quiz.timeTotal = quiz.baseTotal = q.timeLimitSec;
+    quiz.timeLeft = Math.max(0, q.remainingMs / 1000);
+    quiz.endsAt = Date.now() + q.remainingMs;
+    go("quiz");
+    const cat = window.SQ_CATEGORIES.find(c => c.id === q.category);
+    $("#quizCat").textContent = (cat ? cat.label : q.category) + " · " +
+      (window.SQ_DIFFICULTY[q.difficulty] || "") + " · နေ့စဉ် ပြိုင်ပွဲ";
+    $("#quizQ").textContent = q.q;
+    $("#quizMeta").textContent = "ပြိုင်ပွဲ မေးခွန်း " + mm(q.idx + 1) + " / " + mm(q.total) +
+      " · မြန်မြန်ဖြေရင် အမှတ်ပိုရမယ် · lifeline မသုံးရပါ";
+    $("#quizScore").textContent = mmNum(q.scoreSoFar) + " မှတ်";
+    $("#fb").textContent = ""; $("#fb").className = "";
+    $("#quizExplain").style.display = "none";
+    $("#nextQBtn").style.display = "none";
+    $("#reportBtn").textContent = S.reported.includes(q.id)
+      ? "report ပို့ပြီးပါပြီ" : "မေးခွန်းမှား report";
+    $("#quizAns").innerHTML = q.choices.map((c, i) =>
+      `<button data-tour-ans="${i}"><span class="k">${KEYS[i]}</span>${esc(c)}</button>`).join("");
+    $$("#quizAns button").forEach(b => b.onclick = () =>
+      answerTour(q.choices[+b.dataset.tourAns]));
+    drawTimer();
+    stopTimer();
+    timerId = setInterval(() => {
+      quiz.timeLeft = Math.max(0, (quiz.endsAt - Date.now()) / 1000);
+      drawTimer();
+      if (quiz.timeLeft <= 0) answerTour(null); /* server marks timeout */
+    }, 100);
+  }
+  async function answerTour(choice) {
+    if (!tourPlay || !tourPlay.question || tourPlay.busy) return;
+    const q = tourPlay.question;
+    tourPlay.busy = true;
+    stopTimer();
+    $$("#quizAns button").forEach(b => { b.disabled = true; });
+    try {
+      const r = await tourApi("tournament-answer", { idx: q.idx, choice });
+      tourPlay.busy = false;
+      if (r.alreadyDone) { showTourResult(r.result, r.coins, false); return; }
+      showTourReveal(r.reveal, r.done ? { result: r.result, coins: r.coins } : null);
+    } catch (e) {
+      tourPlay.busy = false;
+      /* response may have been lost after the server recorded the
+         answer — resync from the server instead of guessing */
+      toast("အဖြေ ပို့တာ မသေချာပါ — server ကနေ ပြန်စစ်နေပါတယ်", "bad");
+      tourPlay.question = null;
+      startTourPlay();
+    }
+  }
+  function showTourReveal(reveal, final) {
+    tourPlay = { question: null, reveal, result: final ? final.result : null,
+                 coins: final ? final.coins : null, busy: false,
+                 fromAnswer: !!final };
+    tourQuizShell(reveal.id, reveal.idx, reveal.scoreSoFar, reveal.correctSoFar);
+    quiz.locked = true;
+    go("quiz");
+    const cat = window.SQ_CATEGORIES.find(c => c.id === reveal.category);
+    $("#quizCat").textContent = (cat ? cat.label : reveal.category) + " · " +
+      (window.SQ_DIFFICULTY[reveal.difficulty] || "") + " · နေ့စဉ် ပြိုင်ပွဲ";
+    $("#quizQ").textContent = reveal.q;
+    $("#quizMeta").textContent = "ပြိုင်ပွဲ မေးခွန်း " + mm(reveal.idx + 1) + " / " + mm(reveal.total);
+    $("#quizScore").textContent = mmNum(reveal.scoreSoFar) + " မှတ်";
+    $("#quizAns").innerHTML = reveal.choices.map((c, i) => {
+      const cls = c === reveal.correctChoice ? "right"
+        : c === reveal.yourChoice ? "wrong" : "";
+      return `<button data-tour-ans="${i}" class="${cls}" disabled><span class="k">${KEYS[i]}</span>${esc(c)}</button>`;
+    }).join("");
+    const fb = $("#fb");
+    if (reveal.wasCorrect) {
+      fb.textContent = "မှန်ပါတယ်။ +" + mmNum(reveal.points) + " မှတ်";
+      fb.className = ""; beep(880, 0.18); buzz(35, true);
+    } else {
+      fb.textContent = reveal.timedOut
+        ? "အချိန်ကုန်သွားပါပြီ။ အဖြေမှန်ကို အစိမ်းရောင် ပြထားပါတယ်။"
+        : "မှားပါတယ်။ အဖြေမှန်ကို အစိမ်းရောင် ပြထားပါတယ်။";
+      fb.className = "bad"; beep(220, 0.25); buzz([70, 40, 70], true);
+    }
+    $("#quizExplainText").textContent = reveal.explanation;
+    $("#quizExplain").style.display = "block";
+    $("#reportBtn").textContent = S.reported.includes(reveal.id)
+      ? "report ပို့ပြီးပါပြီ" : "မေးခွန်းမှား report";
+    const next = $("#nextQBtn");
+    next.textContent = final ? "ရလဒ် ကြည့်မယ် ›" : "နောက်မေးခွန်း ›";
+    next.style.display = "block";
+    /* reading the explanation costs no time: the next question's
+       server clock starts only when it is issued on Next */
+  }
+  function showTourResult(result, coins, fromAnswer) {
+    if (!result) { go("tour"); fetchTourBoard(true); return; }
+    const today = result.date || yangonToday();
+    F.tournament[today] = { score: result.score, correct: result.correct,
+                            prize: result.prize, rank: result.rank };
+    if (coins != null) S.coins = coins; /* server ledger is authoritative */
+    if (fromAnswer) {
+      /* local stats once, only for the finishing answer in this session
+         (re-showing a done result must not double-count) */
+      const xp = result.correct * 10 + 20;
+      S.xp += xp; S.games++;
+      S.correctTotal += result.correct; S.answeredTotal += result.total;
+      if (result.score > S.bestScore) S.bestScore = result.score;
+      S.missions.games++; S.missions.correct += result.correct;
+      F.matches++;
+      if (result.correct / result.total >= 0.7) F.wins++;
+      if (S.v18) {
+        const V = S.v18;
+        if (V.countersDay && V.countersDay.date === today) {
+          V.countersDay.games++; V.countersDay.correct += result.correct;
+        }
+        if (V.counters) { V.counters.games++; V.counters.correct += result.correct; }
+        if (V.season && V.season.month === today.slice(0, 7) &&
+            !V.season.tourDays.includes(today)) V.season.tourDays.push(today);
+        if (V.weekly && !V.weekly.tourDates.includes(today)) {
+          V.weekly.tourDates.push(today);
+          if (V.counters) V.counters.tourDays = V.weekly.tourDates.length;
+        }
+      }
+      tourPlay = Object.assign(tourPlay || {}, { xp });
+    }
+    quiz = { qs: new Array(result.total), idx: result.total - 1,
+             score: result.score, correct: result.correct, locked: true,
+             finished: true, mode: "tour-server", timeLeft: 0, timeTotal: 0 };
     save();
-    startSeeded("tour", "tour-" + today, { date: today });
+    go("result");
+    const ratio = result.correct / result.total;
+    $("#resultTitle").textContent = ratio === 1 ? "အကုန်မှန် ချန်ပီယံ"
+      : ratio >= 0.7 ? "အရမ်းကောင်းပါတယ်" : ratio >= 0.4 ? "ကောင်းပါတယ်" : "ကြိုးစားထားပါတယ်";
+    $("#resultSub").textContent = "နေ့စဉ် ပြိုင်ပွဲ · လက်ရှိ အဆင့် " + mm(result.rank || "—") +
+      " / " + mmNum(result.participants) + " ယောက် · " + mmNum(result.score) + " မှတ်";
+    $("#resultCorrect").textContent = mm(result.correct) + "/" + mm(result.total);
+    $("#resultCoins").textContent = "+" + mmNum(result.prize);
+    $("#resultXp").textContent = "+" + mmNum(fromAnswer && tourPlay ? (tourPlay.xp || 0) : 0);
+    $("#resultSpeech").textContent = "အဆင့်က လူထပ်ကစားလာရင် ပြောင်းနိုင်ပါတယ် — နေ့ကုန်မှ အတည် ဖြစ်ပါမယ်။ မနက်ဖြန် မေးခွန်းအသစ် လာပါမယ်။";
+    const extra = $("#fxResultExtra");
+    extra.innerHTML = `<div class="fx-verdict">ပြိုင်ပွဲဆု ◉ ${mmNum(result.prize)} ` +
+      (result.prizeCredited ? "server က ထည့်ပေးပြီးပါပြီ" : "ဝင်ရန် စောင့်နေပါတယ် — ပြိုင်ပွဲ စာမျက်နှာမှာ ပြန်စစ်ပါ") +
+      ` (အဖြေမှန် ${mm(result.correct)} ခု × ◉ ၂၀) · အပတ်စဉ် အဆင့် ${mm(result.weeklyRank || "—")} / ${mmNum(result.weeklyParticipants)} ယောက် · ဒီနေ့ ထပ်ကစားခွင့် မရှိတော့ပါ။</div>`;
+    extra.style.display = "block";
+    lastShareText = "ရွှေဉာဏ်စမ်း နေ့စဉ် ပြိုင်ပွဲ (" + today + ")\n" + S.name + " — " +
+      result.score + " မှတ် (" + result.correct + "/" + result.total + " မှန်) · အဆင့် " +
+      result.rank + "/" + result.participants + " · ဆု ◉ " + result.prize + " ရခဲ့ပါတယ်။";
+    if (window.SQ_AVATAR) SQ_AVATAR.setLastResult({
+      title: "နေ့စဉ် ပြိုင်ပွဲ",
+      scoreLine: mmNum(result.score) + " မှတ်",
+      detailLine: "အဆင့် " + mm(result.rank || "—") + "/" + mmNum(result.participants) +
+        " · အဖြေမှန် " + mm(result.correct) + "/" + mm(result.total),
+      text: lastShareText + "\nhttps://yanlinnaung98.github.io/Quiz/"
+    });
+    const again = $("#playAgainBtn");
+    again.textContent = "ပြိုင်ပွဲ စာမျက်နှာသို့";
+    again.onclick = () => go("tour");
+    tourPlay = null;
+    fetchTourBoard(true);
+  }
+  /* quiz screen buttons: tournament flow takes over while active,
+     solo/challenge behaviour is untouched otherwise */
+  const _nextQ = $("#nextQBtn").onclick;
+  $("#nextQBtn").onclick = () => {
+    if (tourPlay && tourPlay.reveal) {
+      if (tourPlay.result) {
+        const r = tourPlay.result, c = tourPlay.coins, fa = tourPlay.fromAnswer;
+        showTourResult(r, c, fa);
+      } else startTourPlay();
+      return;
+    }
+    if (_nextQ) _nextQ();
   };
+  const _quitQ = $("#quitQuizBtn").onclick;
+  $("#quitQuizBtn").onclick = () => {
+    if (tourPlay) {
+      /* leaving mid-attempt is safe: the server keeps the attempt and
+         the current question clock keeps running */
+      stopTimer();
+      tourPlay = null;
+      toast("ပြိုင်ပွဲက ထွက်လာပါပြီ — ဆက်ကစားလို့ ရပါတယ် (လက်ရှိမေးခွန်း အချိန် ဆက်သွားနေပါတယ်)");
+      go("tour");
+      fetchTourBoard(true);
+      return;
+    }
+    if (_quitQ) _quitQ();
+  };
+
 
   /* ---------- Settings screen (new, injected) ---------- */
   const settingsScr = document.createElement("section");
@@ -1166,12 +1534,15 @@ window.SQ = { get state() { return S; }, go, startSolo, answer, save, toast, bee
     <div class="stat"><b id="fxStatWinRate">၀%</b><span>အနိုင်နှုန်း</span></div>
     <div class="stat"><b id="fxStatAnswered">၀</b><span>ဖြေပြီးမေးခွန်း</span></div>
     <div class="stat"><b id="fxStatCorrect">၀</b><span>အဖြေမှန်</span></div>
-    <div class="stat"><b id="fxStatBest">၀</b><span>အကောင်းဆုံး Solo မှတ်</span></div>`;
+    <div class="stat"><b id="fxStatBest">၀</b><span>အကောင်းဆုံး Solo မှတ်</span></div>
+    <div class="stat"><b id="fxStatDuel">၀-၀-၀</b><span>1v1 နိုင်-ရှုံး-သရေ</span></div>
+    <div class="stat"><b id="fxStatPrivate">၀</b><span>ကိုယ်ပိုင်အခန်း အနိုင်</span></div>
+    <div class="stat"><b id="fxStatSeason">—</b><span>ရာသီ တံဆိပ်</span></div>`;
   const profileStats = $("#s-profile .stats");
   if (profileStats) profileStats.after(statsGrid);
   const statsNote = document.createElement("p");
   statsNote.className = "sub fx-stats-note";
-  statsNote.textContent = "အနိုင်ပွဲ = Solo/ပြိုင်ပွဲ ၇၀% နှင့်အထက် မှန်၊ စိန်ခေါ်မှု အနိုင်၊ Live ချန်ပီယံ။ မှတ်တမ်းကို ဒီဖုန်းထဲမှာသာ သိမ်းထားပါတယ်။";
+  statsNote.textContent = "အနိုင်ပွဲ = Solo/ပြိုင်ပွဲ ၇၀% နှင့်အထက် မှန်၊ စိန်ခေါ်မှု အနိုင်၊ Live ချန်ပီယံ။ 1v1 နဲ့ ကိုယ်ပိုင်အခန်း မှတ်တမ်းက server မှာ မှတ်ထားပြီး အကောင့်ဝင်မှ ပေါ်ပါမယ်။";
   statsGrid.after(statsNote);
   function renderProfileStats() {
     const m = F.matches || 0;
@@ -1182,6 +1553,14 @@ window.SQ = { get state() { return S; }, go, startSolo, answer, save, toast, bee
     $("#fxStatCorrect").textContent = mmNum(S.correctTotal || 0) + " (" +
       mm(S.answeredTotal ? Math.round(S.correctTotal / S.answeredTotal * 100) : 0) + "%)";
     $("#fxStatBest").textContent = mmNum(S.bestScore || 0);
+    const ss = S.serverStats || {};
+    const duelEl = $("#fxStatDuel");
+    if (duelEl) duelEl.textContent = mm(ss.duelWins || 0) + "-" + mm(ss.duelLosses || 0) + "-" + mm(ss.duelDraws || 0);
+    const privEl = $("#fxStatPrivate");
+    if (privEl) privEl.textContent = mmNum(ss.privateWins || 0);
+    const seasonEl = $("#fxStatSeason");
+    if (seasonEl) seasonEl.textContent =
+      (window.SQ && SQ.v18 && SQ.v18.seasonBadge) ? SQ.v18.seasonBadge().name : "—";
     const g = $("#statGames"); if (g) g.textContent = mmNum(m);
   }
 
@@ -1235,13 +1614,29 @@ window.SQ = { get state() { return S; }, go, startSolo, answer, save, toast, bee
   /* ---------- navigation/render hooks ---------- */
   function renderHomeTour() {
     const el = $("#homeTourSub"); if (!el) return;
-    const rec = F.tournament[yangonToday()];
-    el.textContent = rec && rec.score != null
-      ? "ဆု ◉ ၄၀၀ အထိ · ယနေ့ " + mmNum(rec.score) + " မှတ် · အဆင့် " + mm(rec.rank || "—")
-      : rec ? "ဆု ◉ ၄၀၀ အထိ · ယနေ့ အခွင့်အရေး သုံးပြီးပါပြီ"
-      : "ဆု ◉ ၄၀၀ အထိ · မကစားရသေးပါ";
+    if (tourStale(60000)) fetchTourBoard(false);
+    const data = tourServer.data;
+    if (!data) {
+      el.textContent = tourServer.status === "error"
+        ? "ဆု ◉ ၂၀၀ အထိ · အဆင့်ဇယား ဖွင့်မရသေး"
+        : "ဆု ◉ ၂၀၀ အထိ · ဝင်ကြည့်ပါ";
+      return;
+    }
+    const att = data.attempt;
+    el.textContent = data.guest || data.sessionExpired
+      ? "ဆု ◉ ၂၀၀ အထိ · အကောင့်ဝင်ပြီး ကစားပါ"
+      : att.status === "done"
+      ? "ဆု ◉ ၂၀၀ အထိ · ယနေ့ " + mmNum(att.score) + " မှတ် · အဆင့် " +
+        mm(data.daily.me ? data.daily.me.rank : "—") + "/" + mmNum(data.daily.participants)
+      : att.status === "in_progress"
+      ? "ဆု ◉ ၂၀၀ အထိ · ကစားနေဆဲ " + mm(att.idx) + "/၁၀ · ဆက်ကစားပါ"
+      : "ဆု ◉ ၂၀၀ အထိ · မကစားရသေးပါ";
   }
   function renderFeatures() {
+    if (current !== "quiz") {
+      const life = document.querySelector(".life");
+      if (life) life.style.display = "";
+    }
     renderHomeTour();
     if (current === "friends") renderFriends();
     if (current === "tour") renderTour();
@@ -1272,7 +1667,8 @@ window.SQ = { get state() { return S; }, go, startSolo, answer, save, toast, bee
       toast("Online စိန်ခေါ်မှု စတင်ပါပြီ — မေးခွန်း ၁၀ ခု · lifeline မသုံးရပါ");
       return true;
     }
-    SQ.features = { state: F, renderFriends, renderTour, renderSettings, shareText, seededQuestions, startOnlineChallenge };
+    SQ.features = { state: F, renderFriends, renderTour, renderSettings, shareText, seededQuestions, startOnlineChallenge,
+      tour: { state: tourServer, fetchBoard: fetchTourBoard, start: startTourPlay } };
   }
   applyAudio();
   renderFeatures();
@@ -1282,8 +1678,8 @@ window.SQ = { get state() { return S; }, go, startSolo, answer, save, toast, bee
    v18 features — Weekly tournament (local) · Extra daily/weekly
    missions · Cosmetics expansion (frames/bgs/entrance effects) ·
    Reported-question manager · Achievements/badges · PWA install
-   Honest scope: weekly standings/missions/badges are LOCAL to
-   this phone; other rows in standings are labelled နမူနာ samples.
+   Honest scope: missions/badges are LOCAL to this phone; weekly
+   tournament standings (v30) are the REAL server board.
    Additive section: wraps finishSolo/pickQuestions/renderAll,
    injects sections into existing screens. State: S.v18.
    ============================================================ */
@@ -1321,7 +1717,9 @@ window.SQ = { get state() { return S; }, go, startSolo, answer, save, toast, bee
     badges: {},                        /* { badgeId: {date} } */
     flags: { perfectSolo: false, liveChampion: false, liveMatchesTotal: 0 },
     guessStreak: 0, bestGuessStreak: 0,
-    liveCounted: [], installed: false
+    liveCounted: [], installed: false,
+    season: { month: yangonToday().slice(0, 7), soloGames: 0, correct: 0,
+              tourDays: [], claims: [] }
   }, S.v18 || {});
   const V = S.v18;
   V.weekly = Object.assign({ weekStart: currentWeekStart(), totalScore: 0, days: {}, tourDates: [] }, V.weekly);
@@ -1348,6 +1746,11 @@ window.SQ = { get state() { return S; }, go, startSolo, answer, save, toast, bee
   V.flags.liveMatchesTotal = num(V.flags.liveMatchesTotal);
   V.guessStreak = num(V.guessStreak); V.bestGuessStreak = num(V.bestGuessStreak);
   if (!Array.isArray(V.liveCounted)) V.liveCounted = [];
+  V.season = Object.assign({ month: yangonToday().slice(0, 7), soloGames: 0,
+    correct: 0, tourDays: [], claims: [] }, V.season);
+  V.season.soloGames = num(V.season.soloGames); V.season.correct = num(V.season.correct);
+  if (!Array.isArray(V.season.tourDays)) V.season.tourDays = [];
+  if (!Array.isArray(V.season.claims)) V.season.claims = [];
 
   /* First v18 run: seed this week's total from daily-tour records already
      stored by v14 (past solo scores were never recorded per-day, so they
@@ -1386,6 +1789,10 @@ window.SQ = { get state() { return S; }, go, startSolo, answer, save, toast, bee
     }
     if (V.missionClaims.day.date !== today) { V.missionClaims.day = { date: today, ids: [] }; changed = true; }
     if (V.missionClaims.week.week !== ws) { V.missionClaims.week = { week: ws, ids: [] }; changed = true; }
+    if (!V.season || V.season.month !== today.slice(0, 7)) {
+      V.season = { month: today.slice(0, 7), soloGames: 0, correct: 0, tourDays: [], claims: [] };
+      changed = true;
+    }
     if (changed) save();
     return changed;
   }
@@ -1477,33 +1884,11 @@ window.SQ = { get state() { return S; }, go, startSolo, answer, save, toast, bee
   }
 
   /* ============================================================
-     1. Weekly tournament — 7-day local accumulation (Solo +
-     daily-tour scores), sample-labelled standings in #s-tour.
+     1. Weekly tournament (v30) — REAL server board: sum of daily
+     tournament scores Mon-Sun (Yangon week), from the same
+     tournament-board payload as the daily board (window.__sqTour).
+     No sample players; Solo scores do not count here.
      ============================================================ */
-  function seedRng(str) {
-    let h = 2166136261;
-    for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); }
-    return function () {
-      h |= 0; h = h + 0x6D2B79F5 | 0;
-      let t = Math.imul(h ^ h >>> 15, 1 | h);
-      t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
-      return ((t ^ t >>> 14) >>> 0) / 4294967296;
-    };
-  }
-  const WEEK_SAMPLE_NAMES = ["နမူနာ ကစားသူ က", "နမူနာ ကစားသူ ခ", "နမူနာ ကစားသူ ဂ",
-                             "နမူနာ ကစားသူ ဃ", "နမူနာ ကစားသူ င"];
-  function weeklyBoard() {
-    const ws = V.weekly.weekStart;
-    const elapsed = Math.max(0, Math.min(6,
-      Math.round((new Date(yangonToday() + "T00:00:00Z") - new Date(ws + "T00:00:00Z")) / 86400000)));
-    const factor = (elapsed + 1) / 7; /* samples grow through the week */
-    const rnd = seedRng("week-board-" + ws);
-    const rows = WEEK_SAMPLE_NAMES.map(name =>
-      ({ name, score: Math.round((6000 + rnd() * 9000) * factor), sample: true }));
-    rows.push({ name: S.name + " (ကျွန်တော်)", score: V.weekly.totalScore, me: true });
-    return rows.sort((a, b) => b.score - a.score);
-  }
-
   const weeklyBox = document.createElement("div");
   weeklyBox.id = "v18Weekly";
   (function mountWeekly() {
@@ -1516,34 +1901,157 @@ window.SQ = { get state() { return S; }, go, startSolo, answer, save, toast, bee
   function renderWeekly() {
     if (!weeklyBox.isConnected) return;
     ensurePeriods();
-    const ws = V.weekly.weekStart, we = isoAdd(ws, 6), today = yangonToday();
-    const daysPlayed = Object.keys(V.weekly.days).filter(d => V.weekly.days[d] > 0).length;
-    const board = weeklyBoard();
-    const rank = board.findIndex(r => r.me) + 1;
+    const tour = window.__sqTour || {};
+    const data = tour.data;
+    const weekly = data && data.weekly;
+    const ws = weekly ? weekly.weekStart : V.weekly.weekStart;
+    const we = weekly ? weekly.weekEnd : isoAdd(ws, 6);
+    const today = yangonToday();
+    const me = weekly && weekly.me;
+    const rows = weekly ? weekly.rows : [];
+    const myDays = (me && me.myDays) || {};
     const wasOpen = weeklyBox.querySelector("details") &&
       weeklyBox.querySelector("details").open;
+    const rowHtml = r => `
+      <div class="row lb-row${r.me ? " me" : ""}">
+        <b class="lb-rank${r.rank === 1 ? " first" : ""}">${mm(r.rank)}</b>
+        ${window.SQ_AVATAR ? SQ_AVATAR.thumbHtml(r.me
+          ? { me: true, name: r.name, version: r.avatarVersion,
+              char: r.character || S.character, cls: "sq-photo-md" }
+          : { name: r.name, version: r.avatarVersion,
+              char: r.character, cls: "sq-photo-md" }) : ""}
+        <span class="lb-name"><b>${esc(r.name)}${r.me ? " (ကျွန်တော်)" : ""}</b><span>အဖြေမှန် ${mm(r.correct)} · ကစားပြီး ${mm(r.days || 0)} ရက်</span></span>
+        <span class="sc">${mmNum(r.score)}</span></div>`;
+    let body;
+    if (!data && tour.status === "error") {
+      body = `<div class="count">အပတ်စဉ် အဆင့်ဇယား ဖွင့်မရသေးပါ — internet စစ်ပါ။</div>`;
+    } else if (!data) {
+      body = `<div class="count">အပတ်စဉ် အဆင့်ဇယား ဖွင့်နေပါတယ်…</div>`;
+    } else if (!rows.length) {
+      body = `<div class="count tour-empty">ဒီအပတ် ဘယ်သူမှ ပြိုင်ပွဲ မကစားရသေးပါ။<br>နေ့စဉ် ပြိုင်ပွဲ ကစားရင် အမှတ် ဒီမှာ စုလာပါမယ်။</div>`;
+    } else {
+      body = rows.map(rowHtml).join("") +
+        (me && me.rank > rows.length ? rowHtml(me) : "");
+    }
     weeklyBox.innerHTML = `
       <details class="tour-weekly" ${wasOpen ? "open" : ""}>
         <summary>
           <span class="tour-weekly-title">အပတ်စဉ် အမှတ်စုပေါင်း</span>
-          <span class="tour-weekly-sum">${mmNum(V.weekly.totalScore)} မှတ် · အဆင့် ${mm(rank)}</span>
+          <span class="tour-weekly-sum">${me
+            ? mmNum(me.score) + " မှတ် · အဆင့် " + mm(me.rank)
+            : weekly ? "ပါဝင်သူ " + mmNum(weekly.participants) + " ယောက်" : "—"}</span>
           <span class="tour-weekly-chev" aria-hidden="true">›</span>
         </summary>
-        <p class="tour-weekly-sub">${fmtDate(ws)} – ${fmtDate(we)} · Solo နှင့် နေ့စဉ် ပြိုင်ပွဲ အမှတ်များ · ကစားပြီး ${mm(daysPlayed)} ရက်${V.weeklyPrev ? " · ပြီးခဲ့တဲ့အပတ် " + mmNum(V.weeklyPrev.totalScore) + " မှတ်" : ""}</p>
+        <p class="tour-weekly-sub">${fmtDate(ws)} – ${fmtDate(we)} · နေ့စဉ် ပြိုင်ပွဲ အမှတ်များ စုပေါင်း (Solo မပါ)${me ? " · ကိုယ်ကစားပြီး " + mm(me.days) + " ရက်" : ""}${weekly ? " · ပါဝင်သူ " + mmNum(weekly.participants) + " ယောက်" : ""}</p>
         <div class="v18-week-days">${DAY_NAMES.map((dn, i) => {
-          const date = isoAdd(ws, i), sc = V.weekly.days[date] || 0;
+          const date = isoAdd(ws, i), sc = myDays[date] || 0;
           return `<span class="v18-week-day ${date === today ? "v18-week-today" : ""} ${sc > 0 ? "v18-week-played" : ""}"><b>${dn}</b>${sc > 0 ? mmNum(sc) : "—"}</span>`;
         }).join("")}</div>
-        ${board.map((r, i) => `
-          <div class="row lb-row${r.me ? " me" : ""}">
-            <b class="lb-rank${i === 0 ? " first" : ""}">${mm(i + 1)}</b>
-            ${window.SQ_AVATAR ? SQ_AVATAR.thumbHtml(r.me
-              ? { me: true, char: S.character, cls: "sq-photo-md" }
-              : { char: CHARACTERS[i % CHARACTERS.length].id, cls: "sq-photo-md" }) : ""}
-            <span class="lb-name"><b>${esc(r.name)}</b><span>${r.me ? "ဒီအပတ် ကိုယ့်အမှတ်စုပေါင်း" : "နမူနာစာရင်း"}</span></span>
-            <span class="sc">${mmNum(r.score)}</span></div>`).join("")}
-        <p class="tour-note">အပတ်စဉ် အမှတ်ကို ဒီဖုန်းထဲမှာ စုထားပါတယ်။ အခြားသူများက နမူနာစာရင်း ဖြစ်ပါတယ်။ တနင်္လာနေ့ အပတ်အသစ် စပါမယ်။</p>
+        ${body}
+        <p class="tour-note">အပတ်စဉ် အဆင့်ဇယားက server က အစစ်အမှန်ပါ — တနင်္လာနေ့ကနေ တနင်္ဂနွေနေ့အထိ နေ့စဉ် ပြိုင်ပွဲ အမှတ်များကို စုထားပါတယ်။ တနင်္လာနေ့ အပတ်အသစ် စပါမယ်။</p>
       </details>`;
+  }
+
+
+  /* ============================================================
+     v30 Season — ONE clean card under the weekly board (no extra
+     banner): monthly missions (local counters, account-synced),
+     season badge tier from the REAL server season score, and the
+     server season leaderboard (daily tournament month sum).
+     ============================================================ */
+  const seasonBox = document.createElement("div");
+  seasonBox.id = "v30Season";
+  weeklyBox.after(seasonBox);
+  const SEASON_MISSIONS = [
+    { id: "season-solo-10", name: "Solo ၁၀ ပွဲ ကစားပါ", target: 10, reward: 200,
+      get: () => V.season.soloGames, unit: "ပွဲ" },
+    { id: "season-correct-100", name: "Solo အဖြေမှန် ၁၀၀ ခု ရပါ", target: 100, reward: 300,
+      get: () => V.season.correct, unit: "ခု" },
+    { id: "season-tour-5", name: "နေ့စဉ် ပြိုင်ပွဲ ၅ ရက် ကစားပါ", target: 5, reward: 400,
+      get: () => Math.max(V.season.tourDays.length,
+        (((window.__sqTour || {}).data || {}).season || {}).me
+          ? __sqTour.data.season.me.days || 0 : 0), unit: "ရက်" },
+    { id: "season-duel-3", name: "Live 1v1 ၃ ပွဲ နိုင်ပါ", target: 3, reward: 300,
+      get: () => (S.serverStats || {}).duelWins || 0, unit: "ပွဲ" },
+    { id: "season-private-1", name: "ကိုယ်ပိုင်အခန်းပွဲ ချန်ပီယံ ဖြစ်ပါ", target: 1, reward: 300,
+      get: () => (S.serverStats || {}).privateWins || 0, unit: "ပွဲ" }
+  ];
+  function seasonBadge() {
+    const data = (window.__sqTour || {}).data;
+    const score = data && data.season && data.season.me ? data.season.me.score : 0;
+    if (score >= 15000) return { name: "စိန်", score };
+    if (score >= 8000) return { name: "ရွှေ", score };
+    if (score >= 3000) return { name: "ငွေ", score };
+    if (score > 0) return { name: "ကြေး", score };
+    return { name: "—", score: 0 };
+  }
+  function renderSeason() {
+    if (!seasonBox.isConnected) return;
+    ensurePeriods();
+    const tour = window.__sqTour || {};
+    const data = tour.data;
+    const season = data && data.season;
+    const me = season && season.me;
+    const rows = season ? season.rows : [];
+    const badge = seasonBadge();
+    const wasOpen = seasonBox.querySelector("details") &&
+      seasonBox.querySelector("details").open;
+    const monthLabel = V.season.month || yangonToday().slice(0, 7);
+    const missionsHtml = SEASON_MISSIONS.map(m => {
+      const cur = Math.min(m.get(), m.target);
+      const done = cur >= m.target;
+      const claimed = V.season.claims.includes(m.id);
+      return `<div class="row season-mission">
+        <span class="season-mission-meta"><b>${m.name}</b>
+        <span>${mm(cur)} / ${mm(m.target)} ${m.unit} · ဆု ◉ ${mmNum(m.reward)}</span>
+        <span class="season-bar"><i style="width:${Math.round(cur / m.target * 100)}%"></i></span></span>
+        ${claimed ? `<span class="sc">ရပြီး ✓</span>`
+          : done ? `<button class="buybtn" data-season-claim="${m.id}">ဆု ယူမယ်</button>`
+          : `<span class="sc">${mm(Math.round(cur / m.target * 100))}%</span>`}
+      </div>`;
+    }).join("");
+    const rowHtml = r => `
+      <div class="row lb-row${r.me ? " me" : ""}">
+        <b class="lb-rank${r.rank === 1 ? " first" : ""}">${mm(r.rank)}</b>
+        ${window.SQ_AVATAR ? SQ_AVATAR.thumbHtml(r.me
+          ? { me: true, name: r.name, version: r.avatarVersion,
+              char: r.character || S.character, cls: "sq-photo-md" }
+          : { name: r.name, version: r.avatarVersion,
+              char: r.character, cls: "sq-photo-md" }) : ""}
+        <span class="lb-name"><b>${esc(r.name)}${r.me ? " (ကျွန်တော်)" : ""}</b><span>အဖြေမှန် ${mm(r.correct)} · ကစားပြီး ${mm(r.days || 0)} ရက်</span></span>
+        <span class="sc">${mmNum(r.score)}</span></div>`;
+    const boardHtml = !data
+      ? `<div class="count">${tour.status === "error"
+          ? "ရာသီ အဆင့်ဇယား ဖွင့်မရသေးပါ — internet စစ်ပါ။"
+          : "ရာသီ အဆင့်ဇယား ဖွင့်နေပါတယ်…"}</div>`
+      : !rows.length
+        ? `<div class="count tour-empty">ဒီရာသီ ဘယ်သူမှ ပြိုင်ပွဲ မကစားရသေးပါ။</div>`
+        : rows.map(rowHtml).join("") + (me && me.rank > rows.length ? rowHtml(me) : "");
+    seasonBox.innerHTML = `
+      <details class="tour-weekly season-card" ${wasOpen ? "open" : ""}>
+        <summary>
+          <span class="tour-weekly-title">ရာသီ · ${esc(monthLabel)}</span>
+          <span class="tour-weekly-sum">${badge.name !== "—"
+            ? "တံဆိပ် " + badge.name + " · " + mmNum(badge.score) + " မှတ်"
+            : me ? mmNum(me.score) + " မှတ် · အဆင့် " + mm(me.rank)
+            : "တာဝန် " + mm(V.season.claims.length) + "/" + mm(SEASON_MISSIONS.length) + " ပြီး"}</span>
+          <span class="tour-weekly-chev" aria-hidden="true">›</span>
+        </summary>
+        <p class="tour-weekly-sub">တစ်လတာ ရာသီ — နေ့စဉ် ပြိုင်ပွဲ အမှတ်များ စုပေါင်း၍ အဆင့်သတ်မှတ်ပြီး တံဆိပ်အဆင့် (ကြေး/ငွေ/ရွှေ/စိန်) ရပါမယ်။ တာဝန်များက ဒီဖုန်းမှာ မှတ်ပြီး အကောင့်နဲ့ sync လုပ်ပါတယ်။</p>
+        <div class="sec">ရာသီ တာဝန်များ</div>
+        ${missionsHtml}
+        <div class="sec">ရာသီ အဆင့်ဇယား</div>
+        ${boardHtml}
+        <p class="tour-note">ရာသီ အဆင့်ဇယားက server က အစစ်အမှန်ပါ — လကုန်ရင် ရာသီအသစ် စပါမယ်။</p>
+      </details>`;
+    $$("[data-season-claim]", seasonBox).forEach(b => b.onclick = () => {
+      const m = SEASON_MISSIONS.find(x => x.id === b.dataset.seasonClaim);
+      if (!m || V.season.claims.includes(m.id) || m.get() < m.target) return;
+      V.season.claims.push(m.id);
+      S.coins += m.reward;
+      save(); renderAll(); checkAchievements();
+      toast("ရာသီ တာဝန် ဆု ◉ " + mmNum(m.reward) + " ရပါပြီ");
+    });
   }
 
   /* ============================================================
@@ -1698,7 +2206,15 @@ window.SQ = { get state() { return S; }, go, startSolo, answer, save, toast, bee
     { id: "live-champion", icon: "♞", name: "Live ချန်ပီယံ", desc: "Live Show မှာ ချန်ပီယံ ဖြစ်ပါ", reward: 300,
       test: () => !!V.flags.liveChampion },
     { id: "correct-100", icon: "♥", name: "အဖြေမှန် ၁၀၀", desc: "အဖြေမှန် စုစုပေါင်း ၁၀၀ ခု ရပါ", reward: 200,
-      test: () => (S.correctTotal || 0) >= 100 }
+      test: () => (S.correctTotal || 0) >= 100 },
+    { id: "duel-first", icon: "⚔", name: "1v1 ပထမအနိုင်", desc: "Live 1v1 တစ်ပွဲ နိုင်ပါ (server မှတ်တမ်း)", reward: 150,
+      test: () => !!((S.serverStats || {}).duelWins >= 1) },
+    { id: "duel-wins-10", icon: "♜", name: "1v1 အနိုင် ၁၀ ပွဲ", desc: "Live 1v1 အနိုင် စုစုပေါင်း ၁၀ ပွဲ ရပါ", reward: 400,
+      test: () => !!((S.serverStats || {}).duelWins >= 10) },
+    { id: "private-champion", icon: "⌂", name: "ကိုယ်ပိုင်အခန်း ချန်ပီယံ", desc: "ကိုယ်ပိုင်အခန်းပွဲမှာ ချန်ပီယံ ဖြစ်ပါ", reward: 200,
+      test: () => !!((S.serverStats || {}).privateWins >= 1) },
+    { id: "season-star", icon: "✧", name: "ရာသီ ကြယ်ပွင့်", desc: "ရာသီ တာဝန် ၃ ခု ပြီးအောင် လုပ်ပါ", reward: 300,
+      test: () => !!(V.season && V.season.claims.length >= 3) }
   ];
   const badgesBox = document.createElement("div");
   badgesBox.id = "v18Badges";
@@ -1830,13 +2346,11 @@ window.SQ = { get state() { return S; }, go, startSolo, answer, save, toast, bee
       V.counters.soloWins++; V.countersDay.soloWins++;
     }
     if (mode === "solo" && total > 0 && correct === total) V.flags.perfectSolo = true;
-    if (mode === "solo" || mode === "tour") {
-      V.weekly.totalScore += score;
-      V.weekly.days[today] = (V.weekly.days[today] || 0) + score;
-      if (mode === "tour" && !V.weekly.tourDates.includes(today))
-        V.weekly.tourDates.push(today);
-      V.counters.tourDays = V.weekly.tourDates.length;
-    }
+    if (mode === "solo" && V.season) { V.season.soloGames++; V.season.correct += correct; }
+    /* v30: weekly standings are server-side (daily tournament scores
+       only) — Solo/tour local scores no longer accumulate here.
+       V.weekly.tourDates is kept only for the weekly mission counter
+       and is updated by the server tournament result handler. */
     save();
     checkAchievements();
     renderAll();
@@ -1891,6 +2405,7 @@ window.SQ = { get state() { return S; }, go, startSolo, answer, save, toast, bee
       V.mirrorFrame = S.equippedFrame; V.mirrorBg = S.equippedBg; save();
     }
     renderWeekly();
+    renderSeason();
     renderMissionsV18();
     renderEntranceShop();
     renderReported();
@@ -1910,7 +2425,8 @@ window.SQ = { get state() { return S; }, go, startSolo, answer, save, toast, bee
       checkAchievements,
       render: renderV18,
       weekStart: currentWeekStart,
-      weekly: () => V.weekly
+      weekly: () => V.weekly,
+      season: () => V.season, seasonBadge, renderSeason
     };
   }
   applyEntranceBody();

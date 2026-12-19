@@ -8,19 +8,53 @@ import { AccountCore, nameKey, validName } from "./account.js";
 export class QuizRoom {
   constructor(state, env) {
     this.state = state;
+    this.env = env;
     this.game = new RoomGame({
       send: (client, msg) => {
         try { client.conn.ws.send(JSON.stringify(msg)); } catch (e) { /* ပိတ်သွားသော socket */ }
+      },
+      /* v30: record duel/private result in each player's account DO;
+         the account DO verifies the session token + idempotent ref */
+      onMatchResult: result => {
+        if (!env.ACCOUNT_STORE) return;
+        for (const part of result.participants) {
+          const stub = env.ACCOUNT_STORE.get(
+            env.ACCOUNT_STORE.idFromName("acct:" + nameKey(part.name)));
+          stub.fetch(new Request("https://internal/internal/int-match-result", {
+            method: "POST", headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ name: part.name, token: part.token,
+              ref: result.ref, mode: result.mode, private: result.private,
+              outcome: part.outcome })
+          })).catch(() => {});
+        }
       }
     });
   }
   async fetch(request) {
-    /* v27: private room config from URL — first connection locks mode/bots */
+    /* v30: private room mode/bots come from the server reservation
+       registry (directory DO), not from client URL params. Unreserved
+       codes are rejected when the account store is deployed. */
     try {
       const u = new URL(request.url);
-      const room = u.searchParams.get("room");
-      if (room) this.game.configureRoom({ code: room,
-        mode: u.searchParams.get("mode"), bots: u.searchParams.get("bots") });
+      const room = (u.searchParams.get("room") || "").toUpperCase();
+      if (room && !this.game.room.configured) {
+        if (this.env.ACCOUNT_STORE) {
+          const stub = this.env.ACCOUNT_STORE.get(
+            this.env.ACCOUNT_STORE.idFromName("directory:main"));
+          const resp = await stub.fetch(new Request(
+            "https://internal/internal/dir-room-lookup", {
+              method: "POST", headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ code: room }) }));
+          let data = {};
+          try { data = await resp.json(); } catch (e) {}
+          if (resp.status !== 200 || !data.code)
+            return Response.json({ ok: false, error: "room_not_found" }, { status: 404 });
+          this.game.configureRoom({ code: room, mode: data.mode, bots: data.bots });
+        } else {
+          this.game.configureRoom({ code: room,
+            mode: u.searchParams.get("mode"), bots: u.searchParams.get("bots") });
+        }
+      }
     } catch (e) { /* main room */ }
     if (request.headers.get("Upgrade") !== "websocket") {
       return new Response("ရွှေဉာဏ်စမ်း Live room — WebSocket ဖြင့်သာ ချိတ်ဆက်ပါ", { status: 426 });
@@ -115,7 +149,10 @@ export default {
       return Response.json({ ok: true, game: "shwequiz-live", room: "main",
         account: !!env.ACCOUNT_STORE, friends: !!env.ACCOUNT_STORE,
         payment: !!env.ACCOUNT_STORE, adminEnv: !!env.ADMIN_KEY_HASH,
-        privateRooms: true, duel: true, avatar: !!env.ACCOUNT_STORE });
+        privateRooms: true, duel: true, avatar: !!env.ACCOUNT_STORE,
+        tournament: !!env.ACCOUNT_STORE, rooms: !!env.ACCOUNT_STORE,
+        push: !!env.ACCOUNT_STORE, season: !!env.ACCOUNT_STORE,
+        matchStats: !!env.ACCOUNT_STORE });
     }
     if (url.pathname.startsWith("/account/")) {
       if (request.method === "OPTIONS")
@@ -131,6 +168,9 @@ export default {
         "friend-remove", "friend-block", "friend-unblock", "notifications",
         "challenge-create", "challenge-play", "challenge-submit", "challenge-decline",
         "live-invite-create", "live-invite-redeem",
+        "tournament-board", "tournament-start", "tournament-answer",
+        "room-create", "room-lookup",
+        "push-config", "push-subscribe", "push-unsubscribe",
         "order-create", "order-submit-slip", "order-cancel", "orders-mine",
         "avatar-set", "avatar-remove", "avatar-report"];
       if (!PUBLIC_ACTIONS.includes(action))

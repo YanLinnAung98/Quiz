@@ -155,3 +155,79 @@ Live survival show (၁၀ ယောက်၊ အဖြေဘက်ရွေး�
 - UI: home hero အသစ် (မကြာမီ tag/ပုံသေအချိန် ဖယ်)၊ toast အမျိုးအစား၊
   correct/wrong haptic (vibrate setting လေးစား)။
 - **Payment ဆက်ပိတ်ထားသည်** (Yan: မသုံးသေးဘူး)။
+
+## ၁၀။ v30 — Real server tournament (2026-12-19, local ဆောက်ပြီး push/deploy စောင့်)
+
+- **နေ့စဉ် ပြိုင်ပွဲ အစစ်:** နမူနာ ကစားသူ စာရင်း ဖယ်ရှားပြီး server-verified
+  ပြိုင်ပွဲ ဖြစ်လာသည်။ Asia/Yangon ရက်အလိုက် လူတိုင်း မေးခွန်း ၁၀ ခု
+  အတူတူ (မေးခွန်း ၁,၀၀၀ ဘဏ်မှ server က ရွေးသည်)၊ အကောင့်တစ်ခုလျှင်
+  တစ်ရက် တစ်ကြိမ်သာ၊ attempt ကို server မှာ သိမ်းထားလို့ disconnect/
+  reload ဖြစ်လည်း ဆက်ကစားနိုင်သည် (လက်ရှိမေးခွန်း အချိန်က ဆက်သွားသည်)။
+- **Anti-cheat:** အဖြေမှန်/ရှင်းပြချက်ကို ဖြေပြီးမှ (သို့) အချိန်ကုန်မှ
+  ပြသည်။ မေးခွန်းတစ်ခုချင်း server clock (လွယ် ၂၀/အလယ် ၁၅/ခက် ၁၀
+  စက္ကန့် + network grace ၁.၅ စက္ကန့်)၊ အမှတ် ၁၀၀ + မြန်နှုန်း bonus
+  ကို server က တွက်သည်။ ရွေးချယ်စရာ အစဉ်ကို ကစားသူအလိုက် shuffle။
+  ရှင်းပြချက် ဖတ်နေချိန်မှာ နောက်မေးခွန်း clock မစပါ။
+- **အဆင့်ဇယား အစစ်:** ယနေ့ top 50 (အဆင့်/အမည်/character/profile
+  photo/အမှတ်/အဖြေမှန်) + ကိုယ့်အဆင့် + ပါဝင်သူဦးရေ။ အပတ်စဉ်က
+  တနင်္လာ–တနင်္ဂနွေ နေ့စဉ်အမှတ် စုပေါင်း (Solo အမှတ် မပါ)။
+  ဧည့်သည် ကြည့်နိုင်ပြီး ကစားဖို့ အကောင့် လိုသည်။
+- **ဆု:** အဖြေမှန် ၁ ခုလျှင် ◉ ၂၀ (အများဆုံး ◉ ၂၀၀)၊ ပြီးတာနဲ့
+  server ledger ထဲ တစ်ကြိမ်သာ ဝင်သည် (idempotent)။ **အဆင့် ၁
+  အပိုဆု ◉ ၂၀၀ ကို ဖယ်လိုက်သည်** — အဆင့်က နေ့ကုန်မှ အတည်ဖြစ်လို့
+  စောစော ပေးလို့ မရပါ။ Hero စာသား «ဆု ◉ ၂၀၀ အထိ» ဟု အမှန်အတိုင်း
+  ပြင်ထားသည်။
+- **သိမ်းဆည်းမှု:** attempt/board များကို directory DO
+  (`directory:main`) ထဲ သိမ်းသည် — class/binding အတူတူပဲ၊
+  **binding အသစ် မလိုပါ**။ ဒါပေမယ့် worker code အသစ် ပါလို့
+  **Cloudflare worker redeploy လိုပါတယ်** (push နဲ့အတူ)။
+- **ကန့်သတ်ချက် အမှန်အတိုင်း:** ကစားသူအချင်းချင်း အဖြေ မျှဝေတာကို
+  လုံးဝ တားလို့ မရပါ (မေးခွန်း အတူတူ ဖြစ်လို့)။ အကောင့်အသစ်
+  ထပ်ဖွင့်ပြီး ကစားတာကိုလည်း လုံးဝ မတားနိုင်ပါ။ အဆင့်က နေ့အတွင်း
+  ပြောင်းနိုင်သည်။ အဆင့်ဇယား screen (#s-board) နမူနာစာရင်းက
+  ဒီ version မှာ ကျန်သေးသည် (ပြိုင်ပွဲ/အပတ်စဉ်ကတော့ အစစ် ဖြစ်ပြီ)။
+- **Payment ဆက်ပိတ်ထားသည်** (PAY_ENABLED=false၊ မထိပါ)။
+  Host အမည် မပါ၊ Live show မှာ ဘုရားပုံ မပါ (မပြောင်းပါ)။
+- **စစ်ဆေးချက်:** worker tournament test ၁၀ ခု + worker suite
+  (v30-continue မပါ) ၅၇/၅၇၊ headless client test (stub server)
+  ၂၄/၂၄၊ screenshot populated/empty 412×915 + 390×844။
+  Yan ဖုန်းစစ်ဆေးမှု စောင့်ဆိုင်းဆဲ — push/deploy မလုပ်ရသေးပါ။
+
+## ၁၁။ v30-continue — stats/rooms/season/push/performance (2026-12-19, local)
+
+- **Duel/private stats (server-recorded):** ပွဲပြီးတိုင်း room DO က
+  အကောင့်ဝင်ထားသော ကစားသူတစ်ဦးချင်းရဲ့ account DO ကို internal
+  `int-match-result` ပို့သည် — session token စစ်ပြီး idempotent ref
+  ဖြင့် duel W/L/D + private matches/wins မှတ်သည်။ Profile sync ဖြင့်
+  အတု လုပ်၍ မရပါ။ Profile stats + achievement ၄ ခု
+  (duel-first/duel-wins-10/private-champion/season-star) ပါဝင်သည်။
+- **Room code reservation:** server (directory DO) က code ထုတ်/
+  reserve လုပ်သည် (collision မရှိ၊ ၆ နာရီ သက်တမ်း၊ active ၅၀၀ cap)။
+  Code ဖြင့် ဝင်လျှင် mode (survival/duel) + bots ကို server က
+  auto-detect လုပ်သည်။ Reserve မလုပ်ထားသော code ကို WebSocket
+  မှာ ငြင်းသည်။ Friends duel ကလည်း reserve လုပ်ပြီးမှ link ပို့သည်။
+- **Performance:** `images.js` 719,256 B (gzip 544,962) ကို ခွဲလိုက်သည် —
+  first load `images.js` (host-wave + loader) 81,561 B (gzip 61,463)
+  သာ ကျန်ပြီး contestant ၆ ပုံ (`images-chars.js` 391,908 B) နဲ့
+  host pose များ (`images-host.js` 247,927 B) ကို လိုမှ lazy load
+  လုပ်သည်။ First-load image JS ~638 KB raw / ~484 KB gzip လျော့သည်။
+- **Season:** တစ်လတာ season card တစ်ခုတည်း (tournament weekly
+  board အောက်၊ banner ထပ် မရှိ) — season missions ၅ ခု (local
+  counter + account sync, claim ဆု ◉၂၀၀–၄၀၀)၊ season badge tier
+  (ကြေး/ငွေ/ရွှေ/စိန်၊ server season score အပေါ်)၊ season
+  leaderboard က server အစစ် (လအတွင်း နေ့စဉ်ပြိုင်ပွဲ အမှတ် စုပေါင်း၊
+  နမူနာ မဟုတ်ပါ)။ Profile မှာ season badge chip ပြသည်။
+- **Web Push (opt-in):** VAPID keypair ကို server က ထုတ်ပြီး
+  directory DO မှာ သိမ်းသည် (private key client ကို မပို့ပါ)။
+  Settings မှာ ဖွင့်လျှင် subscribe လုပ်ပြီး friend request /
+  challenge create / challenge result အတွက် RFC 8291 aes128gcm
+  encrypted push ပို့သည်။ Browser/PWA မှာသာ ရသည် — Android
+  WebView APK မှာ Web Push မရပါ (UI မှာ အမှန်အတိုင်း ပြောထားသည်)။
+  တကယ့် ဖုန်း push စမ်းသပ်မှု မလုပ်ရသေးပါ။
+- **Bug fix:** live join မှာ avatar identity မပို့မိတာကို ပြင်ပြီး
+  account session ကိုပါ ပို့သည် (stats မှတ်ရန်)။ Lazy asset
+  version stale (stage/audio-pack v29) များကို v30 ပြင်သည်။
+- **စစ်ဆေးချက်:** worker suite ၆၃/၆၃ (tournament ၁၀ + v30-continue
+  ၆ အပါ)၊ headless ၃၁/၃၁၊ season/profile screenshot 412×915 +
+  390×844။ SW cache `shwequiz-v30`။ Payment ဆက်ပိတ်ထားသည်။
+  Push/deploy မလုပ်ရသေးပါ — parent လုပ်မည်။ Worker redeploy လိုသည်။
