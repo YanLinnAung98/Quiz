@@ -40,7 +40,7 @@
     if (window.SQ_STAGE) { applyStageBg(); return; }
     if (stageLoading) return; stageLoading = true;
     const sc = document.createElement("script");
-    sc.src = "assets/js/stage.js?v=22";
+    sc.src = "assets/js/stage.js?v=24";
     sc.onload = applyStageBg;
     document.head.appendChild(sc);
   }
