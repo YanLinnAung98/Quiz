@@ -139,3 +139,19 @@ Live survival show (၁၀ ယောက်၊ အဖြေဘက်ရွေး�
    panel ထဲက key အသစ် ပြောင်းနိုင်သည်။
    Coin ပြန်ထုတ်/လွှဲ မရပါ (အလှအပအတွက်သာ၊ အနိုင်ဝယ်မရ)။
 5. Step 5 — Android APK
+
+## ၉။ v27 — Private room + Live 1v1 + performance (2026-12-19, push/deploy စောင့်)
+
+- **ကိုယ်ပိုင်အခန်း:** code/link ဖြင့် သူငယ်ချင်းတွေ သီးခြား DO room
+  (`/ws?room=CODE`) ထဲ ဝင်ကစား၊ host က ပွဲစ ဆုံးဖြတ် (အနည်းဆုံး ၂ ယောက်၊
+  bot ဖြည့် toggle)၊ ကြည့်သူလင့်ခ် (`&watch=1`)၊ ဝင်ကြေး/ဆု မရှိ (coin farm ကာကွယ်)။
+- **Live 1v1:** မေးခွန်း ၁၀ ခု၊ အဖြေ ၄ ခု၊ နှစ်ယောက် တစ်ပြိုင်နက် ဖြေ၊
+  ပထမအဖြေ lock၊ မှန် ၁၀၀ + မြန်နှုန်း bonus ၅၀ အထိ၊ သူငယ်ချင်းစာမျက်နှာက
+  "1v1 Live" ခလုတ် + link မျှဝေ။
+- **Performance:** motion.js (1.3MB) boot က ဖယ်ပြီး first mount မှ lazy load၊
+  SW precache က motion/audio/stage/intro ဖယ် (runtime cache)၊ loading
+  screen (host logo + progress)။ First load ~1.76MB (gzip ~739KB)၊
+  lazy စုစုပေါင်း ~2.78MB (gzip ~2.08MB) နောက်မှ လိုမှ ဆွဲသည်။
+- UI: home hero အသစ် (မကြာမီ tag/ပုံသေအချိန် ဖယ်)၊ toast အမျိုးအစား၊
+  correct/wrong haptic (vibrate setting လေးစား)။
+- **Payment ဆက်ပိတ်ထားသည်** (Yan: မသုံးသေးဘူး)။

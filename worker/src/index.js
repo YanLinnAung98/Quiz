@@ -15,6 +15,13 @@ export class QuizRoom {
     });
   }
   async fetch(request) {
+    /* v27: private room config from URL — first connection locks mode/bots */
+    try {
+      const u = new URL(request.url);
+      const room = u.searchParams.get("room");
+      if (room) this.game.configureRoom({ code: room,
+        mode: u.searchParams.get("mode"), bots: u.searchParams.get("bots") });
+    } catch (e) { /* main room */ }
     if (request.headers.get("Upgrade") !== "websocket") {
       return new Response("ရွှေဉာဏ်စမ်း Live room — WebSocket ဖြင့်သာ ချိတ်ဆက်ပါ", { status: 426 });
     }
@@ -107,7 +114,8 @@ export default {
     if (url.pathname === "/health") {
       return Response.json({ ok: true, game: "shwequiz-live", room: "main",
         account: !!env.ACCOUNT_STORE, friends: !!env.ACCOUNT_STORE,
-        payment: !!env.ACCOUNT_STORE, adminEnv: !!env.ADMIN_KEY_HASH });
+        payment: !!env.ACCOUNT_STORE, adminEnv: !!env.ADMIN_KEY_HASH,
+        privateRooms: true, duel: true });
     }
     if (url.pathname.startsWith("/account/")) {
       if (request.method === "OPTIONS")
@@ -152,7 +160,11 @@ export default {
       return withCors(await env.ACCOUNT_STORE.get(id).fetch(request));
     }
     if (url.pathname === "/ws" || url.pathname === "/") {
-      const id = env.QUIZ_ROOM.idFromName("main");
+      /* v27: ?room=CODE -> its own Durable Object instance (private room /
+         1v1 duel); no room param -> public main room as before */
+      const room = (url.searchParams.get("room") || "").toUpperCase();
+      const name = /^[A-Z0-9]{4,8}$/.test(room) ? "room:" + room : "main";
+      const id = env.QUIZ_ROOM.idFromName(name);
       return env.QUIZ_ROOM.get(id).fetch(request);
     }
     return new Response("Not found", { status: 404 });

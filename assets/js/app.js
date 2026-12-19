@@ -142,9 +142,16 @@ const tier = () => level() >= 10 ? "ရွှေတန်း" : level() >= 5 ? "
 const myChar = () => CHARACTERS.find(c => c.id === S.character) || CHARACTERS[0];
 
 let toastTimer = null;
-function toast(msg) {
-  const t = $("#toast"); t.textContent = msg; t.classList.add("show");
+function toast(msg, kind) {
+  const t = $("#toast");
+  t.textContent = msg;
+  t.className = "toast show" + (kind ? " toast-" + kind : "");
   clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove("show"), 2600);
+}
+function haptic(pattern) {
+  const st = S.feat && S.feat.settings;
+  if (st && st.vibrate === false) return;
+  try { if (navigator.vibrate) navigator.vibrate(pattern); } catch (e) {}
 }
 /* အသံအသေး (WebAudio) */
 let audioCtx = null;
@@ -219,7 +226,7 @@ function loadIntroArt() {
     const i = $(sel); if (i && window.SQ_INTRO_IMG) i.src = window.SQ_INTRO_IMG; }); };
   if (window.SQ_INTRO_IMG) { set(); return; }
   if (introArtLoading) return; introArtLoading = true;
-  const s = document.createElement("script"); s.src = "assets/js/intro.js?v=26";
+  const s = document.createElement("script"); s.src = "assets/js/intro.js?v=27";
   s.onload = set; document.head.appendChild(s);
 }
 function applyMotion() {
@@ -342,10 +349,10 @@ function answer(i) {
     const gained = 100 + Math.round(Math.min(quiz.timeLeft, quiz.baseTotal || quiz.timeTotal)) * 10;
     quiz.score += gained; quiz.correct++;
     fb.textContent = "မှန်ပါတယ်။ +" + mmNum(gained) + " မှတ်"; fb.className = "";
-    beep(880, 0.18);
+    beep(880, 0.18); haptic(35);
   } else {
     fb.textContent = i < 0 ? "အချိန်ကုန်သွားပါပြီ။ အဖြေမှန်ကို အစိမ်းရောင် ပြထားပါတယ်။" : "မှားပါတယ်။ အဖြေမှန်ကို အစိမ်းရောင် ပြထားပါတယ်။";
-    fb.className = "bad"; beep(220, 0.25);
+    fb.className = "bad"; beep(220, 0.25); haptic([70, 40, 70]);
   }
   $("#quizScore").textContent = mmNum(quiz.score) + " မှတ်";
   $("#quizExplainText").textContent = q.explanation;
@@ -631,6 +638,7 @@ $("#friendSearchBtn").onclick = () => toast("သူငယ်ချင်း ရ�
 save(); renderAll();
 const startScreen = (location.hash || "").replace("#", "");
 window.SQ_START_SCREEN = startScreen;
+if (window.__sqLoadDone) requestAnimationFrame(() => window.__sqLoadDone());
 go(["home", "solo", "livehome", "lobby", "live", "friends", "tour", "shop", "daily", "board", "profile", "login"].includes(startScreen) ? startScreen : "login");
 /* v12 update flow: GitHub Pages caches index.html/sw.js for 600s, so bypass
    the HTTP cache for the worker script, check for a new worker on load and

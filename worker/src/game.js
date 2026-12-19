@@ -21,7 +21,10 @@ export const CFG = {
   chatKeep: 30,
   guessBroadcastMs: 400,
   reactBroadcastMs: 700,
-  botFillWaitMs: 10000 // လူစောင့်ပြီး bot ဖြည့်ချိန်
+  botFillWaitMs: 10000, // လူစောင့်ပြီး bot ဖြည့်ချိန်
+  duelRounds: 10,       // v27 live 1v1: မေးခွန်း ၁၀ ခု
+  duelQuestionMs: 10000,
+  duel1v1RevealMs: 3000
 };
 const BOT_NAMES=["အောင်လေး","သီရိ","ကိုဇော်","မေသူ","သူရ","နန္ဒာ","မင်းခန့်","ဖြူဖြူ","ကျော်စွာ","စုစု","ရဲရင့်","ခင်မာ"];
 const BOT_CHARS=["taikpon","acheik","modern","shan","golden","glasses"];
@@ -87,6 +90,42 @@ export class RoomGame {
     this.prize = 0;
     this.championId = null;
     this.duel = false; // v18: alive===2 at question start
+    /* v27 private room / live 1v1 — same RoomGame, separate DO instance
+       per room code (index.js routes /ws?room=CODE). Public main room
+       keeps the original auto queue/ready/bot-fill behaviour. */
+    this.room = { code: null, private: false, mode: "survival",
+      botsFill: true, hostToken: null, hostId: null, configured: false };
+    this.scores = new Map();      // duel: id -> points
+    this.answerAt = new Map();    // duel: id -> answered timestamp
+    this.lastGained = {};         // duel reveal: id -> points gained
+  }
+  configureRoom(cfg = {}) {
+    if (this.room.configured) return this.room; // first connection locks mode
+    const code = String(cfg.code || "").toUpperCase();
+    if (!/^[A-Z0-9]{4,8}$/.test(code)) return this.room;
+    this.room = { code, private: true,
+      mode: cfg.mode === "duel" ? "duel" : "survival",
+      botsFill: cfg.bots !== false && cfg.bots !== "0" && cfg.bots !== 0,
+      hostToken: null, hostId: null, configured: true };
+    return this.room;
+  }
+  isPrivate() { return !!this.room.private; }
+  isDuel() { return this.room.mode === "duel"; }
+  minPlayers() { return this.isPrivate() ? 2 : CFG.minPlayers; }
+  maxPlayers() { return this.isDuel() ? 2 : CFG.maxPlayers; }
+  entryFee() { return this.isPrivate() ? 0 : CFG.entryFee; }
+  _isHost(c) { return this.isPrivate() && c && this.room.hostToken && c.token === this.room.hostToken; }
+  _assignHost(c) {
+    if (!this.isPrivate() || !c || c.bot) return;
+    if (!this.room.hostToken) { this.room.hostToken = c.token; this.room.hostId = c.id; }
+    else if (c.token === this.room.hostToken) this.room.hostId = c.id;
+  }
+  _transferHost() {
+    if (!this.isPrivate()) return;
+    const host = this.seats.map(id => this.clients.get(id)).find(c => c && !c.bot && c.connected)
+      || this._all().find(c => c && !c.bot && c.connected && c.role !== "spectator");
+    if (host) { this.room.hostToken = host.token; this.room.hostId = host.id; }
+    else { this.room.hostToken = null; this.room.hostId = null; }
   }
 
   /* ---------- helpers ---------- */
@@ -120,10 +159,15 @@ export class RoomGame {
       queueLength: this.queue.length,
       queuePos: c.role === "queue" ? this.queue.indexOf(c.id) + 1 : null,
       role: c.role, watching: this.watching(),
-      entryFee: CFG.entryFee,
-      prize: (this.phase === "champion" && this.championId && (this.clients.get(this.championId) || {}).bot)
+      entryFee: this.entryFee(),
+      prize: this.isPrivate() ? 0
+        : (this.phase === "champion" && this.championId && (this.clients.get(this.championId) || {}).bot)
         ? 0 : this.prize || CFG.prizePerPlayer * Math.max(this.seats.length, CFG.minPlayers),
-      minPlayers: CFG.minPlayers, maxPlayers: CFG.maxPlayers,
+      minPlayers: this.minPlayers(), maxPlayers: this.maxPlayers(),
+      room: { code: this.room.code, private: this.isPrivate(), mode: this.room.mode,
+        botsFill: this.room.botsFill, hostId: this.room.hostId, isHost: this._isHost(c) },
+      scores: this.isDuel() ? Object.fromEntries(this.scores) : null,
+      totalRounds: this.isDuel() ? CFG.duelRounds : null,
       aliveCount: this.alive.size,
       duel: !!this.duel && ["question", "reveal"].includes(this.phase),
       difficulty: this.current ? this.current.difficulty : null,
@@ -136,7 +180,8 @@ export class RoomGame {
         round: this.round, q: this.current.q, choices: this.current.choices,
         category: this.current.category, difficulty: this.current.difficulty,
         endsAt: this.current.endsAt, durationMs: this.current.durationMs,
-        aliveCount: this.alive.size, duel: !!this.duel
+        aliveCount: this.alive.size, duel: !!this.duel,
+        mode: this.room.mode, totalRounds: this.isDuel() ? CFG.duelRounds : null
       };
       if (this.choices.has(c.id)) st.myChoice = this.choices.get(c.id);
       if (reveal) {
@@ -180,7 +225,9 @@ export class RoomGame {
         } else if (!msg.spectate && old.role === "spectator") {
           this._trySeat(old);
         }
-        this._emit(old, { type: "welcome", id: old.id, token: old.token, role: old.role, reconnected: true });
+        this._assignHost(old);
+        this._emit(old, { type: "welcome", id: old.id, token: old.token, role: old.role, reconnected: true,
+          room: { code: this.room.code, private: this.isPrivate(), mode: this.room.mode, isHost: this._isHost(old) } });
         this._flushRefund(old);
         this._maybeChargeEntry(old);
         this._emit(old, this.stateFor(old));
@@ -192,8 +239,8 @@ export class RoomGame {
     const nonPlayers = this._spectators().filter(c => c.connected).length;
     const wantPlay = !msg.spectate;
     const canSeat = wantPlay && ["idle", "ready"].includes(this.phase)
-      && this.queue.length === 0 && this.seats.length < CFG.maxPlayers
-      && !(this.cooldown.get(msg.token) > 0);
+      && this.queue.length === 0 && this.seats.length < this.maxPlayers()
+      && (this.isPrivate() || !(this.cooldown.get(msg.token) > 0));
     if (!canSeat && nonPlayers >= CFG.maxSpectators) {
       this.send({ conn }, { type: "roomFull", message: "အခန်းပြည့်နေပါပြီ — ခဏနေမှ ပြန်ဝင်ကြည့်ပါ" });
       return null;
@@ -211,7 +258,9 @@ export class RoomGame {
     this.byToken.set(c.token, c.id);
     if (canSeat) { c.role = "player"; this.seats.push(c.id); }
     else if (wantPlay) { c.role = "queue"; this.queue.push(c.id); }
-    this._emit(c, { type: "welcome", id: c.id, token: c.token, role: c.role });
+    if (wantPlay) this._assignHost(c);
+    this._emit(c, { type: "welcome", id: c.id, token: c.token, role: c.role,
+      room: { code: this.room.code, private: this.isPrivate(), mode: this.room.mode, isHost: this._isHost(c) } });
     this._flushRefund(c);
     this._emit(c, this.stateFor(c));
     this._maybeStartReady();
@@ -221,7 +270,8 @@ export class RoomGame {
   }
   _trySeat(c) {
     if (!["idle", "ready"].includes(this.phase)) { c.role = "queue"; if (!this.queue.includes(c.id)) this.queue.push(c.id); return; }
-    if (this.queue.length === 0 && this.seats.length < CFG.maxPlayers && !(this.cooldown.get(c.token) > 0)) {
+    if (this.queue.length === 0 && this.seats.length < this.maxPlayers()
+        && (this.isPrivate() || !(this.cooldown.get(c.token) > 0))) {
       c.role = "player"; if (!this.seats.includes(c.id)) this.seats.push(c.id);
     } else { c.role = "queue"; if (!this.queue.includes(c.id)) this.queue.push(c.id); this._fillSeats(); }
     this._scheduleBotFill();
@@ -236,7 +286,7 @@ export class RoomGame {
     if (c.role === "player" && this.seats.includes(c.id) && !c.entryPaid
         && ["lobby", "question", "reveal"].includes(this.phase)) {
       c.entryPaid = true;
-      this._emit(c, { type: "entry", matchId: this.matchId, amount: CFG.entryFee, prize: this.prize });
+      if (this.entryFee() > 0) this._emit(c, { type: "entry", matchId: this.matchId, amount: this.entryFee(), prize: this.prize });
     }
   }
   _flushRefund(c) {
@@ -273,10 +323,11 @@ export class RoomGame {
       this.alive.delete(c.id);
       c.eliminatedRound = this.round;
       // entry fee refund — တကယ် နှုတ်ထားမှသာ ပြန်ပေးသည်
-      if (c.entryPaid) this._queueRefund(c.token, CFG.entryFee, "disconnect");
+      if (c.entryPaid && this.entryFee() > 0) this._queueRefund(c.token, this.entryFee(), "disconnect");
       c.entryPaid = false;
       this._broadcast({ type: "eliminated", id: c.id, name: c.name, reason: "disconnect" });
-      if (this.phase === "question" && this.alive.size <= 1) this._lockRound();
+      if (this.isDuel() && this.alive.size <= 1) { this._clear("phase"); this._finishMatch(); }
+      else if (this.phase === "question" && this.alive.size <= 1) this._lockRound();
       else if (this.alive.size === 1 && this.phase === "reveal") { /* reveal timer handles */ }
     } else if (["lobby", "question", "reveal", "champion"].includes(this.phase)
         && this.seats.includes(c.id)) {
@@ -306,20 +357,45 @@ export class RoomGame {
       c.eliminatedRound = this.round;
       c.entryPaid = false;
       this._broadcast({ type: "eliminated", id: c.id, name: c.name, reason: "leave" });
-      if (this.phase === "question" && this.alive.size <= 1) this._lockRound();
+      if (this.isDuel() && this.alive.size <= 1) { this._clear("phase"); this._finishMatch(); }
+      else if (this.phase === "question" && this.alive.size <= 1) this._lockRound();
     }
     c.role = "spectator"; c.ready = false;
+    if (this._isHost(c) && ["idle", "ready"].includes(this.phase)) this._transferHost();
     this.broadcastState();
+  }
+  /* v27 host controls (private room only) */
+  setBots(c, on) {
+    if (!this._isHost(c) || !["idle", "ready"].includes(this.phase)) return false;
+    this.room.botsFill = !!on;
+    this.broadcastState();
+    return true;
+  }
+  startPrivate(c) {
+    if (!this.isPrivate() || !this._isHost(c)) return false;
+    if (!["idle", "ready", "champion"].includes(this.phase)) return false;
+    if (this.phase === "champion") this._rotateQueue();
+    const real = this._realSeats().length;
+    const total = this.room.botsFill ? this.maxPlayers() : this.seats.length;
+    if (real < 1 || total < this.minPlayers()) {
+      this._emit(c, { type: "error", code: "needPlayers",
+        message: this.isDuel() ? "ပြိုင်ဘက် စောင့်နေပါတယ် — code/link ပို့ပေးပါ"
+          : "အနည်းဆုံး ၂ ယောက် လိုပါတယ် (သို့မဟုတ် bot ဖြည့် ဖွင့်ပါ)" });
+      return false;
+    }
+    this._clear("phase"); this._clear("botfill");
+    this._startLobby();
+    return true;
   }
 
   /* ---------- match forming ---------- */
   _fillSeats() {
     if (!["idle", "ready"].includes(this.phase)) return;
-    while (this.seats.length < CFG.maxPlayers && this.queue.length) {
+    while (this.seats.length < this.maxPlayers() && this.queue.length) {
       const id = this.queue[0];
       const c = this.clients.get(id);
       if (!c || !c.connected) { this.queue.shift(); if (c) c.role = "spectator"; continue; }
-      if (this.cooldown.get(c.token) > 0) {
+      if (!this.isPrivate() && this.cooldown.get(c.token) > 0) {
         // champion cooldown: နေရာလွတ်နေရင်တောင် ၂ ပွဲ စောင့်ရမည်
         const others = this.queue.slice(1).some(qid => !(this.cooldown.get((this.clients.get(qid) || {}).token) > 0));
         if (!others) break;
@@ -334,9 +410,10 @@ export class RoomGame {
   }
   _realSeats() { return this.seats.filter(id => { const c=this.clients.get(id); return c && !c.bot; }); }
   _scheduleBotFill() {
+    if (this.isPrivate()) return; // private: host starts, bots fill then
     if (!this.botsEnabled) return;
     if (!["idle","ready"].includes(this.phase)) return;
-    if (this._realSeats().length === 0 || this.seats.length >= CFG.maxPlayers) return;
+    if (this._realSeats().length === 0 || this.seats.length >= this.maxPlayers()) return;
     if (this.timers.botfill != null) return;
     this._timer("botfill", () => { delete this.timers.botfill; this._fillBots(); }, CFG.botFillWaitMs);
   }
@@ -353,7 +430,7 @@ export class RoomGame {
   _fillBotsNoStart() {
     const usedNames = new Set(this.seats.map(id => (this.clients.get(id)||{}).name));
     let ni = 0;
-    while (this.seats.length < CFG.maxPlayers) {
+    while (this.seats.length < this.maxPlayers()) {
       while (ni < BOT_NAMES.length && usedNames.has(BOT_NAMES[ni])) ni++;
       const name = BOT_NAMES[ni % BOT_NAMES.length]; ni++;
       const c = { id: "bot" + (++seq), conn: null, connected: true, bot: true,
@@ -368,6 +445,7 @@ export class RoomGame {
     this.seats = this.seats.filter(id => this.clients.has(id));
   }
   _maybeStartReady() {
+    if (this.isPrivate()) return; // host presses start
     if (this.phase === "idle" && this.seats.length >= CFG.minPlayers) this._startReady();
   }
   _startReady() {
@@ -389,8 +467,8 @@ export class RoomGame {
     this.seats = readyIds;
     const realReady = this._realSeats().length;
     if (realReady === 0) { this._removeBots(); this.phase = "idle"; this.phaseEndsAt = null; this._fillSeats(); this.broadcastState(); return; }
-    if (this.botsEnabled && this.seats.length < CFG.maxPlayers) this._fillBots();
-    if (this.seats.length >= CFG.minPlayers) this._startLobby();
+    if (this.botsEnabled && this.seats.length < this.maxPlayers()) this._fillBots();
+    if (this.seats.length >= this.minPlayers()) this._startLobby();
     else {
       this.phase = "idle"; this.phaseEndsAt = null;
       this._fillSeats();
@@ -399,6 +477,7 @@ export class RoomGame {
   }
   ready(c) {
     if (c.role !== "player") return;
+    if (this.isPrivate()) { c.ready = true; this.broadcastState(); return; }
     if (this.phase === "idle" && this.seats.length >= CFG.minPlayers) { this._startReady(); }
     if (this.phase !== "ready") return;
     c.ready = true;
@@ -410,7 +489,8 @@ export class RoomGame {
   }
   _startLobby() {
     this._clear("botfill");
-    if (this.botsEnabled && this.seats.length < CFG.maxPlayers && this._realSeats().length > 0) this._fillBotsSilent();
+    const wantBots = this.isPrivate() ? this.room.botsFill : this.botsEnabled;
+    if (wantBots && this.seats.length < this.maxPlayers() && this._realSeats().length > 0) this._fillBotsSilent();
     this.phase = "lobby";
     this.matchId++;
     this.round = 0;
@@ -419,7 +499,9 @@ export class RoomGame {
     this.championId = null;
     this.alive = new Set(this.seats);
     for (const id of this.seats) { const c = this.clients.get(id); if (c) { c.eliminatedRound = null; c.ready = true; } }
-    this.prize = CFG.prizePerPlayer * this.seats.length;
+    this.prize = this.isPrivate() ? 0 : CFG.prizePerPlayer * this.seats.length;
+    this.scores = new Map(this.seats.map(id => [id, 0]));
+    this.answerAt.clear(); this.lastGained = {};
     this.phaseEndsAt = this.now() + CFG.lobbyMs;
     // champion cooldown လျော့ (ပွဲအသစ် စတိုင်း)
     for (const [tok, n] of this.cooldown) { if (n > 0) this.cooldown.set(tok, n - 1); }
@@ -427,7 +509,7 @@ export class RoomGame {
       const c = this.clients.get(id);
       if (!c || c.bot) continue;
       c.entryPaid = !!c.connected;
-      if (c.connected) this._emit(c, { type: "entry", matchId: this.matchId, amount: CFG.entryFee, prize: this.prize });
+      if (c.connected) if (this.entryFee() > 0) this._emit(c, { type: "entry", matchId: this.matchId, amount: this.entryFee(), prize: this.prize });
     }
     this._botChatMaybe();
     this._broadcast({ type: "lobby", endsAt: this.phaseEndsAt, prize: this.prize, players: this.seats.length });
@@ -448,7 +530,21 @@ export class RoomGame {
     const choices = correctSide === 0 ? [q.correct, wrong] : [wrong, q.correct];
     return { qid: q.id, q: q.q, choices, correct: correctSide, category: q.category, difficulty: q.difficulty, explanation: q.explanation };
   }
+  _pickDuelQuestion() {
+    let candidates = this.questions.filter(q => !this.usedQ.has(q.id));
+    if (!candidates.length) { this.usedQ.clear(); candidates = this.questions.slice(); }
+    const q = candidates[Math.floor(this.random() * candidates.length)];
+    this.usedQ.add(q.id);
+    const choices = [q.correct, ...q.wrong.slice(0, 3)];
+    for (let i = choices.length - 1; i > 0; i--) {
+      const j = Math.floor(this.random() * (i + 1));
+      [choices[i], choices[j]] = [choices[j], choices[i]];
+    }
+    return { qid: q.id, q: q.q, choices, correct: choices.indexOf(q.correct),
+      category: q.category, difficulty: q.difficulty, explanation: q.explanation };
+  }
   _nextRound() {
+    if (this.isDuel()) return this._nextDuelRound();
     if (this.alive.size <= 1) { this._finishMatch(); return; }
     this.round++;
     this.phase = "question";
@@ -471,6 +567,65 @@ export class RoomGame {
     this.broadcastState();
     this._scheduleBotAnswers(durationMs);
   }
+  _nextDuelRound() {
+    if (this.round >= CFG.duelRounds) { this._finishMatch(); return; }
+    this.round++;
+    this.phase = "question";
+    this.choices.clear(); this.answerAt.clear(); this.guesses.clear();
+    this.heldChat = [];
+    this.reactions = { clap: 0, heart: 0, wow: 0, laugh: 0 };
+    this.duel = true;
+    const durationMs = CFG.duelQuestionMs;
+    this.current = { ...this._pickDuelQuestion(), durationMs, endsAt: this.now() + durationMs };
+    this.phaseEndsAt = this.current.endsAt;
+    this._broadcast({
+      type: "question", mode: "duel", round: this.round, totalRounds: CFG.duelRounds,
+      q: this.current.q, choices: this.current.choices,
+      category: this.current.category, difficulty: this.current.difficulty,
+      endsAt: this.current.endsAt, durationMs, aliveCount: this.alive.size,
+      duel: true, scores: Object.fromEntries(this.scores)
+    });
+    this._timer("phase", () => this._lockRound(), durationMs);
+    this.broadcastState();
+    this._scheduleBotAnswers(durationMs);
+  }
+  _lockDuelRound() {
+    this._clear("phase");
+    this.phase = "reveal";
+    this.phaseEndsAt = this.now() + CFG.duel1v1RevealMs;
+    const correct = this.current.correct;
+    this.lastGained = {};
+    for (const id of this.seats) {
+      let gained = 0;
+      if (this.choices.get(id) === correct) {
+        const remain = Math.max(0, this.current.endsAt - (this.answerAt.get(id) || this.current.endsAt));
+        gained = 100 + Math.round(50 * remain / this.current.durationMs);
+      }
+      this.lastGained[id] = gained;
+      this.scores.set(id, (this.scores.get(id) || 0) + gained);
+    }
+    this._broadcast({
+      type: "reveal", mode: "duel", round: this.round, totalRounds: CFG.duelRounds,
+      correct, explanation: this.current.explanation,
+      eliminated: [], alive: [...this.alive], aliveCount: this.alive.size,
+      revive: false, duel: true, endsAt: this.phaseEndsAt, durationMs: CFG.duel1v1RevealMs,
+      choices: Object.fromEntries(this.choices),
+      scores: Object.fromEntries(this.scores), gained: { ...this.lastGained },
+      guess: this.guessSummary(), reactions: { ...this.reactions }
+    });
+    if (this.heldChat.length) {
+      for (const id of this.seats) {
+        const c = this.clients.get(id);
+        if (c) this._emit(c, { type: "chatBatch", messages: this.heldChat });
+      }
+      this.heldChat = [];
+    }
+    this.broadcastState();
+    this._timer("phase", () => {
+      if (this.round >= CFG.duelRounds) this._finishMatch();
+      else this._nextDuelRound();
+    }, CFG.duel1v1RevealMs);
+  }
   _scheduleBotAnswers(durationMs) {
     for (const id of [...this.alive]) {
       const c = this.clients.get(id);
@@ -479,6 +634,13 @@ export class RoomGame {
       this._timer("botans-" + id, () => {
         if (this.phase !== "question" || !this.alive.has(id)) return;
         const correct = this.current.correct;
+        if (this.isDuel()) {
+          const wrongs = [0, 1, 2, 3].filter(x => x !== correct);
+          const side = this.random() < c.skill ? correct
+            : wrongs[Math.floor(this.random() * wrongs.length)];
+          this.choose(c, side);
+          return;
+        }
         const side = this.random() < c.skill ? correct : 1 - correct;
         this.choose(c, side);
         if (this.random() < 0.2) { // sometimes switch
@@ -497,6 +659,18 @@ export class RoomGame {
   }
   choose(c, side) {
     if (this.phase !== "question" || !this.alive.has(c.id)) return;
+    if (this.isDuel()) {
+      if (![0, 1, 2, 3].includes(side)) return;
+      if (this.choices.has(c.id)) return; // first answer locks (speed duel)
+      this.choices.set(c.id, side);
+      this.answerAt.set(c.id, this.now());
+      this._emit(c, { type: "myChoice", side, round: this.round });
+      /* opponent/spectators learn only THAT they answered, never what */
+      this._broadcast({ type: "duelAnswered", id: c.id, round: this.round,
+        answered: [...this.choices.keys()] });
+      if (this.seats.every(id => this.choices.has(id))) this._lockRound();
+      return;
+    }
     if (side !== 0 && side !== 1) return;
     this.choices.set(c.id, side); // lock မတိုင်ခင် ပြောင်းနိုင်သည်
     this._emit(c, { type: "myChoice", side, round: this.round });
@@ -505,6 +679,7 @@ export class RoomGame {
   }
   _lockRound() {
     if (this.phase !== "question") return;
+    if (this.isDuel()) return this._lockDuelRound();
     this._clear("phase");
     this.phase = "reveal";
     const aliveBefore = this.alive.size;
@@ -554,10 +729,20 @@ export class RoomGame {
     this.phase = "champion";
     this.duel = false;
     this.phaseEndsAt = this.now() + CFG.championMs;
-    const winnerId = [...this.alive][0] || null;
+    let winnerId = [...this.alive][0] || null;
+    let draw = false;
+    if (this.isDuel()) {
+      const pool = this.alive.size === 1 ? [...this.alive] : [...this.seats];
+      const ranked = pool.sort((a, b) =>
+        (this.scores.get(b) || 0) - (this.scores.get(a) || 0));
+      if (pool.length >= 2 && ranked.length >= 2 &&
+          (this.scores.get(ranked[0]) || 0) === (this.scores.get(ranked[1]) || 0)) {
+        draw = true; winnerId = null;
+      } else winnerId = ranked[0] || null;
+    }
     this.championId = winnerId;
     const winner = winnerId ? this.clients.get(winnerId) : null;
-    if (winner && !winner.bot) this.cooldown.set(winner.token, 2);
+    if (winner && !winner.bot && !this.isPrivate()) this.cooldown.set(winner.token, 2);
     if (winner && winner.bot) { // bot champion: ဆုမပေး၊ လူတွေကို ဝင်ကြေးပြန်ပေး (offline ဆိုလည်း သိမ်းထားပေး)
       for (const id of this.seats) {
         const c = this.clients.get(id);
@@ -574,12 +759,36 @@ export class RoomGame {
     this._broadcast({
       type: "champion", matchId: this.matchId,
       winnerId, winnerName: winner ? winner.name : null,
-      winnerChar: winner ? winner.char : null, winnerBot: !!(winner && winner.bot), prize: winner && winner.bot ? 0 : this.prize, rounds: this.round
+      winnerChar: winner ? winner.char : null, winnerBot: !!(winner && winner.bot),
+      prize: this.isPrivate() ? 0 : (winner && winner.bot ? 0 : this.prize),
+      rounds: this.round, mode: this.room.mode, draw,
+      scores: this.isDuel() ? Object.fromEntries(this.scores) : null
     });
     this.broadcastState();
     this._timer("phase", () => this._rotateQueue(), CFG.championMs);
   }
   _rotateQueue() {
+    if (this.isPrivate()) {
+      /* private room: players stay seated, host can start the next match;
+         queued friends take free seats, bots are removed */
+      this._removeBots();
+      for (const id of this.seats) {
+        const c = this.clients.get(id);
+        if (c) { c.ready = false; c.eliminatedRound = null; c.entryPaid = false;
+          if (!c.connected) c.role = "spectator"; }
+      }
+      this.seats = this.seats.filter(id => {
+        const c = this.clients.get(id); return c && c.connected;
+      });
+      this.alive.clear(); this.duel = false; this.current = null;
+      this.round = 0; this.prize = 0; this.phase = "idle"; this.phaseEndsAt = null;
+      this.scores.clear(); this.choices.clear(); this.answerAt.clear();
+      this._fillSeats();
+      const host = this.clients.get(this.room.hostId);
+      if (!host || !host.connected) this._transferHost();
+      this.broadcastState();
+      return;
+    }
     // ကစားခဲ့သူများ queue နောက်ဆုံးသို့ (champion အပါအဝင်၊ cooldown ဖြင့် ကျော်သွားမည်)
     for (const id of this.seats) {
       const c = this.clients.get(id);
@@ -602,6 +811,7 @@ export class RoomGame {
 
   /* ---------- spectator interactions ---------- */
   guess(c, side) {
+    if (this.isDuel()) return;
     if (this.phase !== "question") return;
     if (this._isActive(c)) return; // ကစားနေဆဲသူ ခန့်မှန်းခွင့် မရှိ
     if (side !== 0 && side !== 1) return;
@@ -666,6 +876,8 @@ export class RoomGame {
       case "chat": this.chat(c, msg.text); break;
       case "react": this.react(c, msg.kind); break;
       case "leave": this.leave(c); break;
+      case "startPrivate": this.startPrivate(c); break;
+      case "setBots": this.setBots(c, msg.on); break;
       case "ping": this._emit(c, { type: "pong", ts: this.now() }); break;
     }
     return c;

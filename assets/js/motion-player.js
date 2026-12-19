@@ -9,7 +9,29 @@
    - Sheet ကို လိုအပ်သော character အတွက်သာ decode လုပ်သည် (အကုန် ကြိုမဖွင့်)
    - PNG-transform မသုံး — frame တစ်ခုချင်း ဆွဲပြခြင်းသာ */
 (function () {
-  const DATA = window.SQ_MOTION || {};
+  /* v27 lazy: motion.js (1.3MB) loads on first mount, not at boot.
+     Static character images show until drawn frames arrive. */
+  let DATA = window.SQ_MOTION || null;
+  let dataLoading = false;
+  const pendingMounts = [];
+  function ensureData() {
+    if (DATA || dataLoading) return;
+    dataLoading = true;
+    const sc = document.createElement("script");
+    sc.src = "assets/js/motion.js?v=27";
+    sc.onload = () => {
+      DATA = window.SQ_MOTION || {};
+      pendingMounts.splice(0).forEach(m => {
+        if (m.el && m.el.isConnected) mount(m.el, m.charId, m.seq, m.opts);
+      });
+      document.querySelectorAll("[data-motion]").forEach(el => {
+        const box = el.closest("section") || document.body;
+        if (box) syncContainer(box);
+      });
+    };
+    sc.onerror = () => { dataLoading = false; };
+    document.head.appendChild(sc);
+  }
   const sheets = {};
   const handles = new Map();
   const MAX_DRAW_PER_TICK = 8;
@@ -39,7 +61,7 @@
 
   function loadSheet(charId) {
     if (sheets[charId]) return sheets[charId];
-    const meta = DATA[charId];
+    const meta = DATA && DATA[charId];
     if (!meta) return null;
     const img = new Image();
     const entry = { img, ready: false, meta };
@@ -51,7 +73,7 @@
   }
 
   function seqOf(h) {
-    const meta = DATA[h.charId];
+    const meta = DATA && DATA[h.charId];
     return meta && (meta.seqs[h.seq] || meta.seqs.idle);
   }
   function startSeq(h, seq, now) {
@@ -115,7 +137,9 @@
 
   function mount(imgEl, charId, seq, opts) {
     opts = opts || {};
-    if (!imgEl || !DATA[charId]) return null;
+    if (!imgEl) return null;
+    if (!DATA) { ensureData(); pendingMounts.push({ el: imgEl, charId, seq, opts }); return { pending: true }; }
+    if (!DATA[charId]) return null;
     const existing = findHandle(imgEl);
     if (existing) {
       if (existing.charId !== charId) setChar(imgEl, charId, seq);
@@ -157,7 +181,7 @@
   }
   function setSeq(el, seq, opts) {
     const h = findHandle(el);
-    if (!h || !DATA[h.charId].seqs[seq]) return false;
+    if (!h || !DATA || !DATA[h.charId] || !DATA[h.charId].seqs[seq]) return false;
     if (h.seq === seq && !(opts && opts.restart)) return true;
     h.then = (opts && opts.then) || null;
     h.phase = 0;
@@ -167,7 +191,7 @@
   }
   function setChar(el, charId, seq) {
     const h = findHandle(el);
-    if (!h || !DATA[charId]) return false;
+    if (!h || !DATA || !DATA[charId]) return false;
     h.charId = charId;
     loadSheet(charId);
     h.phase = 0;
@@ -185,6 +209,7 @@
   }
   function syncContainer(container) {
     if (!container) return;
+    if (!DATA) { ensureData(); return; }
     const wanted = new Set();
     container.querySelectorAll("[data-motion]").forEach(el => {
       const [charId, seq] = el.dataset.motion.split(":");
@@ -205,7 +230,7 @@
   }
   window.SQMotion = {
     mount, setSeq, setChar, unmount, syncContainer,
-    available: charId => !!DATA[charId],
+    available: charId => !DATA || !!DATA[charId], /* optimistic until lazy load */
     stats: () => ({ drawn: stats.drawn, uniqueFrames: stats.uniqueFrames,
       seconds: stats.startedAt ? (performance.now() - stats.startedAt) / 1000 : 0,
       activeCanvases: handles.size,

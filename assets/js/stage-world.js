@@ -123,7 +123,7 @@
       <div class="fx-topbar">
         <button class="fx-exit" id="fxExit" type="button" aria-label="Live show က ထွက်မယ်">✕<span>ထွက်မယ်</span></button>
         <span class="fx-live">LIVE</span><span class="fx-title">ရှင်သန်ဉာဏ်စမ်း</span>
-        <span class="fx-ver">v26</span>
+        <span class="fx-ver">v27</span>
         <span class="fx-specchip" id="fxSpecChip" style="display:none">ကြည့်ရှုနေသည်</span>
         <span class="fx-pill" id="fxWatching"></span>
         <button class="fx-pill fx-btn" id="fxMute" type="button">အသံ</button>
@@ -168,6 +168,12 @@
       <div class="fx-lobbyui" id="fxLobbyUI" style="display:none">
         <div class="fx-lobbystatus" id="fxLobbyStatus"></div>
         <button class="fx-ready" id="fxReady" type="button" style="display:none">အဆင်သင့်ဖြစ်ပြီ</button>
+        <div class="fx-roombar" id="fxRoomBar" style="display:none">
+          <span id="fxRoomCode"></span>
+          <button id="fxShareRoom" type="button">လင့်ခ် မျှဝေ</button>
+          <button id="fxBotsToggle" type="button" style="display:none">Bot ဖြည့်</button>
+          <button id="fxStartPrivate" type="button" style="display:none">ပွဲ စမယ်</button>
+        </div>
         <div class="fx-lobbybtns">
           <button id="fxWatch" type="button">ကြည့်သူအဖြစ် ကြည့်မယ်</button>
           <button id="fxLeave" type="button">တန်းစီက ထွက်မယ်</button>
@@ -532,13 +538,15 @@
     const bySide = { "-1": [], "0": [], "1": [] };
     V.players.forEach(p => {
       const side = V.positions[p.id];
-      bySide[side == null ? "-1" : String(side)].push(p);
+      /* duel choices 0-3: legacy zones only know 0/1 (duel overlay is on top) */
+      bySide[side === 0 || side === 1 ? String(side) : "-1"].push(p);
     });
     const seen = new Set();
     V.players.forEach((p, i) => {
       seen.add(p.id);
       const o = ensureActor(p, helpers, i);
-      const side = V.positions[p.id];
+      const rawSide = V.positions[p.id];
+      const side = rawSide === 0 || rawSide === 1 ? rawSide : null;
       const out = !!(p.eliminated || !p.alive);
       let spot, z = i;
       if (V.phase === "champion" && V.champion) {
@@ -767,6 +775,24 @@
       q("#fxWatch").onclick = helpers.watch;
       q("#fxLeave").style.display = V.role === "spectator" ? "none" : "block";
       q("#fxLeave").onclick = openExitConfirm;
+      /* v27 private room bar */
+      const room = helpers.roomInfo ? helpers.roomInfo() : null;
+      const rb = q("#fxRoomBar");
+      if (rb) {
+        rb.style.display = room && room.private ? "flex" : "none";
+        if (room && room.private) {
+          q("#fxRoomCode").textContent =
+            (room.mode === "duel" ? "1v1 အခန်း" : "ကိုယ်ပိုင်အခန်း") + " · ကုဒ် " + (room.code || "");
+          q("#fxShareRoom").onclick = () => helpers.shareRoom && helpers.shareRoom();
+          const bt = q("#fxBotsToggle");
+          bt.style.display = room.isHost ? "block" : "none";
+          bt.textContent = "Bot ဖြည့်: " + (room.botsFill ? "ဖွင့်" : "ပိတ်");
+          bt.onclick = () => helpers.toggleBots && helpers.toggleBots();
+          const st = q("#fxStartPrivate");
+          st.style.display = room.isHost && V.phase !== "lobby" ? "block" : "none";
+          st.onclick = () => helpers.startPrivate && helpers.startPrivate();
+        }
+      }
     }
 
     const reveal = q("#fxReveal");
@@ -806,7 +832,8 @@
     const chatSt = helpers.chatState ? helpers.chatState() : { canChat: true, note: "" };
     const commentsEl = q("#fxComments"), barEl = q("#fxCommentBar");
     let barBottom;
-    if (inLobby) barBottom = helpers.showReady() ? 156 : 96;
+    if (inLobby) barBottom = (helpers.showReady() ? 156 : 96) +
+      (helpers.roomInfo && helpers.roomInfo().private ? 46 : 0);
     else if (V.phase === "champion") barBottom = 336;
     else if (specMode) barBottom = 198;
     else barBottom = 84;

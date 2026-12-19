@@ -23,6 +23,9 @@
     revealAt: 0, regroup: false,
     /* v18 live-show drama state */
     duel: false, roundIntroAt: 0, roundIntroRound: 0,
+    /* v27 private room / 1v1 */
+    room: { code: null, private: false, mode: "survival", botsFill: true, hostId: null, isHost: false },
+    scores: {}, answeredIds: [], totalRounds: null,
     hostLine: { text: "", kind: "", at: 0 }, lastWarnRound: 0
   };
   let ws = null, wsRetry = 0, wsRetryTimer = null, demo = null, tickId = null, lastChatSent = 0;
@@ -40,8 +43,8 @@
     if (window.SQ_STAGE) { applyStageBg(); return; }
     if (stageLoading) return; stageLoading = true;
     const sc = document.createElement("script");
-    sc.src = "assets/js/stage.js?v=26";
-    sc.onload = applyStageBg;
+    sc.src = "assets/js/stage.js?v=27";
+    sc.onload = () => { applyStageBg(); if (V.active) render(); };
     document.head.appendChild(sc);
   }
 
@@ -157,6 +160,11 @@
   }
   const bgm = () => window.SQBgm || null;
   const sfx = name => { const b = bgm(); if (b && b.sfx) b.sfx(name); };
+  const haptic = pattern => {
+    const st = SQ.state.feat && SQ.state.feat.settings;
+    if (st && st.vibrate === false) return;
+    try { if (navigator.vibrate) navigator.vibrate(pattern); } catch (e) {}
+  };
   const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const charImg = id => (SQ.CHARACTERS.find(c => c.id === id) || SQ.CHARACTERS[0]).img;
   const me = () => V.players.find(p => p.id === V.myId) || null;
@@ -219,6 +227,7 @@
     switch (msg.type) {
       case "welcome":
         V.myId = msg.id; V.role = msg.role; V.connected = true;
+        if (msg.room) V.room = { ...V.room, ...msg.room };
         if (msg.token) try { localStorage.setItem("sq-live-token", msg.token); } catch (e) {}
         if (V.phase === "idle") setHostLine(msg.role === "queue" ? "queue" : "welcome");
         break;
@@ -226,9 +235,13 @@
         V.phase = msg.phase; V.players = msg.players || []; V.role = msg.role || V.role;
         V.queuePos = msg.queuePos; V.queueLength = msg.queueLength || 0;
         V.watching = msg.watching || 0; V.round = msg.round || 0;
-        V.prize = msg.prize || V.prize; V.entryFee = msg.entryFee || ENTRY_FEE;
+        V.prize = msg.prize != null ? msg.prize : V.prize;
+        V.entryFee = msg.entryFee != null ? msg.entryFee : ENTRY_FEE;
         V.aliveCount = msg.aliveCount || 0; V.phaseEndsAt = msg.phaseEndsAt;
         if (msg.duel != null) V.duel = !!msg.duel && ["question", "reveal"].includes(V.phase);
+        if (msg.room) V.room = { ...V.room, ...msg.room };
+        if (msg.scores) V.scores = msg.scores;
+        if (msg.totalRounds) V.totalRounds = msg.totalRounds;
         V.matchId = msg.matchId || V.matchId;
         if (msg.question) { V.question = msg.question; }
         if (msg.myChoice != null) V.myChoice = msg.myChoice;
@@ -256,6 +269,9 @@
         V.reactions = { clap: 0, heart: 0, wow: 0, laugh: 0 };
         V.aliveCount = msg.aliveCount || V.aliveCount;
         V.duel = !!msg.duel || V.aliveCount === 2;
+        if (msg.scores) V.scores = msg.scores;
+        if (msg.totalRounds) V.totalRounds = msg.totalRounds;
+        V.answeredIds = [];
         V.roundIntroAt = Date.now(); V.roundIntroRound = msg.round;
         V.lastWarnRound = 0;
         setHostLine(V.duel ? "duel" : "question", msg.round);
@@ -266,6 +282,7 @@
         SQ.go("live");
         break;
       case "positions": V.positions = msg.choices || {}; break;
+      case "duelAnswered": V.answeredIds = msg.answered || []; break;
       case "myChoice": V.myChoice = msg.side; V.positions[V.myId] = msg.side; break;
       case "reveal":
         V.phase = "reveal"; V.reveal = msg; V.positions = msg.choices || V.positions;
@@ -273,6 +290,7 @@
         if (msg.reactions) V.reactions = msg.reactions;
         V.aliveCount = msg.aliveCount != null ? msg.aliveCount : (msg.alive || []).length;
         if (msg.duel != null) V.duel = !!msg.duel;
+        if (msg.scores) V.scores = msg.scores;
         if (msg.endsAt) V.phaseEndsAt = msg.endsAt;
         V.players.forEach(p => { p.alive = (msg.alive || []).includes(p.id); if ((msg.eliminated || []).includes(p.id)) p.eliminated = msg.round; });
         V.revealAt = Date.now(); V.regroup = false;
@@ -280,11 +298,17 @@
         if (bgm()) bgm().reveal({ wrongSide: !msg.revive, eliminated: meOut });
         setHostLine(msg.revive ? "revive" : meOut ? "eliminatedMe" : "revealCorrect", msg.round);
         if (msg.revive) { sfx("whoosh"); setTimeout(() => sfx("drumroll"), 380 * speedScale()); }
-        else if (meOut) { sfx("wrong"); SQ.beep(220, 0.3); } // host bubble already says it — no toast over the arena
-        else if (iAmAlive()) { sfx("correct"); SQ.beep(880, 0.18); }
+        else if (meOut) { sfx("wrong"); SQ.beep(220, 0.3); haptic([70, 40, 70]); }
+        else if (V.room.mode === "duel" && V.myChoice != null) {
+          if (V.myChoice === msg.correct) { sfx("correct"); SQ.beep(880, 0.18); haptic(35); }
+          else { sfx("wrong"); SQ.beep(220, 0.25); haptic([70, 40, 70]); }
+        }
+        else if (iAmAlive()) { sfx("correct"); SQ.beep(880, 0.18); haptic(35); }
         break;
       case "champion":
         V.phase = "champion"; V.champion = msg; V.prize = msg.prize;
+        if (msg.scores) V.scores = msg.scores;
+        if (msg.winnerId === V.myId) haptic([40, 60, 40, 60, 120]);
         V.duel = false; setHostLine("champion", msg.matchId);
         if (bgm()) bgm().champion();
         applyChampion(msg); confetti();
@@ -362,7 +386,7 @@
     const countEl = $("#lvLobbyCount");
     if (countEl) countEl.textContent = V.players.length >= 10
       ? "လူပြည့်ပါပြီ · ၁၀/၁၀"
-      : "စုနေပါတယ် · " + mm(V.players.length) + "/၁၀ (အနည်းဆုံး ၆ ယောက်)";
+      : "စုနေပါတယ် · " + mm(V.players.length) + "/၁၀ (အနည်းဆုံး " + (V.room.private ? "၂" : "၆") + " ယောက်)";
     const big = $("#lvBigCount");
     if (big) big.textContent = V.players.length >= 10 ? "လူ ၁၀/၁၀ ပြည့်ပြီ" : "လူ " + mm(V.players.length) + "/၁၀";
     const door = $("#lvDoorLight");
@@ -374,7 +398,7 @@
       if (window.SQMotion) SQMotion.syncContainer($("#lvCards"));
     }
     const readyBtn = $("#lvReadyBtn");
-    const showReady = V.role === "player" && (V.phase === "ready" || V.phase === "idle") && !(me() && me().ready);
+    const showReady = !V.room.private && V.role === "player" && (V.phase === "ready" || V.phase === "idle") && !(me() && me().ready);
     readyBtn.style.display = showReady ? "block" : "none";
     $("#lvWatchBtn").textContent = V.role === "spectator" ? "ကစားသူအဖြစ် တန်းစီမယ်" : "ကြည့်သူအဖြစ် ကြည့်မယ်";
     $("#lvLeaveBtn").style.display = V.role === "spectator" ? "none" : "block";
@@ -388,7 +412,12 @@
     const el = $("#lvStatus"); if (!el) return;
     const sec = secondsLeft();
     let html = "";
-    if (V.phase === "idle") {
+    if (V.phase === "idle" && V.room.private) {
+      html = (V.room.mode === "duel" ? "1v1 အခန်း" : "ကိုယ်ပိုင်အခန်း") +
+        " · ကုဒ် <b>" + esc(V.room.code || "") + "</b><br>" +
+        (V.room.isHost ? "သူငယ်ချင်းတွေ ဝင်လာရင် ပွဲစခလုတ် နှိပ်ပါ" : "Host ပွဲစရန် စောင့်နေပါတယ်") +
+        " · ကစားသူ " + mm(V.players.length) + " ယောက်";
+    } else if (V.phase === "idle") {
       html = V.role === "queue"
         ? `တန်းစီနေပါတယ် · အဆင့် <b>${mm(V.queuePos || 1)}</b> / ${mm(V.queueLength)}`
         : `ကစားသူ <b>${mm(V.players.length)} / ၁၀</b> ယောက် စုနေပါတယ် (အနည်းဆုံး ၆ ယောက်)`;
@@ -453,7 +482,8 @@
     const bySide = { "-1": [], "0": [], "1": [] };
     V.players.forEach(p => {
       const side = V.positions[p.id];
-      bySide[side == null ? "-1" : String(side)].push(p);
+      /* duel choices are 0-3; legacy 2-zone arena only knows 0/1 */
+      bySide[side === 0 || side === 1 ? String(side) : "-1"].push(p);
     });
     const arenaH = () => { const a = $("#lvArena"); return a ? a.clientHeight : 304; };
     const slot = (side, idx, total) => {
@@ -471,7 +501,8 @@
       return { x: baseX + (col - (cols - 1) / 2) * 10, y: Math.round(H * (0.34 + row * 0.20)) };
     };
     const placeOf = p => {
-      const side = V.positions[p.id];
+      const rawSide = V.positions[p.id];
+      const side = rawSide === 0 || rawSide === 1 ? rawSide : null;
       const out = p.eliminated || !p.alive;
       if (V.regroup && V.phase === "reveal") {
         if (out) return { exit: true, s: { x: (side === 0 ? 6 : 94), y: Math.round(($("#lvArena") ? $("#lvArena").clientHeight : 304) * 0.98) } };
@@ -615,7 +646,7 @@
         if (V.mode === "demo") t += " · အစမ်းပွဲ (bot)";
         return t;
       },
-      showReady: () => V.role === "player" && (V.phase === "ready" || V.phase === "idle") && !(me() && me().ready),
+      showReady: () => !V.room.private && V.role === "player" && (V.phase === "ready" || V.phase === "idle") && !(me() && me().ready),
       ready: () => $("#lvReadyBtn").click(),
       watch: () => $("#lvWatchBtn").click(),
       leave: () => { if (window.SQWorld && SQWorld.requestExit) SQWorld.requestExit(); else exitLive(); },
@@ -671,6 +702,19 @@
       joinQueue: () => enterLive("play"),
       chatCount: () => V.chat.length,
       secondsLeft,
+      /* v27 private room host controls for stage-world lobby */
+      roomInfo: () => V.room,
+      startPrivate: () => {
+        if (V.mode === "online") sendOnline({ type: "startPrivate" });
+        else if (demo && demo.startPrivate) demo.startPrivate();
+      },
+      toggleBots: () => {
+        const on = !V.room.botsFill;
+        V.room.botsFill = on; render();
+        if (V.mode === "online") sendOnline({ type: "setBots", on });
+        else if (demo) demo.botsFill = on;
+      },
+      shareRoom: () => shareRoomLink(V.intent === "watch"),
       /* v18: host line / difficulty / champion share for stage-world */
       hostLine: () => V.hostLine,
       difficultyInfo,
@@ -680,6 +724,132 @@
   function render() {
     renderLobby(); renderLive();
     if (V.active && window.SQWorld && window.SQ_STAGE) SQWorld.update(V, worldHelpers());
+    renderDuel(); renderHostPanel();
+  }
+  /* ---------- v27 private-room host panel (legacy lobby DOM) ---------- */
+  function roomLink(watch) {
+    const u = new URL(location.href);
+    u.search = "";
+    u.searchParams.set("room", V.room.code || "");
+    if (V.room.mode === "duel") u.searchParams.set("mode", "duel");
+    if (watch) u.searchParams.set("watch", "1");
+    u.hash = "";
+    return u.toString();
+  }
+  function shareRoomLink(watch) {
+    const link = roomLink(watch);
+    const text = (V.room.mode === "duel" ? "ရွှေဉာဏ်စမ်း 1v1 ပြိုင်ပွဲ" : "ရွှေဉာဏ်စမ်း ကိုယ်ပိုင်အခန်း") +
+      " ကုဒ် " + (V.room.code || "") + " — ဝင်ကစားပါ: " + link;
+    if (navigator.share) navigator.share({ title: "ရွှေဉာဏ်စမ်း", text, url: link }).catch(() => {});
+    else if (navigator.clipboard && navigator.clipboard.writeText)
+      navigator.clipboard.writeText(text).then(() => SQ.toast("အခန်းလင့်ခ် ကူးယူပြီးပါပြီ")).catch(() => SQ.toast(link));
+    else SQ.toast(link);
+  }
+  function renderHostPanel() {
+    let el = $("#lvHostPanel");
+    const show = V.active && V.room.private && ["idle", "ready", "champion"].includes(V.phase);
+    if (!show) { if (el) el.style.display = "none"; return; }
+    if (!el) {
+      el = document.createElement("div");
+      el.id = "lvHostPanel"; el.className = "lv-hostpanel";
+      const lobby = $("#s-lobby");
+      if (lobby) lobby.appendChild(el);
+    }
+    el.style.display = "block";
+    const canStart = V.room.isHost && V.phase !== "champion";
+    el.innerHTML =
+      `<div class="lv-roomcode">${V.room.mode === "duel" ? "1v1 အခန်း" : "ကိုယ်ပိုင်အခန်း"} · ကုဒ် <b>${esc(V.room.code || "")}</b></div>` +
+      `<div class="lv-hostbtns">
+         <button type="button" id="lvShareRoom">လင့်ခ် မျှဝေမယ်</button>
+         <button type="button" id="lvShareWatch">ကြည့်သူလင့်ခ်</button>
+         ${V.room.isHost ? `<button type="button" id="lvBotsToggle">Bot ဖြည့်: ${V.room.botsFill ? "ဖွင့်" : "ပိတ်"}</button>` : ""}
+       </div>` +
+      (canStart ? `<button type="button" class="bigbtn gold" id="lvStartPrivate">ပွဲ စမယ်</button>`
+        : V.phase === "champion" ? `<div class="lv-hostwait">နောက်ပွဲအတွက် ပြင်ဆင်နေပါတယ်…</div>`
+        : `<div class="lv-hostwait">Host ပွဲစရန် စောင့်နေပါတယ်…</div>`);
+    const sh = $("#lvShareRoom"); if (sh) sh.onclick = () => shareRoomLink(false);
+    const sw = $("#lvShareWatch"); if (sw) sw.onclick = () => shareRoomLink(true);
+    const bt = $("#lvBotsToggle"); if (bt) bt.onclick = () => worldHelpers().toggleBots();
+    const st = $("#lvStartPrivate"); if (st) st.onclick = () => worldHelpers().startPrivate();
+  }
+  /* ---------- v27 live 1v1 duel overlay ---------- */
+  function renderDuel() {
+    let el = $("#lvDuel");
+    const show = V.active && V.room.mode === "duel";
+    if (!show) { if (el) el.style.display = "none"; document.body.classList.remove("duel-on"); return; }
+    if (!el) {
+      el = document.createElement("div");
+      el.id = "lvDuel"; el.className = "lv-duel";
+      document.querySelector(".phone").appendChild(el);
+    }
+    document.body.classList.add("duel-on");
+    el.style.display = "flex";
+    const [p1, p2] = [V.players[0], V.players[1]];
+    const card = (p, side) => {
+      if (!p) return `<div class="duel-card empty"><div class="duel-av">?</div><b>ပြိုင်ဘက် စောင့်နေပါတယ်</b><span>ကုဒ် ${esc(V.room.code || "")} ပို့ပေးပါ</span></div>`;
+      const answered = V.answeredIds.includes(p.id);
+      return `<div class="duel-card ${p.id === V.myId ? "me" : ""}">
+        <img class="duel-av" src="${charImg(p.char)}" alt="">
+        <b>${esc(p.name)}${p.bot ? '<span class="bot-tag">BOT</span>' : ""}${p.id === V.myId ? " (ကျွန်တော်)" : ""}</b>
+        <span class="duel-score">${mmNum(V.scores[p.id] || 0)} မှတ်</span>
+        ${V.phase === "question" ? `<span class="duel-ans-state">${answered ? "ဖြေပြီးပြီ ✓" : "ဖြေနေသည်…"}</span>` : ""}
+      </div>`;
+    };
+    let body = "";
+    if (V.phase === "idle" || V.phase === "ready" || V.phase === "lobby") {
+      body = `<div class="duel-wait">
+        <p>${V.phase === "lobby" ? "ပွဲ စတော့မယ်…" : V.room.isHost
+          ? "ပြိုင်ဘက် ဝင်လာရင် ပွဲစခလုတ် နှိပ်ပါ (bot ဖြည့်ဖွင့်ထားရင် တစ်ယောက်တည်းလည်း စလို့ရပါတယ်)"
+          : "Host ပွဲစရန် စောင့်နေပါတယ်…"}</p>
+        <div class="lv-hostbtns">
+          <button type="button" id="duelShare">လင့်ခ် မျှဝေမယ်</button>
+          ${V.room.isHost ? `<button type="button" id="duelBots">Bot ဖြည့်: ${V.room.botsFill ? "ဖွင့်" : "ပိတ်"}</button>` : ""}
+        </div>
+        ${V.room.isHost && V.phase !== "lobby" ? `<button type="button" class="bigbtn gold" id="duelStart">ပွဲ စမယ်</button>` : ""}
+      </div>`;
+    } else if (V.phase === "champion" && V.champion) {
+      const c = V.champion;
+      body = `<div class="duel-result">
+        <div class="winname">${c.draw ? "သရေကျပါတယ်" : esc(c.winnerName || "") + (c.winnerId === V.myId ? " — ကျွန်တော် အနိုင်ရ" : " အနိုင်ရ")}</div>
+        <div class="winsub">${p1 ? esc(p1.name) + " " + mmNum(V.scores[p1.id] || 0) : ""} · ${p2 ? esc(p2.name) + " " + mmNum(V.scores[p2.id] || 0) : ""}</div>
+        ${V.room.isHost ? `<button type="button" class="bigbtn gold" id="duelRematch">နောက်တစ်ပွဲ ထပ်ကစားမယ်</button>` : `<p>Host နောက်ပွဲ စရန် စောင့်ပါ…</p>`}
+        <button type="button" class="guestbtn" id="duelHome">Live ပင်မသို့ ပြန်မယ်</button>
+      </div>`;
+    } else if (V.question) {
+      const q = V.question;
+      const revealed = V.phase === "reveal" && V.reveal;
+      const can = V.phase === "question" && V.role === "player" && V.myChoice == null;
+      body = `<div class="duel-q">
+        <div class="duel-qmeta">မေးခွန်း ${mm(V.round)} / ${mm(V.totalRounds || 10)} · မြန်မြန်မှန်ရင် အမှတ်ပိုရမယ်</div>
+        <div class="duel-qtext">${esc(q.q)}</div>
+        <div class="lv-timerbar"><i id="duelTimerFill"></i></div>
+        <div class="duel-choices">${q.choices.map((choice, i) => `
+          <button type="button" class="duel-choice ${V.myChoice === i ? "sel" : ""} ${revealed && V.reveal.correct === i ? "correct" : ""} ${revealed && V.myChoice === i && V.reveal.correct !== i ? "wrong" : ""}"
+            data-duel-choice="${i}" ${can ? "" : "disabled"}>
+            <b>${["က", "ခ", "ဂ", "ဃ"][i]}</b><span>${esc(choice)}</span></button>`).join("")}
+        </div>
+        ${revealed && V.reveal.explanation ? `<div class="duel-explain">${esc(V.reveal.explanation)}</div>` : ""}
+        ${V.phase === "question" && V.myChoice != null ? `<div class="duel-explain">ဖြေပြီးပါပြီ — ပြိုင်ဘက် ဖြေရန် စောင့်ပါ</div>` : ""}
+      </div>`;
+    }
+    const html = `<div class="duel-top">
+        <button type="button" class="fx-exit" id="duelExit">✕<span>ထွက်မယ်</span></button>
+        <span class="fx-live">LIVE</span><b>1v1 ပြိုင်ပွဲ</b>
+        <span class="fx-pill">ကုဒ် ${esc(V.room.code || "")}</span>
+      </div>
+      <div class="duel-vs">${card(p1, 0)}<div class="duel-vs-badge">VS</div>${card(p2, 1)}</div>
+      ${body}`;
+    if (el.dataset.html !== html) {
+      el.dataset.html = html;
+      el.innerHTML = html;
+      const ex = $("#duelExit"); if (ex) ex.onclick = () => exitLive();
+      const sh = $("#duelShare"); if (sh) sh.onclick = () => shareRoomLink(false);
+      const bt = $("#duelBots"); if (bt) bt.onclick = () => worldHelpers().toggleBots();
+      const st = $("#duelStart"); if (st) st.onclick = () => worldHelpers().startPrivate();
+      const rm = $("#duelRematch"); if (rm) rm.onclick = () => worldHelpers().startPrivate();
+      const hm = $("#duelHome"); if (hm) hm.onclick = () => leaveLive();
+      $$("[data-duel-choice]", el).forEach(b => b.onclick = () => choose(+b.dataset.duelChoice));
+    }
   }
   window.addEventListener("resize", () => { if (V.active) renderLive(); });
   function tick() {
@@ -698,6 +868,11 @@
       }
     }
     updateStatus();
+    const dtf = $("#duelTimerFill");
+    if (dtf && V.phase === "question" && V.phaseEndsAt) {
+      const total = (V.question && V.question.durationMs || 10000) * speedScale();
+      dtf.style.transform = "scaleX(" + Math.max(0, Math.min(1, (V.phaseEndsAt - Date.now()) / total)) + ")";
+    }
     const sec = secondsLeft();
     const num = $("#lvTimerNum"), fill = $("#lvTimerFill");
     if (window.SQWorld && V.phaseEndsAt) { const tot = V.phase === "question" ? 10000 : 8000; SQWorld.setTimer((V.phaseEndsAt - Date.now()) / tot); }
@@ -718,13 +893,18 @@
   /* ---------- online adapter ---------- */
   function sendOnline(msg) { if (ws && ws.readyState === 1) ws.send(JSON.stringify(msg)); }
   function startOnline(intent) {
+    const roomQ = V.room.private && V.room.code
+      ? "?room=" + encodeURIComponent(V.room.code) +
+        "&mode=" + encodeURIComponent(V.room.mode) +
+        "&bots=" + (V.room.botsFill ? "1" : "0")
+      : "";
     stopDemo();
     if (wsRetryTimer) { clearTimeout(wsRetryTimer); wsRetryTimer = null; }
     if (ws) { const old = ws; ws = null; try { old.close(); } catch (e) {} }
     const S = SQ.state;
     let token = null;
     try { token = localStorage.getItem("sq-live-token"); } catch (e) {}
-    const sock = new WebSocket(ONLINE_URL);
+    const sock = new WebSocket(ONLINE_URL + roomQ);
     ws = sock;
     sock.onopen = () => {
       if (ws !== sock) return;
@@ -759,12 +939,14 @@
   ];
   function startDemo(intent) {
     stopDemo();
+    if (V.room.mode === "duel") return startDemoDuel(intent);
     const S = SQ.state;
+    const isPrivate = !!V.room.private;
     const speed = () => speedScale();
     const timers = [];
     const later = (fn, ms) => { const id = setTimeout(fn, ms * speed()); timers.push(id); return id; };
     const myId = "me";
-    const botCount = intent === "watch" ? 10 : 9;
+    const botCount = isPrivate ? 3 : intent === "watch" ? 10 : 9;
     const bots = BOT_NAMES.slice(0, botCount).map((name, i) => ({
       id: "bot" + i, name, bot: true, char: SQ.CHARACTERS[(i + 1) % 6].id,
       cosmetic: "p" + (i % 3) + "f" + (i % 5) + "b" + (i % 4),
@@ -780,13 +962,14 @@
     demo = D;
     V.myId = intent === "watch" ? null : myId;
     V.role = intent === "watch" ? "spectator" : "player";
-    V.watching = 23 + Math.floor(Math.random() * 30);
+    V.watching = isPrivate ? 2 : 23 + Math.floor(Math.random() * 30);
     setChat([{ from: "စနစ်", char: "host", text: "အစမ်းပွဲ (bot များ) စတင်ပါပြီ — တကယ့် online မဟုတ်ပါ" }]);
     const stateMsg = () => ({
       type: "state", phase: V.phase, round: D.round, matchId: D.matchId,
       players: D.players.map((p, i) => ({ ...p, seat: i + 1, alive: D.alive.has(p.id) })),
       role: V.role, watching: V.watching, queuePos: null, queueLength: 0,
-      entryFee: ENTRY_FEE, prize: 500 * D.players.length, aliveCount: D.alive.size,
+      entryFee: isPrivate ? 0 : ENTRY_FEE, prize: isPrivate ? 0 : 500 * D.players.length,
+      aliveCount: D.alive.size, room: V.room,
       duel: !!D.duel && ["question", "reveal"].includes(V.phase),
       difficulty: V.question ? V.question.difficulty : null,
       phaseEndsAt: V.phaseEndsAt,
@@ -796,6 +979,26 @@
     const pushState = () => handleMsg(stateMsg());
     D.pushState = pushState;
 
+    D.botsFill = V.room.botsFill;
+    D.startPrivate = () => {
+      if (V.phase !== "idle" && V.phase !== "champion") return;
+      if (D.botsFill) {
+        while (D.players.length < 10) {
+          const i = D.players.length;
+          D.players.push({ id: "botx" + i, name: BOT_NAMES[i % BOT_NAMES.length] + (i >= 10 ? i : ""),
+            bot: true, char: SQ.CHARACTERS[i % 6].id, cosmetic: "p0f0b0",
+            ready: true, alive: true, connected: true, eliminated: null, skill: 0.6 });
+        }
+      }
+      D.players.forEach(p => { p.ready = true; });
+      startLobby();
+    };
+    if (isPrivate && intent === "play") {
+      V.phase = "idle"; V.phaseEndsAt = null;
+      V.room.isHost = true; V.room.hostId = myId;
+      pushState(); render();
+      return;
+    }
     // ready phase
     V.phase = "ready"; V.phaseEndsAt = Date.now() + 15000 * speed();
     handleMsg({ type: "readyCheck", endsAt: V.phaseEndsAt, seconds: 15 });
@@ -822,11 +1025,11 @@
       V.phase = "lobby"; V.phaseEndsAt = Date.now() + 8000 * speed();
       D.alive = new Set(D.players.map(p => p.id));
       D.players.forEach(p => { p.alive = true; p.eliminated = null; p.ready = true; });
-      if (intent === "play" && V.role === "player") {
+      if (intent === "play" && V.role === "player" && !isPrivate) {
         D.entryPaid = SQ.state.coins >= ENTRY_FEE;
         handleMsg({ type: "entry", matchId: D.matchId, amount: ENTRY_FEE, prize: 500 * D.players.length });
       }
-      handleMsg({ type: "lobby", endsAt: V.phaseEndsAt, prize: 500 * D.players.length, players: D.players.length });
+      handleMsg({ type: "lobby", endsAt: V.phaseEndsAt, prize: isPrivate ? 0 : 500 * D.players.length, players: D.players.length });
       pushState();
       later(nextRound, 8000);
     }
@@ -951,7 +1154,7 @@
         type: "champion", matchId: D.matchId, winnerId,
         winnerName: winner ? winner.name : null, winnerChar: winner ? winner.char : null,
         winnerBot: winnerId !== myId,
-        prize: winnerId === myId ? 500 * D.players.length : 0, rounds: D.round
+        prize: !isPrivate && winnerId === myId ? 500 * D.players.length : 0, rounds: D.round
       });
       /* online နဲ့ တူညီစွာ — bot ချန်ပီယံဆိုရင် ဝင်ကြေး ပြန်ပေးသည် */
       if (winnerId !== myId && D.entryPaid) {
@@ -971,14 +1174,127 @@
     D.react = kind => { V.reactions[kind]++; render(); };
     render();
   }
+  /* v27 demo 1v1 (bot opponent) — same messages as server duel */
+  function startDemoDuel(intent) {
+    const S = SQ.state;
+    const timers = [];
+    const later = (fn, ms) => { const id = setTimeout(fn, ms * speedScale()); timers.push(id); return id; };
+    const meP = { id: "me", name: S.name, char: S.character, cosmetic: SQ.poseCode(),
+      ready: true, alive: true, connected: true, eliminated: null };
+    const botP = { id: "bot0", name: "အောင်လေး", bot: true, char: "modern",
+      cosmetic: "p0f0b0", ready: true, alive: true, connected: true, eliminated: null, skill: 0.62 };
+    const players = intent === "watch" ? [botP, { ...meP, id: "bot1", name: "သီရိ", bot: true, char: "acheik" }] : [meP, botP];
+    const D = { timers, players, round: 0, matchId: Date.now() % 100000, scores: {},
+      choices: {}, answerAt: {}, usedQ: new Set(), stopped: false, botsFill: V.room.botsFill };
+    players.forEach(p => { D.scores[p.id] = 0; });
+    demo = D;
+    V.myId = intent === "watch" ? null : "me";
+    V.role = intent === "watch" ? "spectator" : "player";
+    V.room.isHost = intent === "play"; V.room.hostId = "me";
+    V.watching = 3; V.scores = { ...D.scores }; V.totalRounds = 10;
+    setChat([{ from: "စနစ်", char: "host", text: "အစမ်း 1v1 (bot ပြိုင်ဘက်) — တကယ့် online မဟုတ်ပါ" }]);
+    const pushState = () => handleMsg({ type: "state", phase: V.phase, round: D.round,
+      matchId: D.matchId, players: players.map((p, i) => ({ ...p, seat: i + 1 })),
+      role: V.role, watching: V.watching, entryFee: 0, prize: 0,
+      aliveCount: 2, duel: true, room: V.room, scores: { ...D.scores },
+      totalRounds: 10, phaseEndsAt: V.phaseEndsAt, question: V.question,
+      myChoice: V.myChoice, chat: V.chat });
+    D.pushState = pushState;
+    V.phase = "idle"; V.phaseEndsAt = null;
+    pushState(); render();
+    function nextRound() {
+      if (D.stopped) return;
+      if (D.round >= 10) return finish();
+      D.round++; D.choices = {}; D.answerAt = {};
+      let cand = window.SQ_QUESTIONS.filter(q => !D.usedQ.has(q.id));
+      if (!cand.length) { D.usedQ.clear(); cand = window.SQ_QUESTIONS.slice(); }
+      const q = cand[Math.floor(Math.random() * cand.length)];
+      D.usedQ.add(q.id); D.currentQ = q;
+      const choices = q.choices.slice();
+      D.correct = q.answer;
+      V.phaseEndsAt = Date.now() + 10000 * speedScale();
+      handleMsg({ type: "question", mode: "duel", round: D.round, totalRounds: 10,
+        q: q.q, choices, category: q.category, difficulty: q.difficulty,
+        endsAt: V.phaseEndsAt, durationMs: 10000, aliveCount: 2, duel: true,
+        scores: { ...D.scores } });
+      pushState();
+      players.filter(p => p.bot).forEach(b => {
+        later(() => {
+          if (D.stopped || V.phase !== "question" || D.choices[b.id] != null) return;
+          const wrongs = [0, 1, 2, 3].filter(x => x !== D.correct);
+          answer(b.id, Math.random() < b.skill ? D.correct : wrongs[Math.floor(Math.random() * 3)]);
+        }, 1800 + Math.random() * 4200);
+      });
+      D.lockTimer = later(lock, 10000);
+    }
+    function answer(id, side) {
+      if (V.phase !== "question" || D.choices[id] != null) return;
+      D.choices[id] = side; D.answerAt[id] = Date.now();
+      if (id === "me") handleMsg({ type: "myChoice", side, round: D.round });
+      handleMsg({ type: "duelAnswered", id, round: D.round, answered: Object.keys(D.choices) });
+      if (players.every(p => D.choices[p.id] != null)) lock();
+    }
+    function lock() {
+      if (D.stopped || V.phase !== "question") return;
+      if (D.lockTimer) { clearTimeout(D.lockTimer); D.lockTimer = null; }
+      const gained = {};
+      players.forEach(p => {
+        gained[p.id] = D.choices[p.id] === D.correct
+          ? 100 + Math.round(50 * Math.max(0, V.phaseEndsAt - (D.answerAt[p.id] || V.phaseEndsAt)) / (10000 * speedScale()))
+          : 0;
+        D.scores[p.id] += gained[p.id];
+      });
+      V.phaseEndsAt = Date.now() + 3000 * speedScale();
+      handleMsg({ type: "reveal", mode: "duel", round: D.round, totalRounds: 10,
+        correct: D.correct, explanation: D.currentQ.explanation, eliminated: [],
+        alive: players.map(p => p.id), aliveCount: 2, revive: false, duel: true,
+        endsAt: V.phaseEndsAt, durationMs: 3000, choices: { ...D.choices },
+        scores: { ...D.scores }, gained });
+      pushState();
+      later(() => { if (D.round >= 10) finish(); else nextRound(); }, 3000);
+    }
+    function finish() {
+      if (D.stopped) return;
+      const [a, b] = players;
+      const draw = D.scores[a.id] === D.scores[b.id];
+      const winner = draw ? null : D.scores[a.id] > D.scores[b.id] ? a : b;
+      V.phaseEndsAt = Date.now() + 9000 * speedScale();
+      handleMsg({ type: "champion", matchId: D.matchId, mode: "duel", draw,
+        winnerId: winner ? winner.id : null, winnerName: winner ? winner.name : null,
+        winnerChar: winner ? winner.char : null, winnerBot: !!(winner && winner.bot),
+        prize: 0, rounds: D.round, scores: { ...D.scores } });
+      pushState();
+    }
+    D.choose = side => answer("me", side);
+    D.chat = text => handleMsg({ type: "chat", from: S.name, char: S.character, text, ts: Date.now() });
+    D.react = kind => { V.reactions[kind]++; render(); };
+    D.guess = () => {};
+    D.startPrivate = () => {
+      if (!["idle", "champion"].includes(V.phase)) return;
+      D.round = 0; players.forEach(p => { D.scores[p.id] = 0; });
+      V.scores = { ...D.scores }; V.champion = null;
+      V.phase = "lobby"; V.phaseEndsAt = Date.now() + 3000 * speedScale();
+      handleMsg({ type: "lobby", endsAt: V.phaseEndsAt, prize: 0, players: 2 });
+      pushState();
+      later(nextRound, 3000);
+    };
+    render();
+  }
   function stopDemo() {
     if (demo) { demo.stopped = true; demo.timers.forEach(clearTimeout); demo = null; }
   }
 
   /* ---------- enter / leave ---------- */
-  function enterLive(intent) {
+  function enterLive(intent, opts) {
     intent = intent || "play";
-    if (intent === "play" && SQ.state.coins < ENTRY_FEE) {
+    opts = opts || {};
+    V.room = opts.room
+      ? { code: String(opts.room).toUpperCase(), private: true,
+          mode: opts.mode === "duel" ? "duel" : "survival",
+          botsFill: opts.bots !== false, hostId: null, isHost: !!opts.create }
+      : { code: null, private: false, mode: "survival", botsFill: true, hostId: null, isHost: false };
+    V.scores = {}; V.answeredIds = []; V.totalRounds = V.room.mode === "duel" ? 10 : null;
+    if (intent === "play" && !V.room.private && SQ.state.coins < ENTRY_FEE) {
       SQ.toast("ဝင်ကြေး ◉ ၁၀၀ အတွက် coin မလုံလောက်ပါ — Solo ကစားပြီး coin စုပါ၊ သို့မဟုတ် ကြည့်သူအဖြစ် ကြည့်ပါ");
       intent = "watch";
     }
@@ -993,7 +1309,7 @@
     SQ.go("lobby");
     if (V.mode === "online") startOnline(intent);
     else startDemo(intent);
-    playPreview();
+    if (!V.room.private) playPreview();
     if (!tickId) tickId = setInterval(tick, 120);
     render();
   }
@@ -1039,6 +1355,25 @@
     const b = e.target.closest("[data-live]");
     if (b) { e.preventDefault(); enterLive(b.dataset.live); }
   });
+  /* v27 live-home private room panel */
+  let roomModeSel = "survival";
+  $$("#roomModeChips [data-room-mode]").forEach(b => b.onclick = () => {
+    roomModeSel = b.dataset.roomMode;
+    $$("#roomModeChips [data-room-mode]").forEach(x => x.classList.toggle("sel", x === b));
+  });
+  const createBtn = $("#createRoomBtn");
+  if (createBtn) createBtn.onclick = () => {
+    const bots = $("#roomBots") ? $("#roomBots").checked : true;
+    enterLive("play", { room: genRoomCode(), mode: roomModeSel, bots, create: true });
+  };
+  const joinByCode = watch => {
+    const input = $("#joinRoomCode");
+    const code = (input ? input.value : "").trim().toUpperCase();
+    if (!/^[A-Z0-9]{4,8}$/.test(code)) { SQ.toast("အခန်းကုဒ် မှန်မှန်ကန်ကန် ရိုက်ပါ"); return; }
+    enterLive(watch ? "watch" : "play", { room: code, mode: roomModeSel });
+  };
+  const joinBtn = $("#joinRoomBtn"); if (joinBtn) joinBtn.onclick = () => joinByCode(false);
+  const joinWatchBtn = $("#joinRoomWatchBtn"); if (joinWatchBtn) joinWatchBtn.onclick = () => joinByCode(true);
   $("#lvReadyBtn").onclick = () => {
     if (V.mode === "online") sendOnline({ type: "ready" });
     else if (demo && demo.myReady) demo.myReady();
@@ -1052,6 +1387,7 @@
   };
   const choose = side => {
     if (V.phase !== "question" || !iAmAlive()) return;
+    if (V.room.mode === "duel" && V.myChoice != null) return;
     if (V.mode === "online") sendOnline({ type: "choose", side });
     else if (demo) demo.choose(side);
     SQ.beep(660, 0.1);
@@ -1106,7 +1442,10 @@
   }
   $("#lvChatSend").onclick = sendChat;
   $("#lvChatInput").addEventListener("keydown", e => { if (e.key === "Enter") sendChat(); });
-  $("#lvAgainBtn").onclick = () => enterLive("play");
+  $("#lvAgainBtn").onclick = () => {
+    if (V.room.private) { if (V.room.isHost) worldHelpers().startPrivate(); }
+    else enterLive("play");
+  };
   const muteBtn = $("#lvMuteBtn");
   if (muteBtn) muteBtn.onclick = () => {
     SQ.state.sound = !SQ.state.sound;
@@ -1124,8 +1463,19 @@
     SQ.toast(SQ.state.sound ? "အသံ ဖွင့်ထားပါပြီ" : "အသံ ပိတ်ထားပါပြီ");
   };
 
+  const genRoomCode = () => {
+    const chars = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
+    let code = "";
+    for (let i = 0; i < 6; i++) code += chars[Math.floor(Math.random() * chars.length)];
+    return code;
+  };
   window.SQ_LIVE = {
     enter: enterLive, leave: leaveLive, exit: exitLive,
+    createRoom: (mode, bots) => enterLive("play",
+      { room: genRoomCode(), mode: mode === "duel" ? "duel" : "survival", bots: bots !== false, create: true }),
+    joinRoom: (code, mode, watch) => enterLive(watch ? "watch" : "play",
+      { room: String(code || "").trim().toUpperCase(), mode: mode === "duel" ? "duel" : "survival" }),
+    genRoomCode,
     view: () => V, speed: 1, rig: null,
     debugCorrectSide: () => (demo ? demo.correct : null),
     onShow: name => {
@@ -1137,6 +1487,17 @@
     },
     onRender: () => { if (V.active) { $("#lvCoins").textContent = "◉ " + mmNum(SQ.state.coins); } }
   };
+  /* v27 deep link: ?room=CODE&mode=duel&watch=1 joins that private room */
+  try {
+    const params = new URLSearchParams(location.search);
+    const roomCode = (params.get("room") || "").toUpperCase();
+    if (/^[A-Z0-9]{4,8}$/.test(roomCode)) {
+      setTimeout(() => {
+        if (!V.active) enterLive(params.get("watch") ? "watch" : "play",
+          { room: roomCode, mode: params.get("mode") === "duel" ? "duel" : "survival" });
+      }, 900);
+    }
+  } catch (e) {}
   // home tag initial
   const homeTag = $("#homeLiveTag");
   if (homeTag) homeTag.textContent = V.mode === "online" ? "Online" : "အစမ်းပွဲ";

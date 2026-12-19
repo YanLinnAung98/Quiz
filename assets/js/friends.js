@@ -161,6 +161,7 @@
           "အနိုင် " + mm(p.tally ? p.tally.w : 0) + " · အရှုံး " + mm(p.tally ? p.tally.l : 0) +
           " · သရေ " + mm(p.tally ? p.tally.d : 0),
           `<button class="buybtn" data-fr-challenge="${esc(p.name)}">စိန်ခေါ်မယ်</button>
+           <button class="buybtn" data-fr-duel="${esc(p.name)}">1v1 Live</button>
            <button class="buybtn" data-fr-invite="${esc(p.name)}">Live ဖိတ်မယ်</button>
            <button class="fx-del" data-fr-remove="${esc(p.name)}" aria-label="ဖယ်ရှားမယ်">✕</button>
            <button class="fx-del" data-fr-block="${esc(p.name)}" aria-label="block မယ်" title="Block">⊘</button>`)).join("")
@@ -230,6 +231,7 @@
       act("challenge-decline", { id: b.dataset.frDecline }, "စိန်ခေါ်မှု ပိတ်ပြီးပါပြီ");
     });
     $$("[data-fr-invite]", box).forEach(b => b.onclick = () => createInvite(b.dataset.frInvite));
+    $$("[data-fr-duel]", box).forEach(b => b.onclick = () => startDuel(b.dataset.frDuel));
     const invBtn = $("#frInviteCreate");
     if (invBtn) invBtn.onclick = () => createInvite(null);
     bindInviteJoin();
@@ -303,6 +305,21 @@
     } catch (e) {
       if (verdict) verdict.textContent = "အမှတ် ပို့လို့ မရပါ — internet စစ်ပြီး သူငယ်ချင်းစာမျက်နှာမှာ ပြန်စစ်ပါ";
     }
+  }
+
+  /* v27 live 1v1: create a duel room, share its link, enter as host */
+  async function startDuel(friendName) {
+    if (!window.SQ_LIVE || !SQ_LIVE.createRoom) { toast("Live မရသေးပါ"); return; }
+    const code = SQ_LIVE.genRoomCode();
+    const link = location.origin + location.pathname + "?room=" + code + "&mode=duel";
+    const text = "ရွှေဉာဏ်စမ်း 1v1 ပြိုင်ပွဲ ကစားရအောင်" +
+      (friendName ? " " + friendName + " ရေ" : "") +
+      "။ ဒီ link ကို နှိပ်ရင် ပြိုင်ပွဲအခန်းထဲ တန်းဝင်ပါမယ်:\n" + link + "\nအခန်းကုဒ်: " + code;
+    try {
+      if (navigator.share) await navigator.share({ title: "ရွှေဉာဏ်စမ်း 1v1", text, url: link });
+      else if (navigator.clipboard) { await navigator.clipboard.writeText(text); toast("1v1 link ကူးယူပြီးပါပြီ — သူငယ်ချင်းကို ပို့ပါ"); }
+    } catch (e) { /* share cancelled — still enter the room */ }
+    SQ_LIVE.enter("play", { room: code, mode: "duel", bots: true, create: true });
   }
 
   async function createInvite(friendName) {

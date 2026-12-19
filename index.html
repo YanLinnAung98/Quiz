@@ -6,12 +6,26 @@
 <meta name="theme-color" content="#1b1748">
 <title>ရွှေဉာဏ်စမ်း · ShweQuiz</title>
 <meta name="description" content="မြန်မာဘာသာ quiz show game — တစ်ယောက်တည်း ကစားပါ၊ Live show ကြည့်ပါ၊ ချန်ပီယံဖြစ်ပါ။">
-<link rel="manifest" href="manifest.webmanifest?v=26">
-<link rel="icon" type="image/svg+xml" href="assets/img/icon.svg?v=26">
-<link rel="apple-touch-icon" href="assets/img/icon.svg?v=26">
-<link rel="stylesheet" href="assets/css/app.css?v=26">
+<link rel="manifest" href="manifest.webmanifest?v=27">
+<link rel="icon" type="image/svg+xml" href="assets/img/icon.svg?v=27">
+<link rel="apple-touch-icon" href="assets/img/icon.svg?v=27">
+<link rel="stylesheet" href="assets/css/app.css?v=27">
 </head>
 <body>
+<div id="sqLoading" role="status" aria-label="ဖွင့်နေပါတယ်">
+  <div class="sq-load-logo">ရွှေဉာဏ်စမ်း</div>
+  <div class="sq-load-sub">SHWE QUIZ · Live Show ပြင်ဆင်နေပါတယ်</div>
+  <div class="sq-load-bar"><i id="sqLoadFill"></i></div>
+  <div class="sq-load-pct" id="sqLoadPct">၀%</div>
+</div>
+<script>
+(function(){var p=0,f=document.getElementById("sqLoadFill"),t=document.getElementById("sqLoadPct"),
+MM="၀၁၂၃၄၅၆၇၈၉",iv=setInterval(function(){p=Math.min(92,p+Math.random()*16);
+if(f)f.style.width=p+"%";if(t)t.textContent=String(Math.round(p)).replace(/\d/g,function(d){return MM[d]})+"%";},180);
+window.__sqLoadDone=function(){clearInterval(iv);if(f)f.style.width="100%";
+var el=document.getElementById("sqLoading");if(el){el.classList.add("done");
+setTimeout(function(){el.remove()},450);}};})();
+</script>
 <div class="phone" id="phone">
 <div class="spot l"></div><div class="spot r"></div>
 
@@ -44,12 +58,12 @@
     <img id="liveIntroImg" class="introimg" alt="Host က ကစားနည်း ရှင်းပြနေသည်">
     <div class="speech" style="margin-top:10px"><b>ရှင်သန်ဉာဏ်စမ်း LIVE</b><span class="soon-tag" id="homeLiveTag">Online</span><br>ကစားသူ ၁၀ ယောက် (လူမပြည့်ရင် bot ဖြည့်ပေးမယ်)၊ ဆု ◉ ၅,၀၀၀ အထိ။</div>
     <div class="howsteps"><span><b>၁</b> မေးခွန်းဖြေ</span><span><b>၂</b> က/ခ ဘက်ရွေး</span><span><b>၃</b> နောက်ဆုံးကျန်သူ အနိုင်ရ</span></div>
-    <div class="showtime"><span>ည ၇ နာရီ</span><span class="next">ည ၈ နာရီ · နောက်ပွဲ</span><span>ည ၉ နာရီ</span></div>
+    <div class="showtime"><span>အချိန်မရွေး ကစားနိုင်</span><span class="next">လူမပြည့်ရင် bot ဖြည့်</span><span>မေးခွန်း ၁,၀၀၀</span></div>
     <div class="hbtns"><button class="join" data-live="play">တန်းစီဝင်မယ်</button><button class="watchb" data-live="watch">Live ကြည့်မယ်</button></div>
   </div>
   <button class="mode m1" data-go="solo"><span class="ic"><svg width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-6 8-6s8 2 8 6"/></svg></span><span><h3>တစ်ယောက်တည်း</h3><p>အမျိုးအစားရွေး · မေးခွန်း ၁၀ ခု · offline ရသည်</p></span><span class="go">›</span></button>
-  <button class="mode m2" data-go="friends"><span class="ic"><svg width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.5 3-5 6.5-5s6.5 1.5 6.5 5M16 5.5a3.5 3.5 0 0 1 0 6"/></svg></span><span><h3>သူငယ်ချင်းနဲ့ ပြိုင်<span class="soon-tag">မကြာမီ</span></h3><p>ရှာဖွေ · စိန်ခေါ် · အခန်းဖွင့်</p></span><span class="go">›</span></button>
-  <button class="mode m3" data-go="tour"><span class="ic"><svg width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><path d="M7 4h10v5a5 5 0 0 1-10 0V4zM7 5H4a3 3 0 0 0 3 4M17 5h3a3 3 0 0 1-3 4M12 14v3M8.5 21h7"/></svg></span><span><h3>ပြိုင်ပွဲကြီး<span class="soon-tag">မကြာမီ</span></h3><p>အပတ်စဉ် · ဆုကြီး ◉ ၁၀,၀၀၀</p></span><span class="go">›</span></button>
+  <button class="mode m2" data-go="friends"><span class="ic"><svg width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.5 3-5 6.5-5s6.5 1.5 6.5 5M16 5.5a3.5 3.5 0 0 1 0 6"/></svg></span><span><h3>သူငယ်ချင်းနဲ့ ပြိုင်</h3><p>ရှာဖွေ · စိန်ခေါ် · 1v1 · ကိုယ်ပိုင်အခန်း</p></span><span class="go">›</span></button>
+  <button class="mode m3" data-go="tour"><span class="ic"><svg width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><path d="M7 4h10v5a5 5 0 0 1-10 0V4zM7 5H4a3 3 0 0 0 3 4M17 5h3a3 3 0 0 1-3 4M12 14v3M8.5 21h7"/></svg></span><span><h3>ပြိုင်ပွဲကြီး</h3><p>နေ့စဉ် + အပတ်စဉ် ပြိုင်ပွဲ · ဆုများ</p></span><span class="go">›</span></button>
   <div class="banner"><div><b>နေ့စဉ်ဆု</b><span id="homeDailySub">နေ့တိုင်း ဝင်ပြီး coin ဆုယူပါ</span></div><button data-go="daily">ယူမယ်</button></div>
   <div class="sec">အမျိုးအစားများ</div>
   <div class="cats" id="homeCats"></div>
@@ -62,17 +76,34 @@
     <img id="liveHomeIntroImg" class="introimg" alt="Host က ကစားနည်း ရှင်းပြနေသည်">
     <div class="speech" style="margin-top:10px"><b>မင်္ဂလာပါ ရှင်!</b><br>မေးခွန်းတစ်ခုချင်းမှာ အဖြေ ၂ ခုထဲက မှန်တယ်ထင်တဲ့ဘက် (က / ခ) ကို ရွေးပြီး ရပ်ပါ။ မှားတဲ့ဘက်က လူတွေ ထွက်ရပြီး နောက်ဆုံးကျန်သူက ဆုအကုန် ရပါမယ်။</div>
     <div class="howsteps"><span><b>၁</b> မေးခွန်းဖြေ</span><span><b>၂</b> က/ခ ဘက်ရွေး</span><span><b>၃</b> နောက်ဆုံးကျန်သူ အနိုင်ရ</span></div>
-    <div class="showtime"><span>ည ၇ နာရီ</span><span class="next">ည ၈ နာရီ · နောက်ပွဲ</span><span>ည ၉ နာရီ</span></div>
+    <div class="showtime"><span>အချိန်မရွေး ကစားနိုင်</span><span class="next">လူမပြည့်ရင် bot ဖြည့်</span><span>မေးခွန်း ၁,၀၀၀</span></div>
   </div>
   <div class="banner"><div><b>ဝင်ကြေး ◉ ၁၀၀ · ဆု ကစားသူ × ◉ ၅၀၀</b><span>ပွဲစမှ ဝင်ကြေး နှုတ်ပါမယ် · လူမပြည့်ရင် bot ဖြည့်ပေးမယ် · ကြည့်သူအဖြစ် ကြည့်ရင် ဝင်ကြေး မလိုပါ၊ အဖြေ ခန့်မှန်းကစားနိုင်ပါတယ်</span></div></div>
   <button class="bigbtn gold" data-live="play" style="margin-top:14px">တန်းစီဝင်မယ်</button>
   <div class="hbtns lh-btns"><button class="watchb" data-live="watch">Live ကြည့်မယ်</button><button class="watchb" data-go="home">ပြန်ထွက်</button></div>
+  <div class="sec">ကိုယ်ပိုင်အခန်း · သူငယ်ချင်းနဲ့ ကစားမယ်</div>
+  <div class="room-panel">
+    <p class="sub" style="margin:0 0 10px">အခန်းဖွင့်ပြီး ကုဒ်/link ကို သူငယ်ချင်းတွေ ပို့ပါ။ Host က ပွဲစချိန် ဆုံးဖြတ်ပါတယ်။ ဝင်ကြေး မလိုပါ။</p>
+    <div class="chips" id="roomModeChips">
+      <button type="button" data-room-mode="survival" class="sel">ရှင်သန်ပွဲ (၁၀ ယောက်)</button>
+      <button type="button" data-room-mode="duel">1v1 ပြိုင်ပွဲ</button>
+    </div>
+    <label class="room-bots"><input type="checkbox" id="roomBots" checked> လူမပြည့်ရင် bot ဖြည့်မယ်</label>
+    <button class="bigbtn gold" id="createRoomBtn" type="button" style="margin-top:10px">အခန်း အသစ်ဖွင့်မယ်</button>
+    <div class="search" style="margin-top:12px">
+      <input id="joinRoomCode" placeholder="အခန်းကုဒ် ရိုက်ပါ (ဥပမာ AB12CD)" maxlength="8" autocomplete="off">
+      <button id="joinRoomBtn" type="button">ဝင်မယ်</button>
+    </div>
+    <div class="hbtns lh-btns">
+      <button class="watchb" id="joinRoomWatchBtn" type="button">ကုဒ်ဖြင့် ကြည့်မယ်</button>
+    </div>
+  </div>
 </section>
 
 <!-- Solo ရွေးချယ် -->
 <section class="screen" id="s-solo">
   <div class="top"><button class="backbtn" data-go="home">‹ ပြန်</button><div><h1 class="pg">တစ်ယောက်တည်း ကစားမယ်</h1></div></div>
-  <p class="sub" style="margin-top:6px">အမျိုးအစားနဲ့ ခက်ခဲမှုအဆင့် ရွေးပါ။ အမျိုးအစားတစ်ခုချင်းမှာ မေးခွန်း ၃၀ ကျော် ရှိပါတယ်။</p>
+  <p class="sub" style="margin-top:6px">အမျိုးအစားနဲ့ ခက်ခဲမှုအဆင့် ရွေးပါ။ မေးခွန်းဘဏ် စုစုပေါင်း ၁,၀၀၀ ခု ရှိပါတယ်။</p>
   <div class="sec" style="margin-top:2px">အမျိုးအစား</div>
   <div class="cats" id="soloCats"></div>
   <div class="sec">ခက်ခဲမှုအဆင့်</div>
@@ -328,20 +359,19 @@
 </nav>
 <div class="toast" id="toast"></div>
 </div>
-<script src="data/questions.js?v=26"></script>
-<script src="assets/js/images.js?v=26"></script>
+<script src="data/questions.js?v=27"></script>
+<script src="assets/js/images.js?v=27"></script>
 <script>document.querySelectorAll("[data-img]").forEach(function(el){var s=window.SQ_IMG&&SQ_IMG[el.getAttribute("data-img")];if(s)el.src=s;});</script>
-<script src="assets/js/motion.js?v=26"></script>
-<script src="assets/js/motion-player.js?v=26"></script>
-<script src="assets/js/preview.js?v=26"></script>
-<script src="assets/js/config.js?v=26"></script>
-<script src="assets/js/pay-config.js?v=26"></script>
-<script src="assets/js/bgm.js?v=26"></script>
-<script src="assets/js/app.js?v=26"></script>
-<script src="assets/js/account.js?v=26"></script>
-<script src="assets/js/friends.js?v=26"></script>
-<script src="assets/js/pay.js?v=26"></script>
-<script src="assets/js/stage-world.js?v=26"></script>
-<script src="assets/js/live.js?v=26"></script>
+<script src="assets/js/motion-player.js?v=27"></script>
+<script src="assets/js/preview.js?v=27"></script>
+<script src="assets/js/config.js?v=27"></script>
+<script src="assets/js/pay-config.js?v=27"></script>
+<script src="assets/js/bgm.js?v=27"></script>
+<script src="assets/js/app.js?v=27"></script>
+<script src="assets/js/account.js?v=27"></script>
+<script src="assets/js/friends.js?v=27"></script>
+<script src="assets/js/pay.js?v=27"></script>
+<script src="assets/js/stage-world.js?v=27"></script>
+<script src="assets/js/live.js?v=27"></script>
 </body>
 </html>
