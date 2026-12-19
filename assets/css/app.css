@@ -1995,3 +1995,27 @@ body.v18-entrance-goldrain .fx-card.me{animation:fxcardin .55s both,v18spot 1.4s
 .fr-row{flex-wrap:wrap}
 .fr-row>span[style]{min-width:150px}
 .fr-btns{flex-basis:100%;justify-content:flex-start;margin-top:8px}
+
+/* Step 4 v25 — payment orders + admin panel */
+.pay-modal{position:fixed;inset:0;z-index:92;display:none;align-items:flex-end;justify-content:center;background:rgba(8,5,35,.82);padding:14px}
+.pay-card{width:100%;max-width:430px;max-height:92dvh;overflow-y:auto;background:linear-gradient(180deg,#2a2270,#1b1748);border:1.5px solid rgba(246,196,83,.65);border-radius:22px;padding:20px 16px;box-shadow:0 24px 60px rgba(0,0,0,.55)}
+.pay-card h3{margin:0 0 6px;font-size:19px;color:#ffd982;text-align:center}
+.pay-sub{margin:0 0 8px;font-size:13.5px;color:#e8e4ff;text-align:center;line-height:1.7}
+.pay-code{font-family:ui-monospace,Menlo,Consolas,monospace;letter-spacing:1px;color:#ffd982}
+.pay-note{font-size:12.5px;line-height:1.75;color:#c9c3f2;margin:12px 0}
+.pay-note b{color:#ffd982}
+.pay-warn{background:rgba(226,58,90,.16);border:1px solid rgba(226,58,90,.6);border-radius:14px;padding:10px 12px;font-size:12.5px;line-height:1.65;color:#ffd9e0;margin:10px 0}
+.pay-methods{margin-bottom:4px}
+.pay-form{margin-bottom:9px}
+.pay-form input{width:100%}
+.pay-copy{background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.28);color:#fff;font-weight:800;border-radius:10px;padding:7px 12px;cursor:pointer;font-size:12px;flex:none}
+.pay-order{flex-wrap:wrap}
+.pay-status{display:inline-block;margin-top:4px;font-size:11px;font-weight:800;color:#ffd982}
+.pay-status.ok{color:#5eeab8}
+.pay-status.bad{color:#ff8fa5}
+.pay-status.wait{color:#ffd982}
+.pay-dup{color:#ff8fa5}
+.pay-refresh{float:right;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.25);color:#fff;font-weight:800;border-radius:9px;padding:4px 10px;cursor:pointer;font-size:11.5px}
+#s-admin .adm-tabs{flex-wrap:wrap;margin-bottom:10px}
+#s-admin .adm-tabs button{flex:1 1 30%;padding:9px 2px;font-size:12.5px}
+#admBody .bigbtn{margin-top:4px}

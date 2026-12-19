@@ -124,6 +124,18 @@ Live survival show (၁၀ ယောက်၊ အဖြေဘက်ရွေး�
    server ledger၊ W/L tally)၊ Live ဖိတ်ခေါ် link/code၊ notification badge။
    Directory/challenge ကို "directory:main" AccountStore DO ထဲ သိမ်းသည်
    (binding အသစ် မလို)။
-3. Step 3 — မေးခွန်း ၁,၀၀၀ အထိ တိုး
-4. Step 4 — ငွေပေးချေမှု (KBZPay/WavePay + admin) + admin panel
+3. **Step 3 — မေးခွန်း ၁,၀၀၀ (v24 live)**
+4. **Step 4 — ငွေပေးချေမှု + admin panel (v25, ဆောက်ပြီး push/deploy စောင့်)**
+   Coin ထုပ် order (SQ-XXXXXX) → KBZPay/WavePay လွှဲ → slip နံပါတ် +
+   ပို့သူအမည် တင် → admin (#admin panel) စစ်ဆေးအတည်ပြုမှ coin
+   server ledger ဝင် (idempotent)၊ ပယ်ရင် အကြောင်းရင်း ပြသည်။
+   Order များ directory DO ထဲ သိမ်းသည် (binding အသစ် မလို)။
+   Admin: order approve/reject၊ ကစားသူရှာ + coin ညှိ (audit log)၊
+   မေးခွန်း report စာရင်း၊ စာရင်းအင်း၊ key ပြောင်း။
+   **Yan လုပ်ရန်:** `assets/js/pay-config.js` မှာ KBZPay/WavePay
+   နံပါတ်+အမည် ထည့်ပါ ("Yan ထည့်ရန်" placeholder)။ Admin key
+   အစမှာ server env `ADMIN_KEY_HASH` (SHA-256 hex) ထည့်မှ panel
+   ဝင်ရမည် — မထည့်ရင် admin login ပိတ်ထားသည်။ ဝင်ပြီးရင်
+   panel ထဲက key အသစ် ပြောင်းနိုင်သည်။
+   Coin ပြန်ထုတ်/လွှဲ မရပါ (အလှအပအတွက်သာ၊ အနိုင်ဝယ်မရ)။
 5. Step 5 — Android APK

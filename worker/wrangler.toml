@@ -19,3 +19,8 @@ new_sqlite_classes = ["QuizRoom"]
 [[migrations]]
 tag = "v2"
 new_sqlite_classes = ["AccountStore"]
+
+# Step 4 admin key — SHA-256 hex hash သာ ထည့်ပါ (raw key မဟုတ်ပါ)။
+# အကောင်းဆုံးက secret အဖြစ်:  npx wrangler secret put ADMIN_KEY_HASH
+# [vars]
+# ADMIN_KEY_HASH = "<sha256-hex-of-admin-key>"

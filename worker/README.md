@@ -72,3 +72,19 @@ window.SQ_CONFIG = { LIVE_WS_URL: "wss://shwequiz-live.<သင့်အကော
 - PIN/recovery/token hash သာ သိမ်းသည်။ Coin sync delta ကို clamp လုပ်ပြီး
   တစ်နာရီ ledger cap ရှိသည် — သို့သော် solo/live ရလဒ်ကို server က
   သီးခြား မစစ်သေးသဖြင့် tamper လုံးဝ မကာကွယ်နိုင်သေးပါ (cap အတွင်းသာ)။
+
+
+## Step 4 — Payment + Admin (v25)
+
+- Order စနစ်: client က `/account/order-create|order-submit-slip|order-cancel|orders-mine`
+  ခေါ်ပြီး order များကို directory DO ထဲ သိမ်းသည် (binding အသစ် မလို)။
+- Admin panel: game link နောက်မှာ `#admin` တပ်ဖွင့်ပါ။ Server route `/admin/*`။
+- **Admin key သတ်မှတ်ရန် (တစ်ကြိမ်သာ):** Yan ရွေးထားတဲ့ key ရဲ့ SHA-256 hex ကို
+  env `ADMIN_KEY_HASH` အဖြစ် ထည့်ပါ။ ဥပမာ key က `my-secret-key` ဆိုရင် —
+  `printf %s "my-secret-key" | sha256sum` က ရတဲ့ hex ကို
+  `npx wrangler secret put ADMIN_KEY_HASH` ဖြင့် ထည့်ပါ (raw key ကို code/repo
+  ထဲ လုံးဝ မထည့်ပါနဲ့)။ မထည့်ထားရင် admin login က
+  `admin_not_configured` ဖြင့် ပိတ်ထားပါမယ်။
+- Panel ဝင်ပြီးရင် "Key ပြောင်း" tab က key အသစ် ပြောင်းနိုင်သည်
+  (hash ကို directory DO ထဲ သိမ်းပြီး env hash ထက် ဦးစားပေးသည်)။
+- KBZPay/WavePay နံပါတ်များကို `assets/js/pay-config.js` မှာ ထည့်ပါ။

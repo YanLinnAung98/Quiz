@@ -43,7 +43,11 @@ const POSE_BGS = [
   { id: "royal", name: "ရွှေနန်းတော်", price: 600 }
 ];
 const DAILY_REWARDS = [100, 150, 200, 300, 400, 500, 1000];
-const COIN_PACKS = [
+/* Step 4: coin ထုပ်များကို pay-config.js မှ ယူသည် (server PAY_PACKS က အမှန်) */
+const COIN_PACKS = (window.SQ_PAY && SQ_PAY.packs && SQ_PAY.packs.length)
+  ? SQ_PAY.packs.map(p => ({ amt: p.amt, label: p.label, hot: !!p.hot,
+      price: mmNum(p.priceKyat) + " ကျပ်" }))
+  : [
   { amt: 500, label: "အစမ်းထုပ်", price: "၁,၀၀၀ ကျပ်", hot: false },
   { amt: 3000, label: "အရောင်းရဆုံး", price: "၅,၀၀၀ ကျပ်", hot: true },
   { amt: 8000, label: "အပို ၂၀% ပါ", price: "၁၀,၀၀၀ ကျပ်", hot: false },
@@ -162,7 +166,7 @@ let current = "login";
 function go(name) {
   current = name;
   $$(".screen").forEach(s => s.classList.toggle("on", s.id === "s-" + name));
-  $("#mainNav").style.display = ["login", "lobby", "live"].includes(name) ? "none" : "flex";
+  $("#mainNav").style.display = ["login", "lobby", "live", "admin"].includes(name) ? "none" : "flex";
   $$("#mainNav button").forEach(b => b.classList.toggle("on", NAV_SCREENS[name] === b.dataset.nav));
   const scr = $("#s-" + name); if (scr) scr.scrollTop = 0;
   if (name !== "quiz") stopTimer();
@@ -215,7 +219,7 @@ function loadIntroArt() {
     const i = $(sel); if (i && window.SQ_INTRO_IMG) i.src = window.SQ_INTRO_IMG; }); };
   if (window.SQ_INTRO_IMG) { set(); return; }
   if (introArtLoading) return; introArtLoading = true;
-  const s = document.createElement("script"); s.src = "assets/js/intro.js?v=24";
+  const s = document.createElement("script"); s.src = "assets/js/intro.js?v=25";
   s.onload = set; document.head.appendChild(s);
 }
 function applyMotion() {
@@ -456,7 +460,10 @@ let tryCosmetic = null;
 function renderShop() {
   $("#coinPacks").innerHTML = COIN_PACKS.map((p, i) =>
     `<div class="shopitem ${p.hot ? "hot" : ""}"><div class="amt">◉ ${mmNum(p.amt)}</div><div class="lbl">${p.label}</div><button data-pack="${i}">${p.price}</button></div>`).join("");
-  $$("#coinPacks [data-pack]").forEach(b => b.onclick = () => toast("ငွေပေးချေမှုစနစ် မကြာမီ လာပါမယ်"));
+  $$("#coinPacks [data-pack]").forEach(b => b.onclick = () => {
+    if (window.SQ_PAY_UI) SQ_PAY_UI.openPack(+b.dataset.pack);
+    else toast("ငွေပေးချေမှုစနစ် မကြာမီ လာပါမယ်");
+  });
   const life = [
     { id: "fifty", name: "၅၀ : ၅၀ ကတ် ×၃", desc: "Solo သာ · အဖြေမှား ၂ ခု ဖယ်ပေးသည်", price: 150, count: S.lifelines.fifty },
     { id: "time", name: "အချိန်တိုးကတ် ×၃", desc: "Solo သာ · အချိန် ၅ စက္ကန့် တိုးပေးသည်", price: 120, count: S.lifelines.time }

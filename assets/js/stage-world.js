@@ -123,7 +123,7 @@
       <div class="fx-topbar">
         <button class="fx-exit" id="fxExit" type="button" aria-label="Live show က ထွက်မယ်">✕<span>ထွက်မယ်</span></button>
         <span class="fx-live">LIVE</span><span class="fx-title">ရှင်သန်ဉာဏ်စမ်း</span>
-        <span class="fx-ver">v21</span>
+        <span class="fx-ver">v25</span>
         <span class="fx-specchip" id="fxSpecChip" style="display:none">ကြည့်ရှုနေသည်</span>
         <span class="fx-pill" id="fxWatching"></span>
         <button class="fx-pill fx-btn" id="fxMute" type="button">အသံ</button>

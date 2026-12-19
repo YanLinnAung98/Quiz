@@ -72,7 +72,11 @@ export class AccountStore {
       delete: k => state.storage.delete(k)
     }, {
       callAccount: (key, action, body) => callDO("acct:" + key, action, body),
-      callDirectory: (action, body) => callDO("directory:main", action, body)
+      callDirectory: (action, body) => callDO("directory:main", action, body),
+      /* Step 4 admin — env မှာ SHA-256 hash သာ (raw key မထားရ)။
+         wrangler secret put ADMIN_KEY_HASH သို့မဟုတ် deploy vars ဖြင့် ထည့်ပါ။
+         မထည့်ထားရင် admin login ပိတ်ထားသည် (admin_not_configured)။ */
+      adminKeyHash: (env && env.ADMIN_KEY_HASH) || null
     });
   }
   async fetch(request) {
@@ -102,7 +106,8 @@ export default {
     const url = new URL(request.url);
     if (url.pathname === "/health") {
       return Response.json({ ok: true, game: "shwequiz-live", room: "main",
-        account: !!env.ACCOUNT_STORE, friends: !!env.ACCOUNT_STORE });
+        account: !!env.ACCOUNT_STORE, friends: !!env.ACCOUNT_STORE,
+        payment: !!env.ACCOUNT_STORE, adminEnv: !!env.ADMIN_KEY_HASH });
     }
     if (url.pathname.startsWith("/account/")) {
       if (request.method === "OPTIONS")
@@ -117,7 +122,8 @@ export default {
         "friends-search", "friends-state", "friend-request", "friend-respond",
         "friend-remove", "friend-block", "friend-unblock", "notifications",
         "challenge-create", "challenge-play", "challenge-submit", "challenge-decline",
-        "live-invite-create", "live-invite-redeem"];
+        "live-invite-create", "live-invite-redeem",
+        "order-create", "order-submit-slip", "order-cancel", "orders-mine"];
       if (!PUBLIC_ACTIONS.includes(action))
         return withCors(Response.json({ ok: false, error: "unknown_action" }, { status: 404 }));
       let body = {};
@@ -125,6 +131,24 @@ export default {
       if (!validName(body && body.name))
         return withCors(Response.json({ ok: false, error: "bad_name" }, { status: 400 }));
       const id = env.ACCOUNT_STORE.idFromName("acct:" + nameKey(body.name));
+      return withCors(await env.ACCOUNT_STORE.get(id).fetch(request));
+    }
+    if (url.pathname.startsWith("/admin/")) {
+      if (request.method === "OPTIONS")
+        return new Response(null, { status: 204, headers: CORS });
+      if (request.method !== "POST")
+        return withCors(Response.json({ ok: false, error: "method" }, { status: 405 }));
+      if (!env.ACCOUNT_STORE)
+        return withCors(Response.json({ ok: false, error: "account_not_deployed" }, { status: 501 }));
+      const action = url.pathname.split("/").pop();
+      const ADMIN_ACTIONS = ["admin-login", "admin-logout", "admin-change-key",
+        "admin-orders", "admin-order-approve", "admin-order-reject",
+        "admin-user-search", "admin-coin-adjust", "admin-reports",
+        "admin-stats", "admin-audit"];
+      if (!ADMIN_ACTIONS.includes(action))
+        return withCors(Response.json({ ok: false, error: "unknown_action" }, { status: 404 }));
+      /* admin action အားလုံး directory DO ထဲမှာ လုပ်သည် (key/session စစ်ဆေးမှု အပါအဝင်) */
+      const id = env.ACCOUNT_STORE.idFromName("directory:main");
       return withCors(await env.ACCOUNT_STORE.get(id).fetch(request));
     }
     if (url.pathname === "/ws" || url.pathname === "/") {

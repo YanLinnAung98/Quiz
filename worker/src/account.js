@@ -7,7 +7,25 @@
 // lives in ONE extra AccountStore DO instance ("directory:main") — same
 // class/binding, no new deploy binding. Internal actions (int- / dir- ) are
 // reachable only DO-to-DO; worker/src/index.js allowlists public actions.
+// Step 4 (v25): manual payment orders + admin panel. Orders/audit/reports
+// live in the same directory DO. Coin packs below are the server-authoritative
+// catalog (client pay-config.js only mirrors them for display). Admin key:
+// initial key comes from env ADMIN_KEY_HASH (SHA-256 hex, set by Yan/parent
+// at deploy — never a raw key in code/repo); admin can rotate it in-panel,
+// after which the PBKDF2 hash stored in the directory DO wins. If neither is
+// set, admin login is disabled (admin_not_configured) — safe default.
 import { QUESTIONS } from "./questions.js";
+
+/* Coin ထုပ် catalog — server အမှန် (ဈေးနှုန်း ကျပ်၊ coin ပမာဏ)။
+   Client assets/js/pay-config.js မှာ ပြသရန်သာ mirror လုပ်ထားသည် —
+   ပြောင်းရင် နှစ်နေရာလုံး ပြောင်းပါ။ Coin ကို ငွေအဖြစ် ပြန်ထုတ်/လွှဲ မရပါ။ */
+export const PAY_PACKS = [
+  { id: "pack-500", coins: 500, priceKyat: 1000, label: "အစမ်းထုပ်" },
+  { id: "pack-3000", coins: 3000, priceKyat: 5000, label: "အရောင်းရဆုံး" },
+  { id: "pack-8000", coins: 8000, priceKyat: 10000, label: "အပို ၂၀% ပါ" },
+  { id: "pack-20000", coins: 20000, priceKyat: 20000, label: "အပို ၅၀% ပါ" }
+];
+export const PAY_METHODS = ["kbzpay", "wavepay"];
 
 export const ACCT_CFG = {
   pinMin: 4, pinMax: 6,
@@ -342,6 +360,7 @@ export class AccountCore {
     this.iterations = opts.iterations || 60000;
     this.callAccount = opts.callAccount || null;     /* (nameKey, action, body) => result */
     this.callDirectory = opts.callDirectory || null; /* (action, body) => result */
+    this.adminKeyHash = opts.adminKeyHash || null;   /* env ADMIN_KEY_HASH (sha256 hex) */
   }
   async _load() { return (await this.storage.get("account")) || null; }
   /* DO ကို အမည်အလိုက် route လုပ်ထားသော်လည်း အမည်လွဲနေရင် မပေးပါ */
@@ -518,7 +537,8 @@ export class AccountCore {
   async _touchDirectory(rec) {
     if (!this.callDirectory) return;
     try {
-      await this.callDirectory("dir-upsert", { nameKey: rec.nameKey, ...this._publicOf(rec) });
+      await this.callDirectory("dir-upsert", { nameKey: rec.nameKey, ...this._publicOf(rec),
+        reported: (rec.profile && rec.profile.reported) || [] });
     } catch (e) { /* directory မရလည်း account အလုပ်မပျက် */ }
   }
   async _authed(body) {
@@ -809,10 +829,89 @@ export class AccountCore {
     return { status: 200, ok: true };
   }
 
+  /* ---------- Step 4: payment orders (user side, account DO) ---------- */
+  async orderCreate(body) {
+    const { rec, err } = await this._authed(body); if (err) return err;
+    if (!this.callDirectory) return { status: 501, error: "payment_not_deployed" };
+    return this.callDirectory("dir-order-create", {
+      nameKey: rec.nameKey, name: rec.name,
+      packId: String(body && body.packId || ""),
+      method: String(body && body.method || "")
+    });
+  }
+  async orderSubmitSlip(body) {
+    const { rec, err } = await this._authed(body); if (err) return err;
+    if (!this.callDirectory) return { status: 501, error: "payment_not_deployed" };
+    return this.callDirectory("dir-order-slip", {
+      nameKey: rec.nameKey,
+      code: String(body && body.code || "").toUpperCase().trim(),
+      slipRef: String(body && body.slipRef || ""),
+      senderName: String(body && body.senderName || "")
+    });
+  }
+  async orderCancel(body) {
+    const { rec, err } = await this._authed(body); if (err) return err;
+    if (!this.callDirectory) return { status: 501, error: "payment_not_deployed" };
+    return this.callDirectory("dir-order-cancel", {
+      nameKey: rec.nameKey, code: String(body && body.code || "").toUpperCase().trim()
+    });
+  }
+  async ordersMine(body) {
+    const { rec, err } = await this._authed(body); if (err) return err;
+    if (!this.callDirectory) return { status: 501, error: "payment_not_deployed" };
+    return this.callDirectory("dir-orders-for", { nameKey: rec.nameKey });
+  }
+
+  /* admin coin ညှိခြင်း / order approve credit — delta အပေါင်း/အနှုတ်၊
+     ref တစ်ခုကို တစ်ကြိမ်သာ (idempotent)၊ coin ၀ အောက် မဆင်းပါ */
+  async intAdjustCoins(body) {
+    const rec = await this._load();
+    if (!rec) return { status: 404, error: "no_account" };
+    const delta = Math.max(-100000, Math.min(100000,
+      Math.floor(Number(body && body.delta) || 0)));
+    const ref = String(body && body.ref || "").slice(0, 64);
+    rec.creditedRefs = Array.isArray(rec.creditedRefs) ? rec.creditedRefs : [];
+    if (ref && rec.creditedRefs.includes(ref))
+      return { status: 200, ok: true, already: true, coins: rec.profile.coins, applied: 0 };
+    const before = rec.profile.coins;
+    rec.profile.coins = Math.max(0, Math.min(ACCT_CFG.coinsHardCap, before + delta));
+    const applied = rec.profile.coins - before;
+    if (ref) { rec.creditedRefs.push(ref); if (rec.creditedRefs.length > 300) rec.creditedRefs = rec.creditedRefs.slice(-300); }
+    const now = this.now();
+    rec.ledger = (rec.ledger || []).filter(e => e.at > now - 24 * 3600 * 1000);
+    rec.ledger.push({ at: now, delta: applied, why: str(body && body.why, 24) || "admin" });
+    await this._save(rec);
+    return { status: 200, ok: true, coins: rec.profile.coins, applied };
+  }
+  async intAdminUser(body) {
+    const rec = await this._load();
+    if (!rec) return { status: 404, error: "no_account" };
+    const p = rec.profile;
+    return { status: 200, user: {
+      name: rec.name, character: p.character, coins: p.coins, xp: p.xp,
+      level: Math.floor((p.xp || 0) / 500) + 1,
+      games: p.games, correctTotal: p.correctTotal, bestScore: p.bestScore,
+      createdAt: rec.createdAt, lastActive: rec.lastActive || rec.createdAt,
+      reportedCount: (p.reported || []).length
+    } };
+  }
+
   /* ---------- directory DO (directory:main) ---------- */
   async _dirLoad() {
-    return (await this.storage.get("directory")) ||
+    const d = (await this.storage.get("directory")) ||
       { index: {}, challenges: {}, invites: {} };
+    /* Step 4 fields — အဟောင်း directory record မှာလည်း အလုပ်လုပ်စေရန် */
+    if (!d.orders || typeof d.orders !== "object") d.orders = {};
+    if (!Array.isArray(d.audit)) d.audit = [];
+    if (!d.reportsByUser || typeof d.reportsByUser !== "object") d.reportsByUser = {};
+    if (!d.admin || typeof d.admin !== "object")
+      d.admin = { sessions: [], fails: 0, lockUntil: 0, keyHash: null };
+    if (!Array.isArray(d.admin.sessions)) d.admin.sessions = [];
+    return d;
+  }
+  _audit(d, action, detail) {
+    d.audit.push({ id: this._genId("AU-"), at: this.now(), action, ...detail });
+    if (d.audit.length > 500) d.audit = d.audit.slice(-500);
   }
   async _dirSave(d) { await this.storage.put("directory", d); }
   _challengeView(c, myKey) {
@@ -838,6 +937,9 @@ export class AccountCore {
     const d = await this._dirLoad();
     d.index[body.nameKey] = { nameKey: body.nameKey, name: body.name,
       level: body.level, character: body.character, lastActive: body.lastActive };
+    if (Array.isArray(body.reported))
+      d.reportsByUser[body.nameKey] =
+        [...new Set(body.reported.map(x => num(x, 100000)).filter(x => x > 0))].slice(0, 500);
     await this._dirSave(d);
     return { status: 200, ok: true };
   }
@@ -1017,6 +1119,258 @@ export class AccountCore {
     return { status: 200, hostName: inv.hostName };
   }
 
+  /* ---------- Step 4: orders (directory DO) ---------- */
+  _orderView(o) {
+    return { code: o.code, packId: o.packId, coins: o.coins, priceKyat: o.priceKyat,
+      method: o.method, status: o.status, name: o.name,
+      slipRef: o.slipRef || null, senderName: o.senderName || null,
+      duplicateSlip: !!o.duplicateSlip, rejectReason: o.rejectReason || null,
+      createdAt: o.createdAt, slipAt: o.slipAt || null, decidedAt: o.decidedAt || null };
+  }
+  async dirOrderCreate(body) {
+    const pack = PAY_PACKS.find(p => p.id === body.packId);
+    if (!pack) return { status: 400, error: "bad_pack" };
+    if (!PAY_METHODS.includes(body.method)) return { status: 400, error: "bad_method" };
+    const d = await this._dirLoad();
+    const now = this.now();
+    const mine = Object.values(d.orders).filter(o => o.nameKey === body.nameKey);
+    const active = mine.filter(o => o.status === "awaiting_payment" || o.status === "pending");
+    if (active.length >= 3) return { status: 429, error: "too_many_open_orders" };
+    if (mine.filter(o => o.createdAt > now - 3600 * 1000).length >= 10)
+      return { status: 429, error: "order_rate_limit" };
+    let code = this._genId("SQ-");
+    while (d.orders[code]) code = this._genId("SQ-");
+    const o = { code, nameKey: body.nameKey, name: body.name,
+      packId: pack.id, coins: pack.coins, priceKyat: pack.priceKyat,
+      method: body.method, status: "awaiting_payment",
+      slipRef: null, senderName: null, duplicateSlip: false,
+      rejectReason: null, createdAt: now, slipAt: null, decidedAt: null };
+    d.orders[code] = o;
+    /* အဟောင်း decided order များ ၉၀ ရက်ကျော် ရှင်းသည် */
+    Object.keys(d.orders).forEach(k => {
+      const x = d.orders[k];
+      if (x.decidedAt && now - x.decidedAt > 90 * 24 * 3600 * 1000) delete d.orders[k];
+    });
+    await this._dirSave(d);
+    return { status: 200, order: this._orderView(o) };
+  }
+  async dirOrderSlip(body) {
+    const d = await this._dirLoad();
+    const o = d.orders[body.code];
+    if (!o || o.nameKey !== body.nameKey) return { status: 404, error: "order_not_found" };
+    if (o.status !== "awaiting_payment") return { status: 409, error: "order_closed" };
+    const slipRef = normalizePin(body.slipRef).replace(/[^A-Za-z0-9-]/g, "").toUpperCase();
+    const senderName = String(body.senderName || "").replace(/\s+/g, " ").trim().slice(0, 40);
+    if (slipRef.length < 4 || slipRef.length > 24) return { status: 400, error: "bad_slip_ref" };
+    if (senderName.length < 2) return { status: 400, error: "bad_sender_name" };
+    /* slip နံပါတ်တူ အခြား order ရှိရင် admin စစ်ရန် အမှတ်အသားပြသည် */
+    o.duplicateSlip = Object.values(d.orders).some(x =>
+      x.code !== o.code && x.method === o.method && x.slipRef === slipRef &&
+      x.status !== "rejected" && x.status !== "cancelled");
+    o.slipRef = slipRef; o.senderName = senderName;
+    o.status = "pending"; o.slipAt = this.now();
+    await this._dirSave(d);
+    return { status: 200, order: this._orderView(o) };
+  }
+  async dirOrderCancel(body) {
+    const d = await this._dirLoad();
+    const o = d.orders[body.code];
+    if (!o || o.nameKey !== body.nameKey) return { status: 404, error: "order_not_found" };
+    if (o.status !== "awaiting_payment") return { status: 409, error: "order_closed" };
+    o.status = "cancelled"; o.decidedAt = this.now();
+    await this._dirSave(d);
+    return { status: 200, order: this._orderView(o) };
+  }
+  async dirOrdersFor(body) {
+    const d = await this._dirLoad();
+    const mine = Object.values(d.orders)
+      .filter(o => o.nameKey === body.nameKey)
+      .sort((a, b) => b.createdAt - a.createdAt).slice(0, 20);
+    return { status: 200, orders: mine.map(o => this._orderView(o)) };
+  }
+
+  /* ---------- Step 4: admin (directory DO, /admin/* route) ---------- */
+  async _adminKeyOk(d, key) {
+    if (typeof key !== "string" || key.length < 8 || key.length > 200) return false;
+    if (d.admin.keyHash) return this._checkSecret(key, d.admin.keyHash);
+    if (this.adminKeyHash) return timingSafeEqual(await sha256(key), this.adminKeyHash.toLowerCase());
+    return false;
+  }
+  _adminConfigured(d) { return !!(d.admin.keyHash || this.adminKeyHash); }
+  async _adminAuth(d, token) {
+    if (typeof token !== "string" || token.length < 32) return false;
+    const h = await sha256(token);
+    const now = this.now();
+    return d.admin.sessions.some(s => s.exp > now && timingSafeEqual(s.hash, h));
+  }
+  async adminLogin(body) {
+    const d = await this._dirLoad();
+    if (!this._adminConfigured(d)) return { status: 503, error: "admin_not_configured" };
+    const now = this.now();
+    if (d.admin.lockUntil > now)
+      return { status: 429, error: "locked", retryAfterMs: d.admin.lockUntil - now };
+    if (!(await this._adminKeyOk(d, body && body.key))) {
+      d.admin.fails = (d.admin.fails || 0) + 1;
+      if (d.admin.fails >= 5) { d.admin.lockUntil = now + 15 * 60 * 1000; d.admin.fails = 0; }
+      this._audit(d, "admin-login-failed", {});
+      await this._dirSave(d);
+      return { status: 401, error: "wrong_admin_key" };
+    }
+    d.admin.fails = 0; d.admin.lockUntil = 0;
+    const token = hex(randomBytes(32, this.rng));
+    d.admin.sessions = d.admin.sessions.filter(s => s.exp > now);
+    d.admin.sessions.push({ hash: await sha256(token), created: now, exp: now + 12 * 3600 * 1000 });
+    if (d.admin.sessions.length > 3) d.admin.sessions = d.admin.sessions.slice(-3);
+    this._audit(d, "admin-login", {});
+    await this._dirSave(d);
+    return { status: 200, adminToken: token };
+  }
+  async _adminGate(body) {
+    const d = await this._dirLoad();
+    if (!(await this._adminAuth(d, body && body.adminToken)))
+      return { err: { status: 401, error: "bad_admin_token" } };
+    return { d };
+  }
+  async adminLogout(body) {
+    const d = await this._dirLoad();
+    if (typeof (body && body.adminToken) === "string") {
+      const h = await sha256(body.adminToken);
+      d.admin.sessions = d.admin.sessions.filter(s => !timingSafeEqual(s.hash, h));
+      await this._dirSave(d);
+    }
+    return { status: 200, ok: true };
+  }
+  async adminChangeKey(body) {
+    const { d, err } = await this._adminGate(body); if (err) return err;
+    const newKey = String(body && body.newKey || "");
+    if (newKey.length < 10 || newKey.length > 200)
+      return { status: 400, error: "admin_key_short" };
+    d.admin.keyHash = await this._hashSecret(newKey);
+    d.admin.sessions = [];   /* key ပြောင်းရင် session အဟောင်း ပယ်ဖျက် */
+    this._audit(d, "admin-key-changed", {});
+    await this._dirSave(d);
+    return { status: 200, ok: true, relogin: true };
+  }
+  async adminOrders(body) {
+    const { d, err } = await this._adminGate(body); if (err) return err;
+    const filter = String(body && body.filter || "pending");
+    let list = Object.values(d.orders).sort((a, b) => b.createdAt - a.createdAt);
+    if (filter !== "all") list = list.filter(o => o.status === filter);
+    return { status: 200, orders: list.slice(0, 100).map(o => this._orderView(o)),
+      pendingCount: Object.values(d.orders).filter(o => o.status === "pending").length };
+  }
+  async adminOrderApprove(body) {
+    const { d, err } = await this._adminGate(body); if (err) return err;
+    const o = d.orders[String(body && body.code || "").toUpperCase().trim()];
+    if (!o) return { status: 404, error: "order_not_found" };
+    if (o.status === "approved")
+      return { status: 200, ok: true, already: true, order: this._orderView(o) };
+    if (o.status === "awaiting_payment") return { status: 409, error: "slip_missing" };
+    if (o.status !== "pending") return { status: 409, error: "order_closed" };
+    if (!this.callAccount) return { status: 501, error: "payment_not_deployed" };
+    const credit = await this.callAccount(o.nameKey, "int-adjust-coins",
+      { delta: o.coins, why: "payment", ref: "order:" + o.code });
+    if (!credit || credit.status !== 200) return { status: 502, error: "credit_failed" };
+    o.status = "approved"; o.decidedAt = this.now();
+    this._audit(d, "order-approved",
+      { code: o.code, name: o.name, coins: o.coins, priceKyat: o.priceKyat, method: o.method });
+    await this._dirSave(d);
+    return { status: 200, ok: true, already: !!credit.already,
+             order: this._orderView(o), userCoins: credit.coins };
+  }
+  async adminOrderReject(body) {
+    const { d, err } = await this._adminGate(body); if (err) return err;
+    const o = d.orders[String(body && body.code || "").toUpperCase().trim()];
+    if (!o) return { status: 404, error: "order_not_found" };
+    if (o.status !== "pending" && o.status !== "awaiting_payment")
+      return { status: 409, error: "order_closed" };
+    const reason = String(body && body.reason || "").replace(/\s+/g, " ").trim().slice(0, 200);
+    if (reason.length < 2) return { status: 400, error: "reason_required" };
+    o.status = "rejected"; o.rejectReason = reason; o.decidedAt = this.now();
+    this._audit(d, "order-rejected", { code: o.code, name: o.name, reason });
+    await this._dirSave(d);
+    return { status: 200, ok: true, order: this._orderView(o) };
+  }
+  async adminUserSearch(body) {
+    const { d, err } = await this._adminGate(body); if (err) return err;
+    const q = nameKey(body && body.query);
+    if (q.length < 2) return { status: 400, error: "query_short" };
+    const all = Object.values(d.index);
+    const hits = all.filter(e => e.nameKey === q)
+      .concat(all.filter(e => e.nameKey !== q && e.nameKey.startsWith(q))
+        .sort((a, b) => (b.lastActive || 0) - (a.lastActive || 0))).slice(0, 10);
+    const users = [];
+    for (const e of hits) {
+      let detail = null;
+      if (this.callAccount) {
+        const r = await this.callAccount(e.nameKey, "int-admin-user", {});
+        if (r && r.status === 200) detail = r.user;
+      }
+      users.push(detail || { name: e.name, level: e.level, character: e.character,
+                             lastActive: e.lastActive, coins: null });
+    }
+    return { status: 200, users };
+  }
+  async adminCoinAdjust(body) {
+    const { d, err } = await this._adminGate(body); if (err) return err;
+    const targetKey = nameKey(body && body.target);
+    const delta = Math.floor(Number(body && body.delta) || 0);
+    const reason = String(body && body.reason || "").replace(/\s+/g, " ").trim().slice(0, 200);
+    if (!targetKey) return { status: 400, error: "bad_target" };
+    if (!delta || Math.abs(delta) > 100000) return { status: 400, error: "bad_delta" };
+    if (reason.length < 2) return { status: 400, error: "reason_required" };
+    if (!this.callAccount) return { status: 501, error: "payment_not_deployed" };
+    const ref = "admin:" + (String(body && body.ref || "").replace(/[^A-Za-z0-9-]/g, "").slice(0, 40)
+      || this._genId("ADJ-"));
+    const r = await this.callAccount(targetKey, "int-adjust-coins",
+      { delta, why: "admin-adjust", ref });
+    if (!r || r.status !== 200) return r || { status: 502, error: "adjust_failed" };
+    if (!r.already) {
+      this._audit(d, "coin-adjust",
+        { target: (d.index[targetKey] || {}).name || targetKey, delta, applied: r.applied, reason, ref });
+      await this._dirSave(d);
+    }
+    return { status: 200, ok: true, already: !!r.already, coins: r.coins, applied: r.applied };
+  }
+  async adminReports(body) {
+    const { d, err } = await this._adminGate(body); if (err) return err;
+    const counts = {};
+    Object.entries(d.reportsByUser).forEach(([userKey, ids]) => {
+      (ids || []).forEach(id => {
+        if (!counts[id]) counts[id] = { id, count: 0, reporters: [] };
+        counts[id].count++;
+        if (counts[id].reporters.length < 10)
+          counts[id].reporters.push((d.index[userKey] || {}).name || userKey);
+      });
+    });
+    const byId = {};
+    QUESTIONS.forEach(q => { byId[q.id] = q; });
+    const reports = Object.values(counts).sort((a, b) => b.count - a.count).slice(0, 100)
+      .map(r => ({ ...r, question: byId[r.id] ? byId[r.id].q : null,
+                   category: byId[r.id] ? byId[r.id].category : null,
+                   correct: byId[r.id] ? byId[r.id].correct : null }));
+    return { status: 200, reports };
+  }
+  async adminStats(body) {
+    const { d, err } = await this._adminGate(body); if (err) return err;
+    const orders = Object.values(d.orders);
+    const byStatus = {};
+    orders.forEach(o => { byStatus[o.status] = (byStatus[o.status] || 0) + 1; });
+    const approved = orders.filter(o => o.status === "approved");
+    return { status: 200, stats: {
+      accounts: Object.keys(d.index).length,
+      ordersTotal: orders.length, byStatus,
+      approvedKyat: approved.reduce((a, o) => a + o.priceKyat, 0),
+      approvedCoins: approved.reduce((a, o) => a + o.coins, 0),
+      reportedQuestions: new Set([].concat(...Object.values(d.reportsByUser))).size,
+      challenges: Object.keys(d.challenges).length
+    } };
+  }
+  async adminAudit(body) {
+    const { d, err } = await this._adminGate(body); if (err) return err;
+    return { status: 200, audit: d.audit.slice(-100).reverse() };
+  }
+
   async handle(action, body) {
     switch (action) {
       case "register": return this.register(body);
@@ -1040,6 +1394,23 @@ export class AccountCore {
       case "challenge-decline": return this.challengeDecline(body);
       case "live-invite-create": return this.liveInviteCreate(body);
       case "live-invite-redeem": return this.liveInviteRedeem(body);
+      /* Step 4 public (user orders) */
+      case "order-create": return this.orderCreate(body);
+      case "order-submit-slip": return this.orderSubmitSlip(body);
+      case "order-cancel": return this.orderCancel(body);
+      case "orders-mine": return this.ordersMine(body);
+      /* Step 4 admin (directory DO သာ — index.js က /admin/* route ဖြင့် ပို့သည်) */
+      case "admin-login": return this.adminLogin(body);
+      case "admin-logout": return this.adminLogout(body);
+      case "admin-change-key": return this.adminChangeKey(body);
+      case "admin-orders": return this.adminOrders(body);
+      case "admin-order-approve": return this.adminOrderApprove(body);
+      case "admin-order-reject": return this.adminOrderReject(body);
+      case "admin-user-search": return this.adminUserSearch(body);
+      case "admin-coin-adjust": return this.adminCoinAdjust(body);
+      case "admin-reports": return this.adminReports(body);
+      case "admin-stats": return this.adminStats(body);
+      case "admin-audit": return this.adminAudit(body);
       /* internal DO-to-DO only */
       case "int-check-block": return this.intCheckBlock(body);
       case "int-request-add": return this.intRequestAdd(body);
@@ -1047,6 +1418,8 @@ export class AccountCore {
       case "int-friend-accept": return this.intFriendAccept(body);
       case "int-friend-remove": return this.intFriendRemove(body);
       case "int-credit": return this.intCredit(body);
+      case "int-adjust-coins": return this.intAdjustCoins(body);
+      case "int-admin-user": return this.intAdminUser(body);
       case "int-tally": return this.intTally(body);
       case "dir-upsert": return this.dirUpsert(body);
       case "dir-search": return this.dirSearch(body);
@@ -1060,6 +1433,10 @@ export class AccountCore {
       case "dir-notifications": return this.dirNotifications(body);
       case "dir-invite-create": return this.dirInviteCreate(body);
       case "dir-invite-redeem": return this.dirInviteRedeem(body);
+      case "dir-order-create": return this.dirOrderCreate(body);
+      case "dir-order-slip": return this.dirOrderSlip(body);
+      case "dir-order-cancel": return this.dirOrderCancel(body);
+      case "dir-orders-for": return this.dirOrdersFor(body);
       default: return { status: 404, error: "unknown_action" };
     }
   }
