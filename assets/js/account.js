@@ -42,6 +42,7 @@
       ownedFrames: s.ownedFrames, equippedFrame: s.equippedFrame,
       ownedBgs: s.ownedBgs, equippedBg: s.equippedBg,
       daily: s.daily, missions: s.missions, reported: s.reported,
+      avatarVersion: (s.avatar && s.avatar.version) || 0,
       roomCode: s.roomCode, feat: s.feat, v18: s.v18
     };
   }
@@ -58,6 +59,7 @@
     if (p.feat) { s.feat = s.feat || {}; Object.assign(s.feat, p.feat); }
     if (p.v18) { s.v18 = s.v18 || {}; Object.assign(s.v18, p.v18); }
     s.guest = false;
+    if (window.SQ_AVATAR) SQ_AVATAR.applyServerMeta(p);
     window.SQ.save();
     lastSyncedJson = JSON.stringify(snapshot());
     window.SQ.renderAll();
@@ -203,6 +205,7 @@
       if (!d.ok) { window.SQ.toast(errText(d)); return; }
       setSession(d.profile.name, d.token);
       applyProfile(d.profile);
+      if (window.SQ_AVATAR) SQ_AVATAR.uploadPendingGuestPhoto();
       window.SQ.go("home");
       window.SQ.toast("အကောင့် ဖွင့်ပြီးပါပြီ — တိုးတက်မှု server မှာ သိမ်းပါမယ်");
       if (d.recoveryCode) showRecovery(d.recoveryCode);
@@ -285,6 +288,9 @@
     clearSession();
     if (s) { try { await api("logout", { name: s.name, token: s.token }); } catch (e) {} }
     S().guest = true;
+    /* v28: account photo cache must not leak to the next user on this phone */
+    if (S().avatar && s && S().avatar.owner === s.name)
+      S().avatar = { dataUrl: null, version: 0, owner: null, updatedAt: 0 };
     window.SQ.save(); window.SQ.renderAll(); renderAccountBox();
     window.SQ.go("login");
     window.SQ.toast("အကောင့်က ထွက်ပြီးပါပြီ — server မှာ သိမ်းထားပါတယ်");

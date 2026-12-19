@@ -14,6 +14,10 @@
 // at deploy — never a raw key in code/repo); admin can rotate it in-panel,
 // after which the PBKDF2 hash stored in the directory DO wins. If neither is
 // set, admin login is disabled (admin_not_configured) — safe default.
+// v28: user profile photo — 256x256 JPEG (<=32KB server cap) stored base64
+// in the account DO record (NOT in synced profile), served via
+// GET /avatar/<name>?v=<version> with immutable cache. Directory index and
+// public payloads carry only avatarVersion. Reports aggregate in directory.
 import { QUESTIONS } from "./questions.js";
 
 /* Coin ထုပ် catalog — server အမှန် (ဈေးနှုန်း ကျပ်၊ coin ပမာဏ)။
@@ -41,7 +45,11 @@ export const ACCT_CFG = {
   coinLossPerHour: 20000,
   migrationCoinCap: 20000,      // guest -> account ပထမဆုံး တင်သွင်းမှု cap
   migrationXpCap: 20000,
-  coinsHardCap: 1000000
+  coinsHardCap: 1000000,
+  avatarMaxBytes: 32768,        // client targets <=30KB; server hard cap
+  avatarSize: 256,
+  avatarUploadsPerHour: 5,
+  avatarMinIntervalMs: 10000
 };
 
 const CHARACTERS = ["taikpon", "acheik", "modern", "shan", "golden", "glasses"];
@@ -121,9 +129,46 @@ const pickList = (v, allowed, max) =>
 const pickOne = (v, allowed, dflt) => allowed.includes(v) ? v : dflt;
 const dateStr = v => (typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v)) ? v : null;
 
+/* v28 avatar: strict base64 JPEG, exact 256x256 (SOF marker parse).
+   Canvas re-encode on the client strips EXIF; server never trusts type. */
+export function decodeAvatarJpeg(b64) {
+  if (typeof b64 !== "string" || !b64 || b64.length > 48000) return null;
+  if (!/^[A-Za-z0-9+/]+={0,2}$/.test(b64) || b64.length % 4 !== 0) return null;
+  let bin;
+  try { bin = atob(b64); } catch (e) { return null; }
+  if (!bin || bin.length > ACCT_CFG.avatarMaxBytes || bin.length < 200) return null;
+  const b = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) b[i] = bin.charCodeAt(i);
+  if (b[0] !== 0xff || b[1] !== 0xd8) return null;
+  if (b[b.length - 2] !== 0xff || b[b.length - 1] !== 0xd9) return null;
+  let i = 2, width = 0, height = 0;
+  while (i + 4 <= b.length) {
+    if (b[i] !== 0xff) return null;
+    let marker = b[i + 1];
+    while (marker === 0xff && i + 2 < b.length) { i++; marker = b[i + 1]; }
+    if (marker === 0xd9 || marker === 0xda) break;
+    if (marker >= 0xd0 && marker <= 0xd7) { i += 2; continue; }
+    const len = (b[i + 2] << 8) + b[i + 3];
+    if (len < 2 || i + 2 + len > b.length) return null;
+    if ([0xc0, 0xc1, 0xc2].includes(marker)) {
+      if (len < 7) return null;
+      height = (b[i + 5] << 8) + b[i + 6];
+      width = (b[i + 7] << 8) + b[i + 8];
+      break;
+    }
+    i += 2 + len;
+  }
+  if (width !== ACCT_CFG.avatarSize || height !== ACCT_CFG.avatarSize) return null;
+  return { bytes: b.length, width, height };
+}
+export function avatarUrl(name, version) {
+  return version ? "/avatar/" + encodeURIComponent(name) + "?v=" + version : null;
+}
+
 export function defaultProfile(name) {
   return {
     name: normalizeName(name), character: "taikpon",
+    avatarVersion: 0, avatarUpdatedAt: 0,
     coins: 500, xp: 0, games: 0, correctTotal: 0, answeredTotal: 0, bestScore: 0,
     lifelines: { fifty: 1, time: 1 },
     ownedCosmetics: [], equippedCosmetic: null,
@@ -243,6 +288,9 @@ export function sanitizeProfile(p, prev) {
   const out = defaultProfile(prev ? prev.name : "");
   out.name = prev ? prev.name : normalizeName(p.name);
   out.character = pickOne(p.character, CHARACTERS, prev ? prev.character : "taikpon");
+  /* avatar meta is server-owned (avatar-set/remove only); sync cannot forge it */
+  out.avatarVersion = prev ? num(prev.avatarVersion, 9999999999999) : 0;
+  out.avatarUpdatedAt = prev ? num(prev.avatarUpdatedAt, 9999999999999) : 0;
   out.coins = num(p.coins, ACCT_CFG.coinsHardCap);
   out.xp = num(p.xp, 1000000);
   out.games = num(p.games, 1000000);
@@ -520,6 +568,89 @@ export class AccountCore {
     return { status: 200, ok: true };
   }
 
+  /* ---------- v28 profile photo ---------- */
+  _avatarMeta(rec) {
+    const v = (rec.avatar && rec.avatar.version) || 0;
+    return { avatarVersion: v, avatarUrl: avatarUrl(rec.name, v),
+             avatarUpdatedAt: (rec.avatar && rec.avatar.updatedAt) || 0 };
+  }
+  async avatarSet(body) {
+    const { rec, err } = await this._authed(body); if (err) return err;
+    const raw = String(body && body.jpegBase64 || "").replace(/^data:image\/jpeg;base64,/, "");
+    const decoded = decodeAvatarJpeg(raw);
+    if (!decoded) return { status: 400, error: "bad_avatar" };
+    const now = this.now();
+    const prev = rec.avatar || {};
+    const log = (Array.isArray(prev.uploadLog) ? prev.uploadLog : [])
+      .filter(t => t > now - 3600 * 1000);
+    if (log.length && now - log[log.length - 1] < ACCT_CFG.avatarMinIntervalMs)
+      return { status: 429, error: "avatar_rate_limit" };
+    if (log.length >= ACCT_CFG.avatarUploadsPerHour)
+      return { status: 429, error: "avatar_rate_limit" };
+    const version = Math.max(now, (prev.version || 0) + 1);
+    rec.avatar = { jpegBase64: raw, version, updatedAt: now,
+                   bytes: decoded.bytes, uploadLog: [...log, now] };
+    rec.profile.avatarVersion = version;
+    rec.profile.avatarUpdatedAt = now;
+    rec.lastActive = now;
+    await this._save(rec);
+    await this._touchDirectory(rec);
+    return { status: 200, ok: true, profile: rec.profile, ...this._avatarMeta(rec),
+             bytes: decoded.bytes };
+  }
+  async avatarRemove(body) {
+    const { rec, err } = await this._authed(body); if (err) return err;
+    const log = rec.avatar && Array.isArray(rec.avatar.uploadLog) ? rec.avatar.uploadLog : [];
+    rec.avatar = { jpegBase64: null, version: 0, updatedAt: this.now(), bytes: 0, uploadLog: log };
+    rec.profile.avatarVersion = 0;
+    rec.profile.avatarUpdatedAt = rec.avatar.updatedAt;
+    await this._save(rec);
+    await this._touchDirectory(rec);
+    if (this.callDirectory) {
+      try { await this.callDirectory("dir-avatar-clear-reports", { nameKey: rec.nameKey }); } catch (e) {}
+    }
+    return { status: 200, ok: true, profile: rec.profile, ...this._avatarMeta(rec) };
+  }
+  async avatarReport(body) {
+    const { rec, err } = await this._authed(body); if (err) return err;
+    const targetKey = nameKey(body && body.target);
+    if (!targetKey || targetKey === rec.nameKey) return { status: 400, error: "bad_target" };
+    if (this._social(rec).blocked.includes(targetKey)) return { status: 403, error: "you_blocked" };
+    if (!this.callDirectory || !this.callAccount)
+      return { status: 501, error: "friends_not_deployed" };
+    const dir = await this.callDirectory("dir-get", { nameKey: targetKey });
+    if (!dir.entry || !dir.entry.avatarVersion)
+      return { status: 404, error: "avatar_not_found" };
+    const chk = await this.callAccount(targetKey, "int-check-block", { fromKey: rec.nameKey });
+    if (chk && chk.blocked) return { status: 403, error: "blocked_by_target" };
+    const reason = String(body && body.reason || "").replace(/\s+/g, " ").trim().slice(0, 120);
+    return this.callDirectory("dir-avatar-report", {
+      targetKey, targetName: dir.entry.name, version: dir.entry.avatarVersion,
+      reporterKey: rec.nameKey, reporterName: rec.name, reason
+    });
+  }
+  /* public GET /avatar/<name> — index.js converts base64 to image bytes */
+  async avatarGet(body) {
+    const rec = await this._load();
+    if (!rec || this._nameMismatch(rec, body) || !rec.avatar || !rec.avatar.jpegBase64)
+      return { status: 404, error: "avatar_not_found" };
+    return { status: 200, jpegBase64: rec.avatar.jpegBase64,
+             version: rec.avatar.version, bytes: rec.avatar.bytes || 0,
+             updatedAt: rec.avatar.updatedAt || 0 };
+  }
+  async intAvatarRemoveAdmin(body) {
+    const rec = await this._load();
+    if (!rec) return { status: 404, error: "no_account" };
+    const had = !!(rec.avatar && rec.avatar.jpegBase64);
+    const log = rec.avatar && Array.isArray(rec.avatar.uploadLog) ? rec.avatar.uploadLog : [];
+    rec.avatar = { jpegBase64: null, version: 0, updatedAt: this.now(), bytes: 0, uploadLog: log };
+    rec.profile.avatarVersion = 0;
+    rec.profile.avatarUpdatedAt = rec.avatar.updatedAt;
+    await this._save(rec);
+    await this._touchDirectory(rec);
+    return { status: 200, ok: true, hadAvatar: had, name: rec.name };
+  }
+
   /* ---------- Step 2: online friends + async challenge ---------- */
   _social(rec) {
     if (!rec.social || typeof rec.social !== "object")
@@ -531,8 +662,10 @@ export class AccountCore {
     return rec.social;
   }
   _publicOf(rec) {
+    const v = (rec.avatar && rec.avatar.version) || rec.profile.avatarVersion || 0;
     return { name: rec.name, level: Math.floor((rec.profile.xp || 0) / 500) + 1,
-             character: rec.profile.character, lastActive: rec.lastActive || rec.createdAt };
+             character: rec.profile.character, lastActive: rec.lastActive || rec.createdAt,
+             avatarVersion: v, avatarUrl: avatarUrl(rec.name, v) };
   }
   async _touchDirectory(rec) {
     if (!this.callDirectory) return;
@@ -571,7 +704,9 @@ export class AccountCore {
         if (chk && chk.blocked) continue;
       }
       out.push({ name: e.name, level: e.level, character: e.character,
-                 lastActive: e.lastActive, status: this._relStatus(soc, e.nameKey) });
+                 lastActive: e.lastActive, avatarVersion: e.avatarVersion || 0,
+                 avatarUrl: avatarUrl(e.name, e.avatarVersion || 0),
+                 status: this._relStatus(soc, e.nameKey) });
       if (out.length >= 10) break;
     }
     return { status: 200, results: out };
@@ -656,15 +791,18 @@ export class AccountCore {
     return { status: 200, ok: true };
   }
 
-  async _publicList(keys) {
-    if (!keys.length || !this.callDirectory) return keys.map(k => ({ name: k, level: 1, character: "taikpon", lastActive: 0 }));
+  async _publicList(keys, hideAvatar) {
+    if (!keys.length || !this.callDirectory) return keys.map(k => ({ name: k, level: 1, character: "taikpon", lastActive: 0, avatarVersion: 0, avatarUrl: null }));
     const r = await this.callDirectory("dir-get-many", { nameKeys: keys });
     const byKey = {};
     (r.entries || []).forEach(e => { byKey[e.nameKey] = e; });
     return keys.map(k => {
       const e = byKey[k];
-      return e ? { name: e.name, level: e.level, character: e.character, lastActive: e.lastActive }
-               : { name: k, level: 1, character: "taikpon", lastActive: 0 };
+      if (!e) return { name: k, level: 1, character: "taikpon", lastActive: 0, avatarVersion: 0, avatarUrl: null };
+      const v = hideAvatar ? 0 : (e.avatarVersion || 0);
+      return { name: e.name, level: e.level, character: e.character, lastActive: e.lastActive,
+               avatarVersion: v, avatarUrl: avatarUrl(e.name, v),
+               avatarHidden: !!hideAvatar };
     });
   }
 
@@ -673,7 +811,7 @@ export class AccountCore {
     const soc = this._social(rec);
     const [friends, incoming, outgoing, blocked] = await Promise.all([
       this._publicList(soc.friends), this._publicList(soc.incoming),
-      this._publicList(soc.outgoing), this._publicList(soc.blocked)
+      this._publicList(soc.outgoing), this._publicList(soc.blocked, true)
     ]);
     friends.forEach((f, i) => { f.tally = soc.tally[soc.friends[i]] || { w: 0, l: 0, d: 0 }; });
     let challenges = [];
@@ -892,6 +1030,8 @@ export class AccountCore {
       level: Math.floor((p.xp || 0) / 500) + 1,
       games: p.games, correctTotal: p.correctTotal, bestScore: p.bestScore,
       createdAt: rec.createdAt, lastActive: rec.lastActive || rec.createdAt,
+      avatarVersion: (rec.avatar && rec.avatar.version) || 0,
+      avatarUrl: avatarUrl(rec.name, (rec.avatar && rec.avatar.version) || 0),
       reportedCount: (p.reported || []).length
     } };
   }
@@ -904,6 +1044,7 @@ export class AccountCore {
     if (!d.orders || typeof d.orders !== "object") d.orders = {};
     if (!Array.isArray(d.audit)) d.audit = [];
     if (!d.reportsByUser || typeof d.reportsByUser !== "object") d.reportsByUser = {};
+    if (!d.avatarReports || typeof d.avatarReports !== "object") d.avatarReports = {};
     if (!d.admin || typeof d.admin !== "object")
       d.admin = { sessions: [], fails: 0, lockUntil: 0, keyHash: null };
     if (!Array.isArray(d.admin.sessions)) d.admin.sessions = [];
@@ -923,7 +1064,9 @@ export class AccountCore {
       id: c.id, status: expired ? "expired" : c.status,
       createdAt: c.createdAt, expiresAt: c.expiresAt,
       fromMe: c.fromKey === myKey,
-      opponent: { name: opp.name },
+      opponent: { name: opp.name, character: opp.character || "taikpon",
+                  avatarVersion: opp.avatarVersion || 0,
+                  avatarUrl: avatarUrl(opp.name, opp.avatarVersion || 0) },
       myScore: me.score, myCorrect: me.correct, myPlayed: me.score != null,
       oppScore: (c.status === "settled" || me.score != null) ? opp.score : null,
       oppCorrect: (c.status === "settled" || me.score != null) ? opp.correct : null,
@@ -936,7 +1079,8 @@ export class AccountCore {
   async dirUpsert(body) {
     const d = await this._dirLoad();
     d.index[body.nameKey] = { nameKey: body.nameKey, name: body.name,
-      level: body.level, character: body.character, lastActive: body.lastActive };
+      level: body.level, character: body.character, lastActive: body.lastActive,
+      avatarVersion: num(body.avatarVersion, 9999999999999) };
     if (Array.isArray(body.reported))
       d.reportsByUser[body.nameKey] =
         [...new Set(body.reported.map(x => num(x, 100000)).filter(x => x > 0))].slice(0, 500);
@@ -985,8 +1129,12 @@ export class AccountCore {
       createdAt: now, expiresAt: now + 7 * 24 * 3600 * 1000, reward: 200,
       winnerKey: null, seenBy: [],
       players: {
-        [body.fromKey]: { name: body.fromName, score: null, correct: null, playedAt: null },
-        [body.toKey]: { name: body.toName, score: null, correct: null, playedAt: null }
+        [body.fromKey]: { name: body.fromName, character: (d.index[body.fromKey] || {}).character || "taikpon",
+          avatarVersion: (d.index[body.fromKey] || {}).avatarVersion || 0,
+          score: null, correct: null, playedAt: null },
+        [body.toKey]: { name: body.toName, character: (d.index[body.toKey] || {}).character || "taikpon",
+          avatarVersion: (d.index[body.toKey] || {}).avatarVersion || 0,
+          score: null, correct: null, playedAt: null }
       }
     };
     d.challenges[id] = c;
@@ -1006,8 +1154,13 @@ export class AccountCore {
     if (this.now() > c.expiresAt) return { status: 409, error: "challenge_expired" };
     if (c.players[body.nameKey].score != null) return { status: 409, error: "already_played" };
     const oppKey = Object.keys(c.players).find(k => k !== body.nameKey);
+    const oppEntry = d.index[oppKey] || {};
     return { status: 200, id: c.id, seed: c.seed, questionIds: c.questionIds,
-             opponent: { name: c.players[oppKey].name } };
+             opponent: { name: c.players[oppKey].name,
+               character: oppEntry.character || c.players[oppKey].character || "taikpon",
+               avatarVersion: oppEntry.avatarVersion || c.players[oppKey].avatarVersion || 0,
+               avatarUrl: avatarUrl(c.players[oppKey].name,
+                 oppEntry.avatarVersion || c.players[oppKey].avatarVersion || 0) } };
   }
   async dirChallengeSubmit(body) {
     const d = await this._dirLoad();
@@ -1116,7 +1269,66 @@ export class AccountCore {
     const inv = d.invites[body.code];
     if (!inv || inv.expiresAt < this.now())
       return { status: 404, error: "invite_expired" };
-    return { status: 200, hostName: inv.hostName };
+    const hostEntry = d.index[inv.hostKey] || {};
+    return { status: 200, hostName: inv.hostName,
+             hostCharacter: hostEntry.character || "taikpon",
+             hostAvatarVersion: hostEntry.avatarVersion || 0,
+             hostAvatarUrl: avatarUrl(inv.hostName, hostEntry.avatarVersion || 0) };
+  }
+
+  /* ---------- v28 avatar reports (directory DO) ---------- */
+  async dirAvatarReport(body) {
+    const d = await this._dirLoad();
+    const key = body.targetKey;
+    const cur = d.avatarReports[key];
+    const entry = (cur && cur.version === body.version) ? cur : {
+      targetKey: key, name: body.targetName, version: body.version,
+      count: 0, reporters: [], reasons: [], firstAt: this.now(), lastAt: this.now()
+    };
+    if (!entry.reporters.includes(body.reporterKey)) {
+      entry.reporters.push(body.reporterKey);
+      entry.count = entry.reporters.length;
+      if (body.reason) entry.reasons.push(
+        { by: body.reporterName, reason: body.reason, at: this.now() });
+      entry.reasons = entry.reasons.slice(-20);
+    }
+    entry.name = body.targetName;
+    entry.lastAt = this.now();
+    d.avatarReports[key] = entry;
+    await this._dirSave(d);
+    return { status: 200, ok: true, count: entry.count };
+  }
+  async dirAvatarClearReports(body) {
+    const d = await this._dirLoad();
+    if (d.avatarReports[body.nameKey]) {
+      delete d.avatarReports[body.nameKey];
+      await this._dirSave(d);
+    }
+    return { status: 200, ok: true };
+  }
+  async adminAvatarReports(body) {
+    const { d, err } = await this._adminGate(body); if (err) return err;
+    const reports = Object.values(d.avatarReports)
+      .sort((a, b) => b.count - a.count || b.lastAt - a.lastAt)
+      .slice(0, 100)
+      .map(r => ({ name: r.name, version: r.version, count: r.count,
+        avatarUrl: avatarUrl(r.name, r.version),
+        reporters: r.reporters.map(k => (d.index[k] || {}).name || k).slice(0, 10),
+        reasons: r.reasons || [], firstAt: r.firstAt, lastAt: r.lastAt }));
+    return { status: 200, reports };
+  }
+  async adminAvatarRemove(body) {
+    const { d, err } = await this._adminGate(body); if (err) return err;
+    const targetKey = nameKey(body && body.target);
+    if (!targetKey) return { status: 400, error: "bad_target" };
+    if (!this.callAccount) return { status: 501, error: "friends_not_deployed" };
+    const r = await this.callAccount(targetKey, "int-avatar-remove-admin", {});
+    if (!r || r.status !== 200) return r || { status: 502, error: "remove_failed" };
+    delete d.avatarReports[targetKey];
+    if (d.index[targetKey]) d.index[targetKey].avatarVersion = 0;
+    this._audit(d, "avatar-removed", { target: r.name || targetKey });
+    await this._dirSave(d);
+    return { status: 200, ok: true, hadAvatar: !!r.hadAvatar, name: r.name };
   }
 
   /* ---------- Step 4: orders (directory DO) ---------- */
@@ -1363,6 +1575,8 @@ export class AccountCore {
       approvedKyat: approved.reduce((a, o) => a + o.priceKyat, 0),
       approvedCoins: approved.reduce((a, o) => a + o.coins, 0),
       reportedQuestions: new Set([].concat(...Object.values(d.reportsByUser))).size,
+      avatars: Object.values(d.index).filter(e => e.avatarVersion).length,
+      avatarReports: Object.keys(d.avatarReports).length,
       challenges: Object.keys(d.challenges).length
     } };
   }
@@ -1379,6 +1593,11 @@ export class AccountCore {
       case "me": return this.me(body);
       case "sync": return this.sync(body);
       case "logout": return this.logout(body);
+      /* v28 profile photo */
+      case "avatar-set": return this.avatarSet(body);
+      case "avatar-remove": return this.avatarRemove(body);
+      case "avatar-report": return this.avatarReport(body);
+      case "avatar-get": return this.avatarGet(body);
       /* Step 2 public */
       case "friends-search": return this.friendsSearch(body);
       case "friends-state": return this.friendsState(body);
@@ -1411,6 +1630,8 @@ export class AccountCore {
       case "admin-reports": return this.adminReports(body);
       case "admin-stats": return this.adminStats(body);
       case "admin-audit": return this.adminAudit(body);
+      case "admin-avatar-reports": return this.adminAvatarReports(body);
+      case "admin-avatar-remove": return this.adminAvatarRemove(body);
       /* internal DO-to-DO only */
       case "int-check-block": return this.intCheckBlock(body);
       case "int-request-add": return this.intRequestAdd(body);
@@ -1421,6 +1642,7 @@ export class AccountCore {
       case "int-adjust-coins": return this.intAdjustCoins(body);
       case "int-admin-user": return this.intAdminUser(body);
       case "int-tally": return this.intTally(body);
+      case "int-avatar-remove-admin": return this.intAvatarRemoveAdmin(body);
       case "dir-upsert": return this.dirUpsert(body);
       case "dir-search": return this.dirSearch(body);
       case "dir-get": return this.dirGet(body);
@@ -1437,6 +1659,8 @@ export class AccountCore {
       case "dir-order-slip": return this.dirOrderSlip(body);
       case "dir-order-cancel": return this.dirOrderCancel(body);
       case "dir-orders-for": return this.dirOrdersFor(body);
+      case "dir-avatar-report": return this.dirAvatarReport(body);
+      case "dir-avatar-clear-reports": return this.dirAvatarClearReports(body);
       default: return { status: 404, error: "unknown_action" };
     }
   }

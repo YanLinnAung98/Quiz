@@ -138,12 +138,22 @@ export class RoomGame {
   _isActive(c) { return this.seats.includes(c.id) && this.alive.has(c.id) && ["lobby", "question", "reveal"].includes(this.phase); }
   watching() { return this._spectators().filter(c => c.connected).length; }
 
+  _avatarOf(msg) {
+    const a = msg && msg.avatar;
+    if (!a || typeof a !== "object") return null;
+    const name = String(a.name || "").replace(/\s+/g, " ").trim().slice(0, 24);
+    const v = Math.floor(Number(a.v) || 0);
+    if (!name || v <= 0 || /[<>"'`\\]/.test(name)) return null;
+    return { name, v };
+  }
   publicPlayers(revealChoices) {
     return this.seats.map((id, i) => {
       const c = this.clients.get(id);
       if (!c) return null;
       const p = {
         id: c.id, seat: i + 1, name: c.name, char: c.char, cosmetic: c.cosmetic || null,
+        avatarName: c.avatar ? c.avatar.name : null,
+        avatarVersion: c.avatar ? c.avatar.v : 0,
         ready: !!c.ready, bot: !!c.bot, alive: this.alive.has(c.id) || ["idle", "ready", "lobby"].includes(this.phase),
         connected: c.connected, eliminated: c.eliminatedRound || null
       };
@@ -215,6 +225,7 @@ export class RoomGame {
         if (msg.name && String(msg.name).trim()) old.name = String(msg.name).trim().slice(0, 24);
         if (BOT_CHARS.includes(msg.char)) old.char = msg.char;
         if (msg.cosmetic && /^p\df\db\d$/.test(String(msg.cosmetic))) old.cosmetic = String(msg.cosmetic);
+        if ("avatar" in msg) old.avatar = this._avatarOf(msg);
         // ရည်ရွယ်ချက် ပြောင်းလာရင် (play<->watch) ပွဲမစသေးခင် လိုက်ပြောင်းပေးသည်
         if (msg.spectate && (old.role === "player" || old.role === "queue")
             && ["idle", "ready"].includes(this.phase)) {
@@ -250,6 +261,7 @@ export class RoomGame {
       name: String(msg.name || "").trim().slice(0, 24) || "ဧည့်သည်",
       char: BOT_CHARS.includes(msg.char) ? msg.char : "taikpon",
       cosmetic: msg.cosmetic && /^p\df\db\d$/.test(String(msg.cosmetic)) ? String(msg.cosmetic) : null,
+      avatar: this._avatarOf(msg),
       token: msg.token || ("t" + (++seq) + "-" + Math.floor(this.random() * 1e9)),
       role: "spectator", ready: false, lastChatAt: 0, eliminatedRound: null
     };
@@ -836,7 +848,9 @@ export class RoomGame {
     const clean = cleanChat(text);
     if (!clean) return false;
     c.lastChatAt = t;
-    const msg = { type: "chat", from: c.name, char: c.char, text: clean, ts: t };
+    const msg = { type: "chat", from: c.name, char: c.char, text: clean, ts: t,
+      avatarName: c.avatar ? c.avatar.name : null,
+      avatarVersion: c.avatar ? c.avatar.v : 0 };
     this.chatLog.push(msg);
     if (this.chatLog.length > CFG.chatKeep) this.chatLog.shift();
     for (const other of this._all()) {

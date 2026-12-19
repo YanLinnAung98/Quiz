@@ -196,5 +196,5 @@ test("unauthenticated friends actions rejected; public profile only name/level/c
   assert.equal(bad.error, "bad_token");
   const found = await w.api("Aung Aung", "friends-search", { token: a.token, query: "Aung Khant" });
   assert.deepEqual(Object.keys(found.results[0]).sort(),
-    ["character", "lastActive", "level", "name", "status"]);
+    ["avatarUrl", "avatarVersion", "character", "lastActive", "level", "name", "status"]);
 });

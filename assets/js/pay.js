@@ -328,7 +328,8 @@
       return;
     }
     const tabs = [["orders", "Order များ"], ["users", "ကစားသူများ"],
-      ["reports", "မေးခွန်း report"], ["stats", "စာရင်းအင်း"], ["audit", "Audit log"],
+      ["reports", "မေးခွန်း report"], ["photos", "ပုံ report"],
+      ["stats", "စာရင်းအင်း"], ["audit", "Audit log"],
       ["key", "Key ပြောင်း"]];
     body.innerHTML =
       '<div class="chips adm-tabs">' + tabs.map(([id, label]) =>
@@ -347,7 +348,8 @@
       renderAdmin();
     };
     ({ orders: renderAdmOrders, users: renderAdmUsers, reports: renderAdmReports,
-       stats: renderAdmStats, audit: renderAdmAudit, key: renderAdmKey }[adminTab] ||
+       photos: renderAdmPhotos, stats: renderAdmStats, audit: renderAdmAudit,
+       key: renderAdmKey }[adminTab] ||
       renderAdmOrders)();
   }
   async function renderAdmOrders() {
@@ -456,6 +458,36 @@
       "</span></span></div>").join("")
       : '<p class="sub">Report မရှိသေးပါ</p>';
   }
+  async function renderAdmPhotos() {
+    const host = $("#admTabBody"); if (!host) return;
+    let d;
+    try { d = await adminApi("admin-avatar-reports", {}); }
+    catch (e) { host.innerHTML = '<p class="sub">ချိတ်ဆက်မှု မအောင်မြင်ပါ</p>'; return; }
+    if (!d.ok) { host.innerHTML = '<p class="sub">' + esc(errText(d)) + "</p>"; return; }
+    const base = SQ_ACCOUNT.apiBase();
+    host.innerHTML = d.reports.length ? d.reports.map(r =>
+      '<div class="row pay-order adm-photo-row">' +
+      '<img class="adm-photo" src="' + base + esc(r.avatarUrl || "") + '" alt="">' +
+      '<span style="flex:1;min-width:0"><b>' + esc(r.name) + " · report " +
+      mmNum(r.count) + " ခု</b><span>Report လုပ်သူများ: " +
+      esc((r.reporters || []).join(", ")) +
+      ((r.reasons || []).length ? "<br>" + r.reasons.map(x =>
+        esc(x.by) + ": " + esc(x.reason)).join("<br>") : "") +
+      "</span></span>" +
+      '<button class="buybtn" data-adm-remove-photo="' + esc(r.name) +
+      '">ပုံ ဖျက်မယ်</button></div>').join("")
+      : '<p class="sub">Profile ပုံ report မရှိသေးပါ</p>';
+    $$("#admTabBody [data-adm-remove-photo]").forEach(b => b.onclick = async () => {
+      if (!confirm(b.dataset.admRemovePhoto + " ရဲ့ profile ပုံကို ဖျက်မလား?")) return;
+      try {
+        const r = await adminApi("admin-avatar-remove",
+          { target: b.dataset.admRemovePhoto });
+        if (!r.ok) { toast(errText(r)); return; }
+        toast("ပုံ ဖျက်ပြီးပါပြီ");
+        renderAdmPhotos();
+      } catch (e) { toast("ချိတ်ဆက်မှု မအောင်မြင်ပါ"); }
+    });
+  }
   async function renderAdmStats() {
     const host = $("#admTabBody"); if (!host) return;
     let d;
@@ -474,6 +506,8 @@
       row("ဝင်ငွေ (အတည်ပြုပြီး)", mmNum(s.approvedKyat) + " ကျပ်") +
       row("ပေးပြီး coin", "◉ " + mmNum(s.approvedCoins)) +
       row("Report ရှိတဲ့ မေးခွန်း", mmNum(s.reportedQuestions)) +
+      row("Profile ပုံ တင်ထားသူ", mmNum(s.avatars || 0)) +
+      row("ပုံ report", mmNum(s.avatarReports || 0)) +
       row("Challenge စုစုပေါင်း", mmNum(s.challenges));
   }
   async function renderAdmAudit() {

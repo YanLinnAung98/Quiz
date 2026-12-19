@@ -123,7 +123,7 @@
       <div class="fx-topbar">
         <button class="fx-exit" id="fxExit" type="button" aria-label="Live show က ထွက်မယ်">✕<span>ထွက်မယ်</span></button>
         <span class="fx-live">LIVE</span><span class="fx-title">ရှင်သန်ဉာဏ်စမ်း</span>
-        <span class="fx-ver">v27</span>
+        <span class="fx-ver">v28</span>
         <span class="fx-specchip" id="fxSpecChip" style="display:none">ကြည့်ရှုနေသည်</span>
         <span class="fx-pill" id="fxWatching"></span>
         <button class="fx-pill fx-btn" id="fxMute" type="button">အသံ</button>
@@ -306,7 +306,11 @@
     const el = document.createElement("div");
     el.className = "fx-comment";
     const avatar = helpers.avatarImg ? helpers.avatarImg(m.char) : null;
-    el.innerHTML = (avatar
+    const photoUrl = (window.SQ_AVATAR && m.avatarVersion)
+      ? SQ_AVATAR.urlFor(m.avatarName || m.from, m.avatarVersion) : null;
+    el.innerHTML = (photoUrl
+      ? `<img class="fx-cavatar fx-cphoto" src="${photoUrl}" alt="" onerror="this.onerror=null;this.src='${avatar || ""}'">`
+      : avatar
       ? `<img class="fx-cavatar" src="${avatar}" alt="">`
       : `<span class="fx-cavatar fx-cdot">${esc(String(m.from || "?").slice(0, 1))}</span>`) +
       `<span class="fx-cbody"><b>${esc(m.from)}</b> ${esc(m.text)}</span>`;
@@ -380,7 +384,14 @@
       o.seq = "";
     }
     const plate = o.el.querySelector(".fx-plate");
-    const label = `${esc(p.name)}${p.bot ? '<i class="bot-tag">BOT</i>' : ""}`;
+    let platePhoto = "";
+    if (window.SQ_AVATAR && !p.bot) {
+      if (p.avatarVersion) platePhoto = SQ_AVATAR.thumbHtml(
+        { name: p.avatarName || p.name, version: p.avatarVersion, char: p.char, cls: "sq-photo-xs" });
+      else if (helpers.isMe && helpers.isMe(p) && SQ_AVATAR.hasPhoto())
+        platePhoto = SQ_AVATAR.thumbHtml({ me: true, char: p.char, cls: "sq-photo-xs" });
+    }
+    const label = `${platePhoto}${esc(p.name)}${p.bot ? '<i class="bot-tag">BOT</i>' : ""}`;
     if (plate.innerHTML !== label) plate.innerHTML = label;
     return o;
   }
@@ -415,7 +426,7 @@
       cd.classList.toggle("urgent", show && sec <= 3);
     }
     const key = V.phase + "|" + V.myId + "|" +
-      V.players.map(p => [p.id, p.char, p.name, p.bot ? 1 : 0, p.ready ? 1 : 0].join(":")).join(",");
+      V.players.map(p => [p.id, p.char, p.name, p.bot ? 1 : 0, p.ready ? 1 : 0, p.avatarVersion || 0].join(":")).join(",");
     if (key === lastLobbyKey) return;
     lastLobbyKey = key;
     let html = "";
@@ -427,9 +438,15 @@
         continue;
       }
       const ready = p.ready || V.phase === "lobby";
+      const hasPhoto = window.SQ_AVATAR && !p.bot &&
+        (p.avatarVersion || (p.id === V.myId && SQ_AVATAR.hasPhoto()));
+      const photoHtml = hasPhoto ? SQ_AVATAR.badgeHtml(
+        { me: p.id === V.myId, name: p.avatarName || p.name,
+          version: p.avatarVersion || 0, char: p.char, cls: "sq-photo-fill" }) : "";
       html += `<div class="fx-card${p.id === V.myId ? " me" : ""}" style="animation-delay:${i * 70}ms">
         <div class="no">${mm(i + 1)}</div>
-        <div class="ph"><img src="${helpers.charImg(p.char)}" alt=""></div>
+        <div class="ph">${hasPhoto ? `<span class="fx-card-photo">${photoHtml}</span>`
+          : `<img src="${helpers.charImg(p.char)}" alt="">`}</div>
         <div class="nm">${esc(p.name)}</div>
         <div class="st ${ready ? "ok" : ""}">${ready ? "✓ အသင့်" : "စောင့်နေသည်"}${p.bot ? " · BOT" : ""}</div></div>`;
     }

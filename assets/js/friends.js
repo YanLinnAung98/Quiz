@@ -67,10 +67,21 @@
     return c ? c.img : "";
   }
   function personRow(p, sub, buttons) {
-    return `<div class="row fr-row"><img class="fr-ava" src="${charImg(p.character)}" alt="">
+    const photo = window.SQ_AVATAR
+      ? SQ_AVATAR.thumbHtml({ name: p.name, version: p.avatarVersion,
+          char: p.character, cls: "sq-photo-md", hide: !!p.avatarHidden })
+      : `<img class="fr-ava" src="${charImg(p.character)}" alt="">`;
+    const report = (p.avatarVersion && !p.avatarHidden)
+      ? `<button class="fx-del" data-fr-report-photo="${esc(p.name)}" aria-label="ပုံ report လုပ်မယ်" title="ပုံ report">⚑</button>` : "";
+    return `<div class="row fr-row">${photo}
       <span style="flex:1;min-width:0"><b>${esc(p.name)}</b>
       <span>အဆင့် ${mm(p.level || 1)} · ${ago(p.lastActive)}${sub ? " · " + sub : ""}</span></span>
-      <span class="fr-btns">${buttons || ""}</span></div>`;
+      <span class="fr-btns">${buttons || ""}${report}</span></div>`;
+  }
+  function bindReportPhoto(root) {
+    $$("[data-fr-report-photo]", root || box).forEach(b => b.onclick = () => {
+      if (window.SQ_AVATAR) SQ_AVATAR.reportAvatar(b.dataset.frReportPhoto);
+    });
   }
 
   /* ---------- UI တည်ဆောက်ခြင်း (friends screen ထိပ်ဆုံး) ---------- */
@@ -133,7 +144,10 @@
       sub = c.status === "expired" ? "သက်တမ်းကုန်"
           : c.status === "declined" ? "ငြင်းပယ်ခံရသည်" : "ဖျက်သိမ်းထားသည်";
     }
-    return `<div class="row"><span style="flex:1;min-width:0"><b>${opp} နှင့် စိန်ခေါ်မှု</b>
+    const oppPhoto = window.SQ_AVATAR
+      ? SQ_AVATAR.thumbHtml({ name: c.opponent.name, version: c.opponent.avatarVersion,
+          char: c.opponent.character, cls: "sq-photo-md" }) : "";
+    return `<div class="row">${oppPhoto}<span style="flex:1;min-width:0"><b>${opp} နှင့် စိန်ခေါ်မှု</b>
       <span>${sub}</span></span><span class="fr-btns">${btns}</span></div>`;
   }
 
@@ -146,7 +160,7 @@
     const blocked = s ? s.blocked : [];
     const challenges = s ? s.challenges : [];
     box.innerHTML = `
-      <p class="sub" style="margin-top:0">အမည်ဖြင့် ရှာပြီး သူငယ်ချင်းထည့်ပါ။ စာရင်းကို server မှာ သိမ်းထားလို့ ဖုန်းပြောင်းလည်း ဆက်ရှိမည်။ အခြားသူများ မြင်ရတာက အမည် · အဆင့် · character သာ ဖြစ်ပါတယ်။</p>
+      <p class="sub" style="margin-top:0">အမည်ဖြင့် ရှာပြီး သူငယ်ချင်းထည့်ပါ။ စာရင်းကို server မှာ သိမ်းထားလို့ ဖုန်းပြောင်းလည်း ဆက်ရှိမည်။ အခြားသူများ မြင်ရတာက အမည် · အဆင့် · character · profile ပုံ (တင်ထားရင်) ဖြစ်ပါတယ်။</p>
       <div class="sec">သူငယ်ချင်း ရှာမယ်</div>
       <div class="fx-form"><div class="fx-form2">
         <input id="frSearchInput" placeholder="အကောင့်အမည် ရိုက်ရှာပါ" maxlength="24">
@@ -205,6 +219,7 @@
     if (searchInput) searchInput.addEventListener("keydown", e => {
       if (e.key === "Enter") doSearch();
     });
+    bindReportPhoto(box);
     $$("[data-fr-accept]", box).forEach(b => b.onclick = () =>
       act("friend-respond", { from: b.dataset.frAccept, accept: true },
           b.dataset.frAccept + " နှင့် သူငယ်ချင်း ဖြစ်ပါပြီ"));
@@ -256,6 +271,7 @@
         : r.status === "blocked" ? `<button class="buybtn" data-fr-unblock="${esc(r.name)}">Unblock</button>`
         : `<button class="buybtn" data-fr-request="${esc(r.name)}">သူငယ်ချင်း တောင်းမယ်</button>`;
       host.innerHTML = d.results.map(r => personRow(r, "", btnFor(r))).join("");
+      bindReportPhoto(host);
       $$("[data-fr-request]", host).forEach(b => b.onclick = () =>
         act("friend-request", { target: b.dataset.frRequest },
             b.dataset.frRequest + " ဆီ တောင်းဆိုမှု ပို့ပြီးပါပြီ"));

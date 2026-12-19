@@ -18,7 +18,7 @@
     if (DATA || dataLoading) return;
     dataLoading = true;
     const sc = document.createElement("script");
-    sc.src = "assets/js/motion.js?v=27";
+    sc.src = "assets/js/motion.js?v=28";
     sc.onload = () => {
       DATA = window.SQ_MOTION || {};
       pendingMounts.splice(0).forEach(m => {
@@ -138,6 +138,7 @@
   function mount(imgEl, charId, seq, opts) {
     opts = opts || {};
     if (!imgEl) return null;
+    if (imgEl.classList && imgEl.classList.contains("sq-head-photo")) return null; /* v28 user photo wins */
     if (!DATA) { ensureData(); pendingMounts.push({ el: imgEl, charId, seq, opts }); return { pending: true }; }
     if (!DATA[charId]) return null;
     const existing = findHandle(imgEl);

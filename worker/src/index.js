@@ -99,7 +99,7 @@ export class AccountStore {
 
 const CORS = {
   "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Methods": "POST, OPTIONS",
+  "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
   "Access-Control-Allow-Headers": "Content-Type"
 };
 function withCors(resp) {
@@ -115,7 +115,7 @@ export default {
       return Response.json({ ok: true, game: "shwequiz-live", room: "main",
         account: !!env.ACCOUNT_STORE, friends: !!env.ACCOUNT_STORE,
         payment: !!env.ACCOUNT_STORE, adminEnv: !!env.ADMIN_KEY_HASH,
-        privateRooms: true, duel: true });
+        privateRooms: true, duel: true, avatar: !!env.ACCOUNT_STORE });
     }
     if (url.pathname.startsWith("/account/")) {
       if (request.method === "OPTIONS")
@@ -131,7 +131,8 @@ export default {
         "friend-remove", "friend-block", "friend-unblock", "notifications",
         "challenge-create", "challenge-play", "challenge-submit", "challenge-decline",
         "live-invite-create", "live-invite-redeem",
-        "order-create", "order-submit-slip", "order-cancel", "orders-mine"];
+        "order-create", "order-submit-slip", "order-cancel", "orders-mine",
+        "avatar-set", "avatar-remove", "avatar-report"];
       if (!PUBLIC_ACTIONS.includes(action))
         return withCors(Response.json({ ok: false, error: "unknown_action" }, { status: 404 }));
       let body = {};
@@ -140,6 +141,49 @@ export default {
         return withCors(Response.json({ ok: false, error: "bad_name" }, { status: 400 }));
       const id = env.ACCOUNT_STORE.idFromName("acct:" + nameKey(body.name));
       return withCors(await env.ACCOUNT_STORE.get(id).fetch(request));
+    }
+    if (url.pathname.startsWith("/avatar/")) {
+      /* v28 profile photo: GET /avatar/<name>?v=<version> — versioned URL is
+         immutable-cacheable; stale version redirects to the current one. */
+      if (request.method === "OPTIONS")
+        return new Response(null, { status: 204, headers: CORS });
+      if (request.method !== "GET" && request.method !== "HEAD")
+        return withCors(Response.json({ ok: false, error: "method" }, { status: 405 }));
+      if (!env.ACCOUNT_STORE)
+        return withCors(Response.json({ ok: false, error: "account_not_deployed" }, { status: 501 }));
+      let name = "";
+      try { name = decodeURIComponent(url.pathname.slice("/avatar/".length)); } catch (e) {}
+      if (!validName(name))
+        return withCors(Response.json({ ok: false, error: "bad_name" }, { status: 400 }));
+      const id = env.ACCOUNT_STORE.idFromName("acct:" + nameKey(name));
+      const resp = await env.ACCOUNT_STORE.get(id).fetch(new Request(
+        "https://internal/internal/avatar-get", {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ name })
+        }));
+      let data = {};
+      try { data = await resp.json(); } catch (e) { /* ignore */ }
+      if (resp.status !== 200 || !data.jpegBase64)
+        return withCors(Response.json({ ok: false, error: "avatar_not_found" },
+          { status: 404, headers: { "Cache-Control": "no-store" } }));
+      const wantV = url.searchParams.get("v");
+      if (wantV && Number(wantV) !== data.version) {
+        return new Response(null, { status: 302, headers: {
+          ...CORS, Location: "/avatar/" + encodeURIComponent(name) + "?v=" + data.version,
+          "Cache-Control": "no-store" } });
+      }
+      const bin = atob(data.jpegBase64);
+      const bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      return new Response(request.method === "HEAD" ? null : bytes, {
+        status: 200,
+        headers: { ...CORS, "Content-Type": "image/jpeg",
+          "Content-Length": String(bytes.length),
+          "Cache-Control": wantV
+            ? "public, max-age=31536000, immutable"
+            : "public, max-age=300",
+          ETag: '"avatar-' + data.version + '"' }
+      });
     }
     if (url.pathname.startsWith("/admin/")) {
       if (request.method === "OPTIONS")
@@ -152,7 +196,7 @@ export default {
       const ADMIN_ACTIONS = ["admin-login", "admin-logout", "admin-change-key",
         "admin-orders", "admin-order-approve", "admin-order-reject",
         "admin-user-search", "admin-coin-adjust", "admin-reports",
-        "admin-stats", "admin-audit"];
+        "admin-stats", "admin-audit", "admin-avatar-reports", "admin-avatar-remove"];
       if (!ADMIN_ACTIONS.includes(action))
         return withCors(Response.json({ ok: false, error: "unknown_action" }, { status: 404 }));
       /* admin action အားလုံး directory DO ထဲမှာ လုပ်သည် (key/session စစ်ဆေးမှု အပါအဝင်) */

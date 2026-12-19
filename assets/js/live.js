@@ -43,7 +43,7 @@
     if (window.SQ_STAGE) { applyStageBg(); return; }
     if (stageLoading) return; stageLoading = true;
     const sc = document.createElement("script");
-    sc.src = "assets/js/stage.js?v=27";
+    sc.src = "assets/js/stage.js?v=28";
     sc.onload = () => { applyStageBg(); if (V.active) render(); };
     document.head.appendChild(sc);
   }
@@ -628,7 +628,7 @@
   }
   function worldHelpers() {
     return {
-      charImg, mm, mmNum, iAmAlive,
+      charImg, mm, mmNum, iAmAlive, isMe: p => !!p && p.id === V.myId,
       qCat: q => { const c = (window.SQ_CATEGORIES || []).find(x => x.id === q.category);
         return (c ? c.label : q.category || "") + " · " + ((window.SQ_DIFFICULTY || {})[q.difficulty] || ""); },
       statusHtml: () => $("#lvStatus") ? $("#lvStatus").innerHTML : "",
