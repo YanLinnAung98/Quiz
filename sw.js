@@ -3,15 +3,15 @@
    GitHub Pages serves index.html/sw.js with max-age=600, so the page registers
    this worker with updateViaCache:"none" and checks for updates on load and
    whenever the tab becomes visible again (see assets/js/app.js). */
-const CACHE = "shwequiz-v32";
+const CACHE = "shwequiz-v33";
 const SHELL = ["./", "index.html",
-  "assets/css/app.css?v=32", "data/questions.js?v=32",
-  "assets/js/images.js?v=32",
-  "assets/js/motion-player.js?v=32", "assets/js/preview.js?v=32",
-  "assets/js/config.js?v=32", "assets/js/bgm.js?v=32",
-  "assets/js/app.js?v=32", "assets/js/account.js?v=32", "assets/js/friends.js?v=32", "assets/js/pay.js?v=32", "assets/js/avatar.js?v=32", "assets/js/pay-config.js?v=32", "assets/js/stage-world.js?v=32",
-  "assets/js/live.js?v=32",
-  "manifest.webmanifest?v=32"];
+  "assets/css/app.css?v=33", "data/questions.js?v=33",
+  "assets/js/images.js?v=33",
+  "assets/js/motion-player.js?v=33", "assets/js/preview.js?v=33",
+  "assets/js/config.js?v=33", "assets/js/bgm.js?v=33",
+  "assets/js/app.js?v=33", "assets/js/account.js?v=33", "assets/js/friends.js?v=33", "assets/js/pay.js?v=33", "assets/js/avatar.js?v=33", "assets/js/pay-config.js?v=33", "assets/js/stage-world.js?v=33",
+  "assets/js/live.js?v=33",
+  "manifest.webmanifest?v=33"];
 self.addEventListener("install", e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));
 });

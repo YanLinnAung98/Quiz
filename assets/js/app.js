@@ -25,7 +25,7 @@ const KEYS = ["က", "ခ", "ဂ", "ဃ"];
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ message: String(message || "").slice(0, 220),
           source: String(source || "").split("/").pop().slice(0, 80),
-          line: line || 0, version: "v32", ua }) }).catch(() => {});
+          line: line || 0, version: "v33", ua }) }).catch(() => {});
     } catch (e) { /* never break the game for telemetry */ }
   }
   window.addEventListener("error", e =>
@@ -1077,40 +1077,46 @@ window.SQ = { get state() { return S; }, go, startSolo, answer, save, toast, bee
     save(); renderFriends();
   };
 
-  /* ---------- Daily Tournament screen (v30: REAL server tournament) ----------
-     Same clean v28/v29 layout (one hero, your-rank card, top-3 podium
-     with photos, clean rows, weekly collapsed below) — but every row
-     now comes from the server. No sample players anywhere here.
+  /* ---------- Daily Tournament screen (v33: podium-first, no banner) ----------
+     Yan 2026-12-19: no play banner/hero. Top of screen = Top 3 podium,
+     below it the ranked list from #4 in order. Daily/weekly/season are
+     tabs, each with its own podium + list. Play is one compact pill
+     under the podium. Every row is real server data, no samples.
      Guests can view the boards; ranked play needs an account.
-     Prize: correct x ◉20, credited server-side on completion.
-     There is no instant rank bonus (rank is final only at day end),
-     so the hero honestly says ဆု ◉ ၂၀၀ အထိ. */
+     Prize: correct x ◉20 (◉ ၂၀၀ အထိ), credited server-side. */
   const tourScr = $("#s-tour");
   tourScr.innerHTML = `
     <h1 class="pg">ပြိုင်ပွဲ</h1>
     <p class="sub tour-date" id="fxTourDate"></p>
-    <div class="tour-hero">
-      <div class="tour-hero-top">
-        <span class="tour-trophy" aria-hidden="true"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#ffd982" stroke-width="2"><path d="M7 4h10v5a5 5 0 0 1-10 0V4zM7 5H4a3 3 0 0 0 3 4M17 5h3a3 3 0 0 1-3 4M12 14v3M8.5 21h7"/></svg></span>
-        <div class="tour-hero-meta">
-          <b>ယနေ့ ပြိုင်ပွဲ</b>
-          <span>မေးခွန်း ၁၀ ခု · တစ်ကြိမ်သာ · လူတိုင်း မေးခွန်းအတူတူ</span>
-        </div>
-        <span class="tour-prize">ဆု ◉ ၂၀၀ အထိ</span>
-      </div>
-      <div class="tour-hero-state" id="fxTourState">အဆင့်ဇယား ဖွင့်နေပါတယ်…</div>
-      <button class="bigbtn gold tour-play" id="fxTourBtn" disabled>ဖွင့်နေပါတယ်…</button>
-      <div class="tour-hero-foot">
-        <span id="fxTourLeft"></span>
-        <span>အဖြေမှန် ၁ ခုလျှင် ◉ ၂၀ · ပြီးတာနဲ့ ဆုဝင်ပါမယ်</span>
-      </div>
+    <div class="chips tour-tabs" id="fxTourTabs" role="tablist">
+      <button class="sel" data-ttab="daily" role="tab">ယနေ့</button>
+      <button data-ttab="weekly" role="tab">အပတ်စဉ်</button>
+      <button data-ttab="season" role="tab">ရာသီ</button>
     </div>
-    <div id="fxTourMe"></div>
-    <div class="sec tour-sec">ယနေ့ အဆင့်ဇယား</div>
-    <div id="fxTourPodium"></div>
-    <div id="fxTourBoard"></div>
-    <p class="tour-note" id="fxTourNote"></p>
-    <div id="fxTourWeeklySlot"></div>`;
+    <div id="fxTourDaily">
+      <div id="fxTourPodium"></div>
+      <div class="tour-playrow">
+        <button class="tour-playpill" id="fxTourBtn" disabled>ဖွင့်နေပါတယ်…</button>
+        <span class="tour-playinfo" id="fxTourInfo"></span>
+      </div>
+      <p class="tour-state" id="fxTourState">အဆင့်ဇယား ဖွင့်နေပါတယ်…</p>
+      <div id="fxTourMe"></div>
+      <div class="sec tour-sec" id="fxTourListSec">အဆင့်လိုက် စာရင်း</div>
+      <div id="fxTourBoard"></div>
+      <p class="tour-note" id="fxTourNote"></p>
+    </div>
+    <div id="fxTourWeeklySlot" hidden></div>
+    <div id="fxTourSeasonSlot" hidden></div>`;
+  /* daily / weekly / season tabs — one board at a time, tidy */
+  $$("#fxTourTabs [data-ttab]").forEach(b => b.onclick = () => {
+    $$("#fxTourTabs [data-ttab]").forEach(x =>
+      x.classList.toggle("sel", x === b));
+    const tab = b.dataset.ttab;
+    $("#fxTourDaily").hidden = tab !== "daily";
+    $("#fxTourWeeklySlot").hidden = tab !== "weekly";
+    $("#fxTourSeasonSlot").hidden = tab !== "season";
+    if (window.SQ && SQ.v18 && SQ.v18.render) SQ.v18.render();
+  });
 
   const tourServer = { status: "idle", data: null, error: "",
                        fetchedAt: 0, fetching: false };
@@ -1155,6 +1161,36 @@ window.SQ = { get state() { return S; }, go, startSolo, answer, save, toast, bee
       ? { me: true, name: r.name, version: r.avatarVersion, char: r.character || S.character, cls }
       : { name: r.name, version: r.avatarVersion, char: r.character, cls });
   }
+  /* shared podium + ranked-list builders (daily/weekly/season) */
+  function tourPodiumHtml(rows, subFn) {
+    if (!rows.length) return "";
+    const order = rows.length === 1 ? [0]
+      : rows.length === 2 ? [1, 0] : [1, 0, 2];
+    return `<div class="tour-podium count-${Math.min(rows.length, 3)}">` +
+      order.map(i => {
+        const r = rows[i];
+        return `<div class="tour-pod pod-${i + 1}${r.me ? " me" : ""}">
+          ${i === 0 ? `<span class="tour-crown" aria-hidden="true"><svg width="26" height="18" viewBox="0 0 24 16" fill="#ffd982"><path d="M2 14L0 4l6 4 6-7 6 7 6-4-2 10z"/></svg></span>` : ""}
+          ${tourThumb(r, "sq-photo-pod")}
+          <b class="tour-pod-name">${esc(r.name)}${r.me ? " (ကျွန်တော်)" : ""}</b>
+          <span class="tour-pod-score">${mmNum(r.score)} မှတ်</span>
+          <span class="tour-pod-sub">${subFn(r)}</span>
+          <span class="tour-pod-step">${mm(i + 1)}</span>
+        </div>`;
+      }).join("") + `</div>`;
+  }
+  function tourListHtml(rows, me, subFn) {
+    const rowHtml = r => `
+      <div class="row lb-row${r.me ? " me" : ""}">
+        <b class="lb-rank">${mm(r.rank)}</b>${tourThumb(r, "sq-photo-md")}
+        <span class="lb-name"><b>${esc(r.name)}${r.me ? " (ကျွန်တော်)" : ""}</b><span>${subFn(r)}</span></span>
+        <span class="sc">${mmNum(r.score)}</span></div>`;
+    let html = rows.slice(3).map(rowHtml).join("");
+    if (me && me.rank > rows.length) html += rowHtml(me);
+    return html;
+  }
+  window.__sqTourPodium = tourPodiumHtml; /* weekly/season panes reuse */
+  window.__sqTourList = tourListHtml;
   function tourStale(ms) {
     return !tourServer.fetching &&
       (tourServer.status === "idle" || Date.now() - tourServer.fetchedAt > ms);
@@ -1210,7 +1246,7 @@ window.SQ = { get state() { return S; }, go, startSolo, answer, save, toast, bee
     const rows = daily ? daily.rows : [];
     $("#fxTourDate").textContent = "ယနေ့ · " + (data ? data.date : yangonToday()) +
       (daily ? " · ကစားပြီးသူ " + mmNum(daily.participants) + " ယောက်" : "");
-    $("#fxTourLeft").textContent = tourTimeLeft();
+    $("#fxTourInfo").textContent = "ဆု ◉ ၂၀၀ အထိ · " + tourTimeLeft();
     const stateEl = $("#fxTourState"), btn = $("#fxTourBtn");
     if (!data && tourServer.status === "error") {
       stateEl.textContent = "Server နဲ့ ချိတ်မရပါ — internet စစ်ပြီး ထပ်ကြိုးစားပါ။ အဆင့်ဇယားအတု မပြထားပါ။";
@@ -1224,14 +1260,14 @@ window.SQ = { get state() { return S; }, go, startSolo, answer, save, toast, bee
       stateEl.innerHTML = data.sessionExpired
         ? "အကောင့် session ကုန်သွားပါပြီ — ပြန်ဝင်ပြီးမှ ကစားနိုင်ပါမယ်။ အဆင့်ဇယားကိုတော့ ကြည့်နိုင်ပါတယ်။"
         : "အဆင့်ဇယားကို ကြည့်နိုင်ပါတယ်။ ကစားပြီး အဆင့်ဝင်ဖို့နဲ့ ဆုရဖို့ <b>အကောင့် လိုပါတယ်</b>။";
-      btn.disabled = false; btn.textContent = "အကောင့်ဖြင့် ဝင်ပြီး ကစားမယ်";
+      btn.disabled = false; btn.textContent = "အကောင့်ဝင်ပြီး ကစားမယ်";
       btn.onclick = () => { toast("ပြိုင်ပွဲ ကစားဖို့ အကောင့် ဝင်ပါ (သို့) အသစ်ဖွင့်ပါ"); go("login"); };
     } else if (att.status === "done") {
       stateEl.innerHTML = "ယနေ့ ကစားပြီးပါပြီ · <b>" + mmNum(att.score) + " မှတ်</b> · အဖြေမှန် " +
         mm(att.correct) + "/၁၀ · ဆု ◉ " + mmNum(att.prize) +
         (att.prizeCredited ? " ရပြီးပါပြီ" : " ဝင်ရန် စောင့်နေပါတယ်") +
         (daily.me ? " · လက်ရှိ အဆင့် " + mm(daily.me.rank) + " / " + mmNum(daily.participants) : "");
-      btn.disabled = true; btn.textContent = "ယနေ့ ကစားပြီးပါပြီ — မနက်ဖြန် ပြန်လာပါ";
+      btn.disabled = true; btn.textContent = "ယနေ့ ကစားပြီး ✓";
       btn.onclick = null;
     } else if (att.status === "in_progress") {
       stateEl.innerHTML = "ယနေ့ ပြိုင်ပွဲ စထားပြီးပါပြီ · မေးခွန်း <b>" + mm(att.idx) +
@@ -1240,72 +1276,56 @@ window.SQ = { get state() { return S; }, go, startSolo, answer, save, toast, bee
       btn.onclick = startTourPlay;
     } else {
       stateEl.textContent = "လူတိုင်း ဒီနေ့အတွက် မေးခွန်းအတူတူ ရပါမယ်။ တစ်ကြိမ်သာ ကစားခွင့်ရှိပြီး အဖြေကို server က စစ်ပေးပါမယ်။";
-      btn.disabled = false; btn.textContent = "ယနေ့ ပြိုင်ပွဲ ကစားမယ်";
+      btn.disabled = false; btn.textContent = "ကစားမယ်";
       btn.onclick = startTourPlay;
     }
-    /* your rank card */
+    /* compact own-rank strip — only when my row is not already
+       visible in the ranked list below (top 3, beyond list, or
+       not played yet). Never a banner. */
     const myRank = daily && daily.me ? daily.me.rank : null;
-    $("#fxTourMe").innerHTML = `
+    const meInList = myRank && myRank > 3 && myRank <= rows.length;
+    $("#fxTourMe").innerHTML = meInList ? "" : `
       <div class="tour-me">
-        ${window.SQ_AVATAR ? SQ_AVATAR.badgeHtml({ me: true, char: S.character, cls: "sq-photo-lg" }) : ""}
+        ${window.SQ_AVATAR ? SQ_AVATAR.badgeHtml({ me: true, char: S.character, cls: "sq-photo-md" }) : ""}
         <div class="tour-me-meta">
           <b>${esc(S.name)}</b>
           <span>${guest ? "ဧည့်သည် — အကောင့်ဝင်မှ အဆင့်ဝင်ပါမယ်"
             : att && att.status === "done"
-              ? "ယနေ့ အဆင့် " + mm(myRank || "—") + " · " + mmNum(att.score) + " မှတ် · အဖြေမှန် " + mm(att.correct) + "/၁၀"
+              ? mmNum(att.score) + " မှတ် · အဖြေမှန် " + mm(att.correct) + "/၁၀ · ဆု ◉ " + mmNum(att.prize)
             : att && att.status === "in_progress"
               ? "ကစားနေဆဲ · မေးခွန်း " + mm(att.idx) + "/၁၀ ပြီးပြီ · " + mmNum(att.score) + " မှတ်"
-            : "ယနေ့ မကစားရသေးပါ — ကစားပြီးရင် အဆင့် ဒီမှာ ပြပါမယ်"}</span>
+            : "ယနေ့ မကစားရသေးပါ"}</span>
         </div>
         <span class="tour-me-rank">${myRank ? "အဆင့် " + mm(myRank) : "—"}</span>
       </div>`;
-    /* podium + rows: real server rows only */
+    /* podium on top, ranked list below: real server rows only */
     const podEl = $("#fxTourPodium"), boardEl = $("#fxTourBoard");
+    const dailySub = r => "မှန် " + mm(r.correct) + "/၁၀";
+    let listHtml = "";
     if (!data && tourServer.status === "error") {
-      podEl.innerHTML = "";
-      boardEl.innerHTML = `<div class="count">အဆင့်ဇယား ဖွင့်မရသေးပါ။<br>internet စစ်ပြီး «ထပ်ကြိုးစားမယ်» နှိပ်ပါ။</div>`;
+      podEl.innerHTML = `<div class="count tour-empty">အဆင့်ဇယား ဖွင့်မရသေးပါ။<br>internet စစ်ပြီး «ထပ်ကြိုးစားမယ်» နှိပ်ပါ။</div>`;
     } else if (!data) {
-      podEl.innerHTML = "";
-      boardEl.innerHTML = `<div class="count">အဆင့်ဇယား ဖွင့်နေပါတယ်…</div>`;
+      podEl.innerHTML = `<div class="count tour-empty">အဆင့်ဇယား ဖွင့်နေပါတယ်…</div>`;
     } else if (!rows.length) {
-      podEl.innerHTML = "";
-      boardEl.innerHTML = `<div class="count tour-empty">ဒီနေ့ ဘယ်သူမှ မကစားရသေးပါ။<br>${guest
+      podEl.innerHTML = `<div class="count tour-empty">ဒီနေ့ ဘယ်သူမှ မကစားရသေးပါ။<br>${guest
         ? "အကောင့်ဝင်ပြီး ပထမဆုံး ကစားသူ ဖြစ်လိုက်ပါ။"
         : "ပထမဆုံး ကစားပြီး အဆင့် ၁ ကို ယူလိုက်ပါ။"}</div>`;
     } else {
-      const order = [1, 0, 2].filter(i => rows[i]);
-      podEl.innerHTML = `<div class="tour-podium">` + order.map(i => {
-        const r = rows[i];
-        return `<div class="tour-pod pod-${i + 1}${r.me ? " me" : ""}">
-          ${tourThumb(r, "sq-photo-pod")}
-          <b class="tour-pod-name">${esc(r.name)}${r.me ? " (ကျွန်တော်)" : ""}</b>
-          <span class="tour-pod-score">${mmNum(r.score)} မှတ် · မှန် ${mm(r.correct)}/၁၀</span>
-          <span class="tour-pod-step">${mm(i + 1)}</span>
-        </div>`;
-      }).join("") + `</div>`;
-      let html = rows.slice(3).map(r => `
-        <div class="row lb-row${r.me ? " me" : ""}">
-          <b class="lb-rank">${mm(r.rank)}</b>${tourThumb(r, "sq-photo-md")}
-          <span class="lb-name"><b>${esc(r.name)}${r.me ? " (ကျွန်တော်)" : ""}</b><span>အဖြေမှန် ${mm(r.correct)}/၁၀</span></span>
-          <span class="sc">${mmNum(r.score)}</span></div>`).join("");
-      /* my row when ranked below the shown top rows */
-      if (daily.me && daily.me.rank > rows.length) {
-        const r = daily.me;
-        html += `<div class="row lb-row me">
-          <b class="lb-rank">${mm(r.rank)}</b>${tourThumb(r, "sq-photo-md")}
-          <span class="lb-name"><b>${esc(r.name)} (ကျွန်တော်)</b><span>အဖြေမှန် ${mm(r.correct)}/၁၀</span></span>
-          <span class="sc">${mmNum(r.score)}</span></div>`;
-      }
-      boardEl.innerHTML = html;
+      podEl.innerHTML = tourPodiumHtml(rows, dailySub);
+      listHtml = tourListHtml(rows, daily.me, dailySub);
+      if (!listHtml)
+        listHtml = `<div class="count tour-empty">ကစားသူ ${mm(rows.length)} ယောက်သာ ရှိသေးသည် — နောက်ထပ် ကစားလာရင် အဆင့်လိုက် ဒီမှာ ပေါ်လာပါမယ်။</div>`;
     }
+    boardEl.innerHTML = listHtml;
+    $("#fxTourListSec").style.display = listHtml ? "" : "none";
     $("#fxTourNote").textContent = data
       ? "အဆင့်ဇယားက server က အစစ်အမှန်ပါ · ကစားပြီးသူ " + mmNum(daily.participants) +
         " ယောက် · အဆင့်က လူထပ်ကစားလာရင် ပြောင်းနိုင်ပြီး နေ့ကုန်မှ အတည် ဖြစ်ပါမယ်။ အဆင့် ၁ အပိုဆု မရှိပါ — ဆုက အဖြေမှန် ၁ ခုလျှင် ◉ ၂၀ သာ ဖြစ်ပါတယ်။"
       : "";
   }
   setInterval(() => {
-    const el = $("#fxTourLeft");
-    if (el && $("#s-tour").classList.contains("on")) el.textContent = tourTimeLeft();
+    const el = $("#fxTourInfo");
+    if (el && $("#s-tour").classList.contains("on")) el.textContent = "ဆု ◉ ၂၀၀ အထိ · " + tourTimeLeft();
   }, 60000);
 
   /* ---------- server play flow (reuses the quiz screen look) ---------- */
@@ -1979,46 +1999,28 @@ window.SQ = { get state() { return S; }, go, startSolo, answer, save, toast, bee
     const me = weekly && weekly.me;
     const rows = weekly ? weekly.rows : [];
     const myDays = (me && me.myDays) || {};
-    const wasOpen = weeklyBox.querySelector("details") &&
-      weeklyBox.querySelector("details").open;
-    const rowHtml = r => `
-      <div class="row lb-row${r.me ? " me" : ""}">
-        <b class="lb-rank${r.rank === 1 ? " first" : ""}">${mm(r.rank)}</b>
-        ${window.SQ_AVATAR ? SQ_AVATAR.thumbHtml(r.me
-          ? { me: true, name: r.name, version: r.avatarVersion,
-              char: r.character || S.character, cls: "sq-photo-md" }
-          : { name: r.name, version: r.avatarVersion,
-              char: r.character, cls: "sq-photo-md" }) : ""}
-        <span class="lb-name"><b>${esc(r.name)}${r.me ? " (ကျွန်တော်)" : ""}</b><span>အဖြေမှန် ${mm(r.correct)} · ကစားပြီး ${mm(r.days || 0)} ရက်</span></span>
-        <span class="sc">${mmNum(r.score)}</span></div>`;
+    const subFn = r => "အဖြေမှန် " + mm(r.correct) + " · ကစားပြီး " + mm(r.days || 0) + " ရက်";
     let body;
     if (!data && tour.status === "error") {
-      body = `<div class="count">အပတ်စဉ် အဆင့်ဇယား ဖွင့်မရသေးပါ — internet စစ်ပါ။</div>`;
+      body = `<div class="count tour-empty">အပတ်စဉ် အဆင့်ဇယား ဖွင့်မရသေးပါ — internet စစ်ပါ။</div>`;
     } else if (!data) {
-      body = `<div class="count">အပတ်စဉ် အဆင့်ဇယား ဖွင့်နေပါတယ်…</div>`;
+      body = `<div class="count tour-empty">အပတ်စဉ် အဆင့်ဇယား ဖွင့်နေပါတယ်…</div>`;
     } else if (!rows.length) {
       body = `<div class="count tour-empty">ဒီအပတ် ဘယ်သူမှ ပြိုင်ပွဲ မကစားရသေးပါ။<br>နေ့စဉ် ပြိုင်ပွဲ ကစားရင် အမှတ် ဒီမှာ စုလာပါမယ်။</div>`;
     } else {
-      body = rows.map(rowHtml).join("") +
-        (me && me.rank > rows.length ? rowHtml(me) : "");
+      const list = window.__sqTourList(rows, me, subFn);
+      body = window.__sqTourPodium(rows,
+        r => "မှန် " + mm(r.correct) + " · " + mm(r.days || 0) + " ရက်") +
+        (list ? `<div class="sec tour-sec">အဆင့်လိုက် စာရင်း</div>` + list : "");
     }
     weeklyBox.innerHTML = `
-      <details class="tour-weekly" ${wasOpen ? "open" : ""}>
-        <summary>
-          <span class="tour-weekly-title">အပတ်စဉ် အမှတ်စုပေါင်း</span>
-          <span class="tour-weekly-sum">${me
-            ? mmNum(me.score) + " မှတ် · အဆင့် " + mm(me.rank)
-            : weekly ? "ပါဝင်သူ " + mmNum(weekly.participants) + " ယောက်" : "—"}</span>
-          <span class="tour-weekly-chev" aria-hidden="true">›</span>
-        </summary>
-        <p class="tour-weekly-sub">${fmtDate(ws)} – ${fmtDate(we)} · နေ့စဉ် ပြိုင်ပွဲ အမှတ်များ စုပေါင်း (Solo မပါ)${me ? " · ကိုယ်ကစားပြီး " + mm(me.days) + " ရက်" : ""}${weekly ? " · ပါဝင်သူ " + mmNum(weekly.participants) + " ယောက်" : ""}</p>
-        <div class="v18-week-days">${DAY_NAMES.map((dn, i) => {
-          const date = isoAdd(ws, i), sc = myDays[date] || 0;
-          return `<span class="v18-week-day ${date === today ? "v18-week-today" : ""} ${sc > 0 ? "v18-week-played" : ""}"><b>${dn}</b>${sc > 0 ? mmNum(sc) : "—"}</span>`;
-        }).join("")}</div>
-        ${body}
-        <p class="tour-note">အပတ်စဉ် အဆင့်ဇယားက server က အစစ်အမှန်ပါ — တနင်္လာနေ့ကနေ တနင်္ဂနွေနေ့အထိ နေ့စဉ် ပြိုင်ပွဲ အမှတ်များကို စုထားပါတယ်။ တနင်္လာနေ့ အပတ်အသစ် စပါမယ်။</p>
-      </details>`;
+      <p class="tour-pane-sub">${fmtDate(ws)} – ${fmtDate(we)} · နေ့စဉ် ပြိုင်ပွဲ အမှတ်များ စုပေါင်း (Solo မပါ)${weekly ? " · ပါဝင်သူ " + mmNum(weekly.participants) + " ယောက်" : ""}${me ? " · ကျွန်တော် " + mmNum(me.score) + " မှတ် · အဆင့် " + mm(me.rank) + " · ကစားပြီး " + mm(me.days) + " ရက်" : ""}</p>
+      <div class="v18-week-days">${DAY_NAMES.map((dn, i) => {
+        const date = isoAdd(ws, i), sc = myDays[date] || 0;
+        return `<span class="v18-week-day ${date === today ? "v18-week-today" : ""} ${sc > 0 ? "v18-week-played" : ""}"><b>${dn}</b>${sc > 0 ? mmNum(sc) : "—"}</span>`;
+      }).join("")}</div>
+      ${body}
+      <p class="tour-note">အပတ်စဉ် အဆင့်ဇယားက server က အစစ်အမှန်ပါ — တနင်္လာနေ့ကနေ တနင်္ဂနွေနေ့အထိ နေ့စဉ် ပြိုင်ပွဲ အမှတ်များကို စုထားပါတယ်။ တနင်္လာနေ့ အပတ်အသစ် စပါမယ်။</p>`;
   }
 
 
@@ -2030,7 +2032,11 @@ window.SQ = { get state() { return S; }, go, startSolo, answer, save, toast, bee
      ============================================================ */
   const seasonBox = document.createElement("div");
   seasonBox.id = "v30Season";
-  weeklyBox.after(seasonBox);
+  (function mountSeason() {
+    const slot = $("#fxTourSeasonSlot");
+    if (slot) { slot.appendChild(seasonBox); return; }
+    weeklyBox.after(seasonBox);
+  })();
   const SEASON_MISSIONS = [
     { id: "season-solo-10", name: "Solo ၁၀ ပွဲ ကစားပါ", target: 10, reward: 200,
       get: () => V.season.soloGames, unit: "ပွဲ" },
@@ -2063,8 +2069,6 @@ window.SQ = { get state() { return S; }, go, startSolo, answer, save, toast, bee
     const me = season && season.me;
     const rows = season ? season.rows : [];
     const badge = seasonBadge();
-    const wasOpen = seasonBox.querySelector("details") &&
-      seasonBox.querySelector("details").open;
     const monthLabel = V.season.month || yangonToday().slice(0, 7);
     const missionsHtml = SEASON_MISSIONS.map(m => {
       const cur = Math.min(m.get(), m.target);
@@ -2079,40 +2083,26 @@ window.SQ = { get state() { return S; }, go, startSolo, answer, save, toast, bee
           : `<span class="sc">${mm(Math.round(cur / m.target * 100))}%</span>`}
       </div>`;
     }).join("");
-    const rowHtml = r => `
-      <div class="row lb-row${r.me ? " me" : ""}">
-        <b class="lb-rank${r.rank === 1 ? " first" : ""}">${mm(r.rank)}</b>
-        ${window.SQ_AVATAR ? SQ_AVATAR.thumbHtml(r.me
-          ? { me: true, name: r.name, version: r.avatarVersion,
-              char: r.character || S.character, cls: "sq-photo-md" }
-          : { name: r.name, version: r.avatarVersion,
-              char: r.character, cls: "sq-photo-md" }) : ""}
-        <span class="lb-name"><b>${esc(r.name)}${r.me ? " (ကျွန်တော်)" : ""}</b><span>အဖြေမှန် ${mm(r.correct)} · ကစားပြီး ${mm(r.days || 0)} ရက်</span></span>
-        <span class="sc">${mmNum(r.score)}</span></div>`;
-    const boardHtml = !data
-      ? `<div class="count">${tour.status === "error"
-          ? "ရာသီ အဆင့်ဇယား ဖွင့်မရသေးပါ — internet စစ်ပါ။"
-          : "ရာသီ အဆင့်ဇယား ဖွင့်နေပါတယ်…"}</div>`
-      : !rows.length
-        ? `<div class="count tour-empty">ဒီရာသီ ဘယ်သူမှ ပြိုင်ပွဲ မကစားရသေးပါ။</div>`
-        : rows.map(rowHtml).join("") + (me && me.rank > rows.length ? rowHtml(me) : "");
+    const subFn = r => "အဖြေမှန် " + mm(r.correct) + " · ကစားပြီး " + mm(r.days || 0) + " ရက်";
+    let boardHtml;
+    if (!data) {
+      boardHtml = `<div class="count tour-empty">${tour.status === "error"
+        ? "ရာသီ အဆင့်ဇယား ဖွင့်မရသေးပါ — internet စစ်ပါ။"
+        : "ရာသီ အဆင့်ဇယား ဖွင့်နေပါတယ်…"}</div>`;
+    } else if (!rows.length) {
+      boardHtml = `<div class="count tour-empty">ဒီရာသီ ဘယ်သူမှ ပြိုင်ပွဲ မကစားရသေးပါ။</div>`;
+    } else {
+      const list = window.__sqTourList(rows, me, subFn);
+      boardHtml = window.__sqTourPodium(rows,
+        r => "မှန် " + mm(r.correct) + " · " + mm(r.days || 0) + " ရက်") +
+        (list ? `<div class="sec tour-sec">အဆင့်လိုက် စာရင်း</div>` + list : "");
+    }
     seasonBox.innerHTML = `
-      <details class="tour-weekly season-card" ${wasOpen ? "open" : ""}>
-        <summary>
-          <span class="tour-weekly-title">ရာသီ · ${esc(monthLabel)}</span>
-          <span class="tour-weekly-sum">${badge.name !== "—"
-            ? "တံဆိပ် " + badge.name + " · " + mmNum(badge.score) + " မှတ်"
-            : me ? mmNum(me.score) + " မှတ် · အဆင့် " + mm(me.rank)
-            : "တာဝန် " + mm(V.season.claims.length) + "/" + mm(SEASON_MISSIONS.length) + " ပြီး"}</span>
-          <span class="tour-weekly-chev" aria-hidden="true">›</span>
-        </summary>
-        <p class="tour-weekly-sub">တစ်လတာ ရာသီ — နေ့စဉ် ပြိုင်ပွဲ အမှတ်များ စုပေါင်း၍ အဆင့်သတ်မှတ်ပြီး တံဆိပ်အဆင့် (ကြေး/ငွေ/ရွှေ/စိန်) ရပါမယ်။ တာဝန်များက ဒီဖုန်းမှာ မှတ်ပြီး အကောင့်နဲ့ sync လုပ်ပါတယ်။</p>
-        <div class="sec">ရာသီ တာဝန်များ</div>
-        ${missionsHtml}
-        <div class="sec">ရာသီ အဆင့်ဇယား</div>
-        ${boardHtml}
-        <p class="tour-note">ရာသီ အဆင့်ဇယားက server က အစစ်အမှန်ပါ — လကုန်ရင် ရာသီအသစ် စပါမယ်။</p>
-      </details>`;
+      <p class="tour-pane-sub">ရာသီ · ${esc(monthLabel)} · တစ်လတာ နေ့စဉ် ပြိုင်ပွဲ အမှတ်များ စုပေါင်း${badge.name !== "—" ? " · ကျွန်တော့် တံဆိပ် " + badge.name + " · " + mmNum(badge.score) + " မှတ်" : me ? " · ကျွန်တော် " + mmNum(me.score) + " မှတ် · အဆင့် " + mm(me.rank) : ""} · တံဆိပ် ကြေး/ငွေ/ရွှေ/စိန်</p>
+      ${boardHtml}
+      <div class="sec tour-sec">ရာသီ တာဝန်များ · ${mm(V.season.claims.length)}/${mm(SEASON_MISSIONS.length)} ပြီး</div>
+      ${missionsHtml}
+      <p class="tour-note">ရာသီ အဆင့်ဇယားက server က အစစ်အမှန်ပါ — လကုန်ရင် ရာသီအသစ် စပါမယ်။ တာဝန်များက ဒီဖုန်းမှာ မှတ်ပြီး အကောင့်နဲ့ sync လုပ်ပါတယ်။</p>`;
     $$("[data-season-claim]", seasonBox).forEach(b => b.onclick = () => {
       const m = SEASON_MISSIONS.find(x => x.id === b.dataset.seasonClaim);
       if (!m || V.season.claims.includes(m.id) || m.get() < m.target) return;

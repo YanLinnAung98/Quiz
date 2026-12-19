@@ -2140,37 +2140,36 @@ body.duel-on #sqFixed{visibility:hidden}
 .fx-champ-photo{display:flex;justify-content:center;margin-bottom:6px}
 .adm-photo{width:56px;height:56px;border-radius:50%;object-fit:cover;flex:none;
   border:2px solid rgba(255,225,160,.8)}
-/* ---------- tournament redesign ---------- */
-.tour-date{margin-bottom:12px}
-.tour-hero{background:linear-gradient(160deg,rgba(123,63,228,.38),rgba(27,23,72,.72));
-  border:1px solid rgba(255,215,130,.5);border-radius:22px;padding:16px;
-  box-shadow:0 16px 36px rgba(0,0,0,.35)}
-.tour-hero-top{display:flex;align-items:center;gap:12px}
-.tour-trophy{width:52px;height:52px;flex:none;border-radius:16px;display:flex;
-  align-items:center;justify-content:center;background:rgba(246,196,83,.16);
-  border:1px solid rgba(246,196,83,.55)}
-.tour-hero-meta{flex:1;min-width:0}
-.tour-hero-meta b{font-size:19px;display:block}
-.tour-hero-meta span{font-size:12.5px;color:#d8d2ff}
-.tour-prize{flex:none;background:linear-gradient(180deg,#ffd982,#e8a83c);color:#3a2403;
-  font-weight:900;font-size:13px;border-radius:999px;padding:7px 12px;white-space:nowrap}
-.tour-hero-state{margin-top:13px;font-size:13.5px;line-height:1.65;color:#efeaff}
-.tour-hero-state b{color:#ffd982}
-.tour-play{margin-top:14px}
-.tour-hero-foot{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;
-  margin-top:11px;font-size:11.5px;color:#bdb5ef;line-height:1.5}
-.tour-me{display:flex;align-items:center;gap:13px;margin-top:13px;
-  background:rgba(246,196,83,.13);border:1px solid rgba(246,196,83,.55);
-  border-radius:18px;padding:12px 14px}
+/* ---------- tournament v33: podium-first, no play banner ---------- */
+.tour-date{margin-bottom:10px}
+.tour-tabs{margin-bottom:14px}
+.tour-playrow{display:flex;align-items:center;gap:12px;margin-top:16px}
+.tour-playpill{flex:none;border:0;cursor:pointer;font:inherit;font-weight:900;
+  font-size:15px;color:#3a2403;padding:12px 26px;border-radius:999px;
+  background:linear-gradient(180deg,#ffd982,#e8a83c);
+  box-shadow:0 10px 24px rgba(232,168,60,.35)}
+.tour-playpill:active{transform:scale(.98)}
+.tour-playpill:disabled{background:rgba(255,255,255,.14);color:#c9c3f2;
+  box-shadow:none;cursor:default}
+.tour-playinfo{flex:1;min-width:0;font-size:12px;color:#c9c3f2;line-height:1.55}
+.tour-state{font-size:13px;line-height:1.65;color:#d8d2ff;margin:10px 2px 0}
+.tour-state b{color:#ffd982}
+.tour-pane-sub{font-size:12.5px;color:#c9c3f2;line-height:1.65;margin:0 2px 12px}
+.tour-me{display:flex;align-items:center;gap:11px;margin-top:12px;
+  background:rgba(246,196,83,.10);border:1px solid rgba(246,196,83,.45);
+  border-radius:15px;padding:9px 13px}
 .tour-me-meta{flex:1;min-width:0}
-.tour-me-meta b{font-size:16px;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tour-me-meta b{font-size:14.5px;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tour-me-meta span{font-size:12.5px;color:#e8e2ff;line-height:1.55;display:block;margin-top:2px}
-.tour-me-rank{flex:none;font-weight:900;color:#ffd982;font-size:15px;
+.tour-me-rank{flex:none;align-self:center;font-weight:900;color:#ffd982;font-size:15px;
   background:rgba(13,11,46,.55);border:1px solid rgba(255,215,130,.5);
   border-radius:999px;padding:7px 13px}
 .tour-sec{margin-top:20px;font-size:15px}
 .tour-podium{display:grid;grid-template-columns:1fr 1.18fr 1fr;gap:9px;
   align-items:end;margin-top:4px}
+.tour-podium.count-1{grid-template-columns:minmax(0,190px);justify-content:center}
+.tour-podium.count-2{grid-template-columns:1fr 1.18fr;max-width:330px;margin-left:auto;margin-right:auto}
+.tour-crown{display:flex;justify-content:center;margin-bottom:2px}
 .tour-pod{text-align:center;background:rgba(255,255,255,.055);
   border:1px solid rgba(255,255,255,.12);border-radius:18px 18px 0 0;
   padding:13px 6px 0;overflow:hidden}
@@ -2179,7 +2178,9 @@ body.duel-on #sqFixed{visibility:hidden}
 .tour-pod.pod-1 .sq-photo-pod{width:78px;height:78px}
 .tour-pod-name{display:block;font-size:13px;margin-top:8px;white-space:nowrap;
   overflow:hidden;text-overflow:ellipsis}
-.tour-pod-score{display:block;font-size:12px;color:#ffd982;font-weight:800;margin-top:2px}
+.tour-pod-score{display:block;font-size:13px;color:#ffd982;font-weight:900;margin-top:2px}
+.tour-pod-sub{display:block;font-size:11px;color:#c9c3f2;margin-top:1px;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tour-pod-step{display:flex;align-items:center;justify-content:center;margin:11px -6px 0;
   font-weight:900;font-size:17px;color:#3a2403;
   background:linear-gradient(180deg,#ffd982,#e8a83c)}
@@ -2192,19 +2193,8 @@ body.duel-on #sqFixed{visibility:hidden}
 .lb-name{flex:1;min-width:0}
 .lb-name b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tour-note{font-size:11.5px;color:#a49fd6;line-height:1.65;margin:12px 2px 0}
-.tour-weekly{margin-top:18px;background:rgba(255,255,255,.05);
-  border:1px solid rgba(255,255,255,.14);border-radius:18px;padding:4px 14px 14px}
-.tour-weekly summary{display:flex;align-items:center;gap:10px;cursor:pointer;
-  list-style:none;padding:13px 0 9px}
-.tour-weekly summary::-webkit-details-marker{display:none}
-.tour-weekly-title{flex:1;font-weight:800;font-size:15px}
-.tour-weekly-sum{font-size:12.5px;color:#ffd982;font-weight:800;white-space:nowrap}
-.tour-weekly-chev{font-size:20px;color:#c9c3f2;transition:transform .2s}
-.tour-weekly[open ] .tour-weekly-chev{transform:rotate(90deg)}
-.tour-weekly-sub{font-size:12px;color:#c9c3f2;line-height:1.6;margin:2px 0 10px}
 @media (max-width:380px){
-  .tour-prize{font-size:12px;padding:6px 10px}
-  .tour-hero-meta b{font-size:17px}
+  .tour-playpill{font-size:14px;padding:11px 20px}
   .sq-photo-pod{width:56px;height:56px}
   .tour-pod.pod-1 .sq-photo-pod{width:68px;height:68px}
 }
@@ -2239,8 +2229,6 @@ body.duel-on #sqFixed{visibility:hidden}
   .v18-week-days{gap:4px}
   .v18-week-day{font-size:9.5px;padding:6px 1px;border-radius:10px}
   .v18-week-day b{font-size:10.5px}
-  .tour-hero-meta b{white-space:nowrap}
-  .tour-prize{white-space:nowrap}
 }
 @media (max-height:700px){
   /* question must stay fully readable on short phones */
