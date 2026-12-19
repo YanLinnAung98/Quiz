@@ -43,7 +43,7 @@
     if (window.SQ_STAGE) { applyStageBg(); return; }
     if (stageLoading) return; stageLoading = true;
     const sc = document.createElement("script");
-    sc.src = "assets/js/stage.js?v=28";
+    sc.src = "assets/js/stage.js?v=29";
     sc.onload = () => { applyStageBg(); if (V.active) render(); };
     document.head.appendChild(sc);
   }

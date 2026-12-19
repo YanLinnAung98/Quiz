@@ -227,7 +227,7 @@ function loadIntroArt() {
     const i = $(sel); if (i && window.SQ_INTRO_IMG) i.src = window.SQ_INTRO_IMG; }); };
   if (window.SQ_INTRO_IMG) { set(); return; }
   if (introArtLoading) return; introArtLoading = true;
-  const s = document.createElement("script"); s.src = "assets/js/intro.js?v=28";
+  const s = document.createElement("script"); s.src = "assets/js/intro.js?v=29";
   s.onload = set; document.head.appendChild(s);
 }
 function applyMotion() {
@@ -258,11 +258,12 @@ function renderChars() {
 /* အမျိုးအစား chips */
 let soloCat = "all", soloDiff = "medium", soloCount = 10;
 function catButtons(el, withAll) {
+  if (!el) return;
   el.innerHTML = window.SQ_CATEGORIES.filter(c => withAll || c.id !== "all")
     .map(c => `<button class="cat ${c.id === soloCat ? "sel" : ""}" data-cat="${c.id}">${c.label}</button>`).join("");
-  $$("[data-cat]", el).forEach(b => b.onclick = () => { soloCat = b.dataset.cat; catButtons($("#soloCats"), true); catButtons($("#homeCats"), false); if (el.id === "homeCats") go("solo"); });
+  $$("[data-cat]", el).forEach(b => b.onclick = () => { soloCat = b.dataset.cat; catButtons($("#soloCats"), true); if (el.id === "homeCats") go("solo"); });
 }
-catButtons($("#soloCats"), true); catButtons($("#homeCats"), false);
+catButtons($("#soloCats"), true);
 $$("#soloDiff button").forEach(b => b.onclick = () => { soloDiff = b.dataset.diff; $$("#soloDiff button").forEach(x => x.classList.toggle("sel", x === b)); });
 $$("#soloCount button").forEach(b => b.onclick = () => { soloCount = +b.dataset.count; $$("#soloCount button").forEach(x => x.classList.toggle("sel", x === b)); });
 
@@ -1206,7 +1207,6 @@ window.SQ = { get state() { return S; }, go, startSolo, answer, save, toast, bee
   /* home mode cards: friends/tournament are real now — drop မကြာမီ tags */
   $$(".mode[data-go='friends'] .soon-tag, .mode[data-go='tour'] .soon-tag").forEach(t => t.remove());
   const fm = $(".mode[data-go='friends'] p"); if (fm) fm.textContent = "အမည်ရှာ · သူငယ်ချင်းထည့် · Online စိန်ခေါ်";
-  const tm = $(".mode[data-go='tour'] p"); if (tm) tm.textContent = "နေ့စဉ် မေးခွန်း ၁၀ ခု · ဆု ◉ ၄၀၀ အထိ";
 
   /* ---------- live match stats + reveal vibration (poll SQ_LIVE view) ---------- */
   let lastLivePhase = "", lastRevealRound = -1;
@@ -1233,7 +1233,16 @@ window.SQ = { get state() { return S; }, go, startSolo, answer, save, toast, bee
   }, 800);
 
   /* ---------- navigation/render hooks ---------- */
+  function renderHomeTour() {
+    const el = $("#homeTourSub"); if (!el) return;
+    const rec = F.tournament[yangonToday()];
+    el.textContent = rec && rec.score != null
+      ? "ဆု ◉ ၄၀၀ အထိ · ယနေ့ " + mmNum(rec.score) + " မှတ် · အဆင့် " + mm(rec.rank || "—")
+      : rec ? "ဆု ◉ ၄၀၀ အထိ · ယနေ့ အခွင့်အရေး သုံးပြီးပါပြီ"
+      : "ဆု ◉ ၄၀၀ အထိ · မကစားရသေးပါ";
+  }
   function renderFeatures() {
+    renderHomeTour();
     if (current === "friends") renderFriends();
     if (current === "tour") renderTour();
     if (current === "settings") renderSettings();
@@ -1242,7 +1251,7 @@ window.SQ = { get state() { return S; }, go, startSolo, answer, save, toast, bee
   const _go = go;
   go = function (name) { _go(name); renderFeatures(); };
   const _renderAll = renderAll;
-  renderAll = function () { _renderAll(); renderProfileStats(); };
+  renderAll = function () { _renderAll(); renderProfileStats(); renderHomeTour(); };
   if (window.SQ) {
     SQ.go = go; SQ.renderAll = renderAll;
     /* Step 2: server ရွေးပေးသော မေးခွန်း id များဖြင့် online challenge စသည်။
