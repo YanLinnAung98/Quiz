@@ -30,6 +30,15 @@ SHEETS = {
  'host_wave_d':'media-generation-same-exact-chibi-female-host-p-0-df45dc82-671a-4b4b-8910-80b1a6143f6c.webp',
  'host_talk_c':'media-generation-same-exact-chibi-female-host-p-0-cc91fb4e-f6cd-462c-92e5-e7b01dd10193.webp',
  'host_talk_d':'media-generation-same-exact-chibi-female-host-p-0-60a8e7e8-6a27-444f-9b3e-8a4ed2bb5e2b.webp',
+ # v31 idle sheets (8 drawn frames each: breathing/blink/sway) + glasses celebrate
+ 'host_idle':'idle-v31/host-idle-sheet.webp',
+ 'taikpon_idle':'idle-v31/taikpon-idle-sheet.webp',
+ 'acheik_idle':'idle-v31/acheik-idle-sheet.webp',
+ 'modern_idle':'idle-v31/modern-idle-sheet.webp',
+ 'shan_idle':'idle-v31/shan-idle-8f.webp',
+ 'golden_idle':'idle-v31/golden-idle-8f.webp',
+ 'glasses_idle':'idle-v31/glasses-idle-8f.webp',
+ 'glasses_celeb':'idle-v31/glasses-celebrate-8f.webp',
 }
 
 def bg_field(a):
@@ -68,15 +77,16 @@ def cutout(a):
     fg = np.where(alpha[...,None]>0.02,fg,0)
     return np.dstack([fg,alpha*255]).astype(np.float32)
 
-def figures(rgba):
+def figures(rgba, n=4):
     alpha = rgba[...,3]>40
     col = alpha.sum(0); w = len(col); bounds = [0]
-    for q in (1,2,3):
-        lo,hi = int(w*q/4)-140, int(w*q/4)+140
+    win = 140 if n == 4 else 70
+    for q in range(1,n):
+        lo,hi = int(w*q/n)-win, int(w*q/n)+win
         bounds.append(lo+int(np.argmin(col[lo:hi])))
     bounds.append(w)
     figs = []
-    for i in range(4):
+    for i in range(n):
         sub = alpha[:,bounds[i]:bounds[i+1]]
         ys,xs = np.where(sub)
         figs.append((bounds[i]+xs.min(),ys.min(),bounds[i]+xs.max()+1,ys.max()+1))
@@ -97,10 +107,10 @@ def place(crop, scale, jump_src=0):
     return canvas
 
 _cache = {}
-def sheet_frames(key):
+def sheet_frames(key, n=4):
     if key in _cache: return _cache[key]
     a = np.asarray(Image.open(BASE+SHEETS[key]).convert('RGB')).astype(np.float32)
-    rgba = cutout(a); boxes = figures(rgba)
+    rgba = cutout(a); boxes = figures(rgba, n)
     floor = max(b[3] for b in boxes)
     ref = max(b[3]-b[1] for b in boxes if floor-b[3]<30)
     scale = TARGET_H/ref
@@ -108,6 +118,61 @@ def sheet_frames(key):
     print(key,'boxes',[(b[2]-b[0],b[3]-b[1]) for b in boxes],'scale',round(scale,3))
     _cache[key] = frames
     return frames
+
+def cutout_light(a):
+    """v31 idle sheets: near-white bg, figures fill frame (bg_field fit fails).
+    Flood-fill background from cell borders: low-saturation bright pixels.
+    Interior whites (eyes/shirt) survive because not border-connected."""
+    mn = a.min(2); sat = a.max(2)-mn
+    bg_like = (mn > 198) & (sat < 34)
+    lab, n = ndimage.label(bg_like)
+    border = set(np.unique(np.concatenate([lab[0], lab[-1], lab[:,0], lab[:,-1]]))) - {0}
+    bg = np.isin(lab, list(border))
+    # alpha feather: distance from near-white bg colour
+    d = np.linalg.norm(a - np.array([248.,247.,245.]), axis=2)
+    alpha = np.clip((d-14)/30, 0, 1)
+    alpha = np.where(bg, np.minimum(alpha, 0.15), alpha)
+    mask = alpha > 0.4
+    lab2, n2 = ndimage.label(mask)
+    if n2:
+        sizes = ndimage.sum(mask, lab2, range(1, n2+1))
+        big = np.argmax(sizes) + 1
+        dist = ndimage.distance_transform_edt(lab2 != big)
+        keep = np.isin(lab2, [i+1 for i, sz in enumerate(sizes)
+                               if i+1 == big or (sz > 120 and dist[lab2 == i+1].min() < 10)])
+        alpha = np.where(keep, alpha, 0)
+        filled = ndimage.binary_fill_holes(ndimage.binary_closing(keep, iterations=2))
+        interior = ndimage.binary_erosion(filled, iterations=2)
+        alpha = np.maximum(alpha, interior.astype(np.float32))
+        eroded = ndimage.binary_erosion(filled, iterations=1)
+        band = ndimage.binary_dilation(eroded, iterations=1)
+        a2 = np.clip((alpha-0.45)/0.35, 0, 1)
+        alpha = np.where(eroded, 1.0, np.where(band, a2, 0.0)).astype(np.float32)
+    aa = np.maximum(alpha, 1e-3)[..., None]
+    bgc = np.array([248., 247., 245.])
+    fg = np.clip((a - (1-alpha[..., None])*bgc)/aa, 0, 255)
+    fg = np.where(alpha[..., None] > 0.02, fg, 0)
+    return np.dstack([fg, alpha*255]).astype(np.float32)
+
+def sheet_frames_light(key, n=8):
+    if key in _cache: return _cache[key]
+    a = np.asarray(Image.open(BASE+SHEETS[key]).convert('RGB')).astype(np.float32)
+    cw = a.shape[1]//n
+    cells = []
+    for i in range(n):
+        rgba = cutout_light(a[:, i*cw:(i+1)*cw])
+        ys, xs = np.where(rgba[..., 3] > 40)
+        cells.append((rgba, (xs.min(), ys.min(), xs.max()+1, ys.max()+1)))
+    heights = sorted(b[3]-b[1] for _, b in cells)
+    ref = heights[len(heights)//2]
+    floor = max(b[3] for _, b in cells)
+    scale = TARGET_H/ref
+    frames = [place(rgba[y0:y1, x0:x1], scale, max(0, floor-y1))
+              for rgba, (x0, y0, x1, y1) in cells]
+    print(key, 'light boxes', [(b[2]-b[0], b[3]-b[1]) for _, b in cells], 'scale', round(scale, 3))
+    _cache[key] = frames
+    return frames
+
 
 def pose_frame(path):
     """Existing transparent pose cutout -> normalized frame (uniform scale only)."""
@@ -139,12 +204,20 @@ def timeline24_celeb8(f8):
     assert len(idx) == 24
     return [f8[i] for i in idx]
 
+def timeline_idle8(f8):
+    # v31 idle: 8 unique drawn frames, 32-step timeline @8fps = 4.0s loop.
+    # Mostly neutral/breathing holds; blink (half->closed->half) brief at ~2s,
+    # so blink repeats every ~4s naturally. NO morph, NO transform slide.
+    idx = [0]*6 + [1]*4 + [6]*4 + [7]*2 + [0]*4 + [2,3,3,4] + [0]*4 + [5]*3 + [7]
+    assert len(idx) == 32, len(idx)
+    return [f8[i] for i in idx]
+
 CHARS = ['taikpon','acheik','modern','shan','golden','glasses']
 data = {}
 
 # host: idle hold, wave 8f ping-pong, talk 8f ping-pong, celebrate hold
 host_rows = [
-    ('idle',      [pose_frame('assets/img/host-idle.webp')], True),
+    ('idle',      timeline_idle8(sheet_frames_light('host_idle',8)), True),
     ('wave',      timeline24_host(sheet_frames('host_wave_a')+sheet_frames('host_wave_b')+sheet_frames('host_wave_c')+sheet_frames('host_wave_d')), True),
     ('talk',      timeline24_host(sheet_frames('host_talk_a')+sheet_frames('host_talk_b')+sheet_frames('host_talk_c')+sheet_frames('host_talk_d')), True),
     ('celebrate', [pose_frame('assets/img/host-celebrate.webp')], True),
@@ -157,14 +230,14 @@ for c in CHARS:
         celeb = [allf[i] for i in (4,0,1,5,6,2,3,7)]
         celeb = timeline24_celeb8(celeb)     # 24 steps @24fps then idle
     elif c == 'glasses':
-        celeb = [pose_frame('assets/img/char-glasses-celebrate.webp')]  # GAP: no sheet yet, drawn hold
+        celeb = timeline24_celeb8(sheet_frames_light('glasses_celeb',8))  # v31 drawn sheet
     else:
         f4 = sheet_frames(c+'_celeb')
         celeb = timeline24_celeb4(f4)        # 24 steps @24fps then idle
     data[c] = [
-        ('idle',      [pose_frame(f'assets/img/char-{c}.webp')], True),
+        ('idle',      timeline_idle8(sheet_frames_light(c+'_idle',8)), True),
         ('think',     [pose_frame(f'assets/img/char-{c}-think.webp')], True),
-        ('celebrate', celeb, c=='glasses'),
+        ('celebrate', celeb, True),
     ]
 
 out = {}
@@ -199,7 +272,9 @@ header = ("/* ရွှေဉာဏ်စမ်း movie-frame motion — drawn 
           "(Yan approved demo v2 edges 2026-12-18; morph blur/dizziness removed).\n"
           "   24-frame timelines @24fps on ones (Yan: 24 frame): host wave/talk 16 unique drawings + 8 holds;\n"
           "   taikpon celebrate 8 unique on twos; other celebrate 4 unique on twos ping-pong x2.\n"
-          "   idle/think single drawn pose hold. Glasses celebrate = pose hold (sheet pending).\n"
+          "   v31 idle: host+6 contestants 8 unique drawn frames each (breathing/blink/sway),\n"
+          "   32-step timeline @8fps = 4s loop, blink every ~4s. Glasses celebrate 8 drawn.\n"
+          "   think single drawn pose hold; host celebrate pose hold.\n"
           "   Generator: tools/make_motion_movie.py */\n")
 with open(REPO+'assets/js/motion.js','w') as fh:
     fh.write(header+'window.SQ_MOTION='+json.dumps(out,separators=(',',':'))+';\n')

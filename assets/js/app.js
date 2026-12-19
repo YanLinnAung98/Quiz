@@ -6,6 +6,33 @@ const MM = "၀၁၂၃၄၅၆၇၈၉";
 const mm = n => String(n).replace(/\d/g, d => MM[d]);
 const mmNum = n => mm(Number(n).toLocaleString("en-US"));
 const KEYS = ["က", "ခ", "ဂ", "ဃ"];
+/* v31 launch: lightweight client error reporting. Max 5 reports per
+   session, deduped, no name/PII — message/source/line/version only. */
+(function () {
+  const sent = new Set(); let count = 0;
+  function report(message, source, line) {
+    try {
+      if (count >= 5) return;
+      const key = String(message).slice(0, 120) + "|" + line;
+      if (sent.has(key)) return;
+      sent.add(key); count++;
+      const cfg = window.SQ_CONFIG || {};
+      const base = (cfg.LIVE_WS_URL || "").replace(/^ws/, "http").replace(/\/ws$/, "");
+      if (!base) return;
+      const ua = /Android/i.test(navigator.userAgent) ? "android"
+        : /iPhone|iPad/i.test(navigator.userAgent) ? "ios" : "web";
+      fetch(base + "/account/client-error", { method: "POST", keepalive: true,
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ message: String(message || "").slice(0, 220),
+          source: String(source || "").split("/").pop().slice(0, 80),
+          line: line || 0, version: "v31", ua }) }).catch(() => {});
+    } catch (e) { /* never break the game for telemetry */ }
+  }
+  window.addEventListener("error", e =>
+    report(e.message, e.filename, e.lineno));
+  window.addEventListener("unhandledrejection", e =>
+    report("unhandled: " + ((e.reason && e.reason.message) || e.reason), "", 0));
+})();
 
 /* v30: contestant images lazy-load (images-chars.js); img is a getter
    so every existing .img use picks the data URI up once loaded. */
@@ -228,7 +255,7 @@ function loadIntroArt() {
     const i = $(sel); if (i && window.SQ_INTRO_IMG) i.src = window.SQ_INTRO_IMG; }); };
   if (window.SQ_INTRO_IMG) { set(); return; }
   if (introArtLoading) return; introArtLoading = true;
-  const s = document.createElement("script"); s.src = "assets/js/intro.js?v=30";
+  const s = document.createElement("script"); s.src = "assets/js/intro.js?v=31";
   s.onload = set; document.head.appendChild(s);
 }
 function applyMotion() {
@@ -594,12 +621,10 @@ function drawTry() {
   if (c) { $("#tryName").textContent = c.name; $("#tryDesc").textContent = c.desc + (S.ownedCosmetics.includes(c.id) ? " · ပိုင်ဆိုင်ထားသည်" : " · ◉ " + mmNum(c.price)); }
 }
 
-/* ---------- အဆင့်ဇယား (နမူနာ) ---------- */
-const BOARD_SAMPLE = {
-  week: [["နမူနာ ကစားသူ က", 9150], ["နမူနာ ကစားသူ ခ", 8420], ["နမူနာ ကစားသူ ဂ", 7980], ["နမူနာ ကစားသူ ဃ", 7540]],
-  month: [["နမူနာ ကစားသူ ခ", 28400], ["နမူနာ ကစားသူ က", 26150], ["နမူနာ ကစားသူ ဃ", 23980], ["နမူနာ ကစားသူ ဂ", 22040]],
-  friends: [["နမူနာ သူငယ်ချင်း က", 4200], ["နမူနာ သူငယ်ချင်း ခ", 3850]]
-};
+/* ---------- အဆင့်ဇယား (v31: server အစစ်၊ နမူနာ မပါ) ----------
+   week = weekly tournament board, month = season board (same
+   tournament-board payload as the tournament screen, window.__sqTour),
+   friends = honest empty state pointing at the friends screen. */
 let boardTab = "week";
 const escHtml = s => String(s == null ? "" : s).replace(/[&<>"']/g,
   c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -609,12 +634,32 @@ $$("#boardTabs button").forEach(b => b.onclick = () => {
   renderBoard();
 });
 function renderBoard() {
+  const host = $("#boardList"); if (!host) return;
   const thumb = (opts) => window.SQ_AVATAR
     ? SQ_AVATAR.thumbHtml(Object.assign({ cls: "sq-photo-md" }, opts)) : "";
-  const rows = BOARD_SAMPLE[boardTab].map(([name, score], i) =>
-    `<div class="row lb-row"><b class="lb-rank${i === 0 ? " first" : ""}">${mm(i + 1)}</b>${thumb({ char: CHARACTERS[i % CHARACTERS.length].id })}<span class="lb-name"><b>${name}</b><span>နမူနာစာရင်း</span></span><span class="sc">${mmNum(score)}</span></div>`);
-  rows.push(`<div class="row me lb-row"><b class="lb-rank first">—</b>${thumb({ me: true, char: S.character })}<span class="lb-name"><b>${escHtml(S.name)} (ကျွန်တော်)</b><span>အကောင်းဆုံး မှတ် · အဆင့် ${mm(level())}</span></span><span class="sc">${mmNum(S.bestScore)}</span></div>`);
-  $("#boardList").innerHTML = rows.join("");
+  const meRow = `<div class="row me lb-row"><b class="lb-rank first">—</b>${thumb({ me: true, char: S.character })}<span class="lb-name"><b>${escHtml(S.name)} (ကျွန်တော်)</b><span>အကောင်းဆုံး မှတ် · အဆင့် ${mm(level())}</span></span><span class="sc">${mmNum(S.bestScore)}</span></div>`;
+  if (boardTab === "friends") {
+    host.innerHTML = `<div class="count tour-empty">သူငယ်ချင်းအဆင့်ဇယား သီးသန့် မရှိသေးပါ။<br>သူငယ်ချင်းများနှင့် စိန်ခေါ်ပွဲ ကစားရန် «သူငယ်ချင်း» စာမျက်နှာသို့ သွားပါ။</div>` + meRow;
+    return;
+  }
+  const tour = window.__sqTour || {};
+  const data = tour.data;
+  const board = data && (boardTab === "week" ? data.weekly : data.season);
+  if (!board) {
+    host.innerHTML = `<div class="count">${tour.status === "error"
+      ? "အဆင့်ဇယား ဖွင့်မရသေးပါ — internet စစ်ပြီး ပြိုင်ပွဲ စာမျက်နှာကို တစ်ခါ ဖွင့်ကြည့်ပါ။"
+      : "အဆင့်ဇယား ဖွင့်နေပါတယ်… (ပြိုင်ပွဲ စာမျက်နှာမှ အချက်အလက် ယူသည်)"}</div>` + meRow;
+    return;
+  }
+  const rows = (board.rows || []).map(r =>
+    `<div class="row lb-row${r.me ? " me" : ""}"><b class="lb-rank${r.rank === 1 ? " first" : ""}">${mm(r.rank)}</b>${thumb(r.me
+      ? { me: true, name: r.name, version: r.avatarVersion, char: r.character || S.character }
+      : { name: r.name, version: r.avatarVersion, char: r.character })}<span class="lb-name"><b>${escHtml(r.name)}${r.me ? " (ကျွန်တော်)" : ""}</b><span>အဖြေမှန် ${mm(r.correct || 0)} · ကစားပြီး ${mm(r.days || 0)} ရက်</span></span><span class="sc">${mmNum(r.score)}</span></div>`);
+  if (!rows.length)
+    rows.push(`<div class="count tour-empty">${boardTab === "week" ? "ဒီအပတ်" : "ဒီလ"} ဘယ်သူမှ နေ့စဉ် ပြိုင်ပွဲ မကစားရသေးပါ။<br>ပြိုင်ပွဲ ကစားရင် အမှတ် ဒီမှာ ပေါ်လာပါမယ်။</div>`);
+  if (board.me && board.me.rank > (board.rows || []).length)
+    rows.push(`<div class="row me lb-row"><b class="lb-rank">${mm(board.me.rank)}</b>${thumb({ me: true, name: board.me.name, version: board.me.avatarVersion, char: board.me.character || S.character })}<span class="lb-name"><b>${escHtml(board.me.name)} (ကျွန်တော်)</b><span>အဖြေမှန် ${mm(board.me.correct || 0)} · ကစားပြီး ${mm(board.me.days || 0)} ရက်</span></span><span class="sc">${mmNum(board.me.score)}</span></div>`);
+  host.innerHTML = rows.join("");
 }
 
 /* ---------- ဝင်/ထွက် / profile ---------- */
@@ -1497,6 +1542,27 @@ window.SQ = { get state() { return S; }, go, startSolo, answer, save, toast, bee
     <div class="row"><span style="flex:1"><b>မြန်မာ</b><span>အင်္ဂလိပ်ဘာသာ မကြာမီ လာပါမယ်</span></span><span class="sc">ရွေးထားသည်</span></div>
     <div class="fair"><b>မှတ်ချက်</b> · ဆက်တင်များကို ဒီဖုန်းထဲမှာသာ သိမ်းထားပါတယ်။ တုန်ခါမှုက ဖုန်း browser က ခွင့်ပြုမှ အလုပ်လုပ်ပါမယ်။</div>`;
   $("#mainNav").before(settingsScr);
+  /* ---------- v31: Privacy + Terms (plain Burmese) ---------- */
+  const privacyScr = document.createElement("section");
+  privacyScr.className = "screen"; privacyScr.id = "s-privacy";
+  privacyScr.innerHTML = `
+    <div class="top"><button class="backbtn" data-go="profile">‹ ပြန်</button><div><h1 class="pg">ကိုယ်ရေးအချက်အလက်နှင့် စည်းကမ်းများ</h1></div></div>
+    <div class="sec">ကျွန်ုပ်တို့ သိမ်းသော အချက်အလက်</div>
+    <div class="fair">အကောင့်အမည်၊ PIN (လျှို့ဝှက်ကုဒ်အဖြစ်သာ သိမ်းသည်)၊ coin လက်ကျန်၊ ကစားမှတ်တမ်း၊ သူငယ်ချင်းစာရင်းနှင့် သင်တင်ထားသော profile ပုံကိုသာ သိမ်းပါတယ်။ ဖုန်းနံပါတ်၊ တည်နေရာနှင့် ဆက်သွယ်ရန်စာရင်းကို မယူပါ။</div>
+    <div class="sec">Profile ပုံ</div>
+    <div class="fair">တင်ထားသော profile ပုံသည် အကောင့်အမည်ဖြင့် <b>အများမြင်နိုင်ပါသည်</b> — lobby၊ အဆင့်ဇယားနှင့် chat တွင် ပေါ်ပါမည်။ မသင့်တော်သောပုံများကို အခြားကစားသူများ report လုပ်နိုင်ပြီး စီမံသူက ဖယ်ရှားနိုင်ပါသည်။ ကိုယ့်ပုံကို အချိန်မရွေး ပြန်ဖျက်နိုင်ပါသည်။</div>
+    <div class="sec">Chat နှင့် အပြုအမူ</div>
+    <div class="fair">ဆဲဆိုခြင်း၊ အနှောင့်အယှက်ပေးခြင်း၊ လိမ်လည်ခြင်း မပြုရပါ။ စီမံသူက chat/report မှတ်တမ်းကို စစ်ဆေးပြီး ပုံ/အကောင့်ကို ကန့်သတ်/ဖယ်ရှားနိုင်ပါသည်။</div>
+    <div class="sec">Coin အကြောင်း</div>
+    <div class="fair">◉ coin သည် game အတွင်းသာ သုံးရသော အမှတ်ဖြစ်ပြီး <b>ငွေသားတန်ဖိုး မရှိပါ</b>၊ ပြန်ထုတ်ယူ၍ မရပါ။ လက်ရှိတွင် ငွေပေးချေမှု စနစ် ပိတ်ထားပါသည်။ အလှအပ ပစ္စည်းများသည် ကစားပွဲအနိုင်ရရန် အသာစီး မပေးပါ (pay-to-win မဟုတ်ပါ)။</div>
+    <div class="sec">အကောင့် လုံခြုံရေး</div>
+    <div class="fair">PIN နှင့် recovery code ကို သူတစ်ပါးအား မပြောပါနှင့်။ Recovery code ပျောက်လျှင် အကောင့် ပြန်ရရန် ခက်ခဲနိုင်ပါသည်။</div>
+    <div class="sec">Error မှတ်တမ်း</div>
+    <div class="fair">Game ပျက်ယွင်းမှု ပြင်ဆင်ရန် error အမည်/နေရာကိုသာ (ကိုယ်ရေးအချက်အလက် မပါ) server သို့ ပို့နိုင်ပါသည်။</div>
+    <div class="fair">ဤစာမျက်နှာသည် ရိုးရှင်းသော ရှင်းလင်းချက်ဖြစ်ပြီး ဥပဒေစာချုပ် မဟုတ်ပါ။ စည်းကမ်းများ ပြောင်းလဲပါက game အတွင်း အသိပေးပါမည်။</div>`;
+  $("#mainNav").before(privacyScr);
+  const privacyRow = $("#privacyRow");
+  if (privacyRow) privacyRow.onclick = () => go("privacy");
   function renderSettings() {
     const on = v => v ? "ဖွင့်ထား" : "ပိတ်ထား";
     $("#fxSetMusicState").textContent = on(F.settings.music);

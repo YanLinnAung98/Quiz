@@ -6,10 +6,19 @@
 <meta name="theme-color" content="#1b1748">
 <title>ရွှေဉာဏ်စမ်း · ShweQuiz</title>
 <meta name="description" content="မြန်မာဘာသာ quiz show game — တစ်ယောက်တည်း ကစားပါ၊ Live show ကြည့်ပါ၊ ချန်ပီယံဖြစ်ပါ။">
-<link rel="manifest" href="manifest.webmanifest?v=30">
-<link rel="icon" type="image/svg+xml" href="assets/img/icon.svg?v=30">
-<link rel="apple-touch-icon" href="assets/img/icon.svg?v=30">
-<link rel="stylesheet" href="assets/css/app.css?v=30">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="ရွှေဉာဏ်စမ်း · ShweQuiz">
+<meta property="og:title" content="ရွှေဉာဏ်စမ်း · ShweQuiz — မြန်မာ Quiz Show Game">
+<meta property="og:description" content="Solo ကစားပါ၊ Live show မှာ ပြိုင်ပွဲဝင်ပါ၊ သူငယ်ချင်းနဲ့ 1v1 ပြိုင်ပါ၊ နေ့စဉ် ပြိုင်ပွဲမှာ ချန်ပီယံဖြစ်ပါ။">
+<meta property="og:url" content="https://yanlinnaung98.github.io/Quiz/">
+<meta property="og:image" content="https://yanlinnaung98.github.io/Quiz/assets/img/icon.svg">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="ရွှေဉာဏ်စမ်း · ShweQuiz">
+<meta name="twitter:description" content="မြန်မာဘာသာ quiz show game — Solo၊ Live show၊ 1v1၊ နေ့စဉ် ပြိုင်ပွဲ။">
+<link rel="manifest" href="manifest.webmanifest?v=31">
+<link rel="icon" type="image/svg+xml" href="assets/img/icon.svg?v=31">
+<link rel="apple-touch-icon" href="assets/img/icon.svg?v=31">
+<link rel="stylesheet" href="assets/css/app.css?v=31">
 </head>
 <body>
 <div id="sqLoading" role="status" aria-label="ဖွင့်နေပါတယ်">
@@ -307,7 +316,7 @@ setTimeout(function(){el.remove()},450);}};})();
 
 <!-- အဆင့်ဇယား -->
 <section class="screen" id="s-board">
-  <h1 class="pg">အဆင့်ဇယား</h1><p class="sub">အမှတ်အများဆုံး ကစားသူများ · နမူနာစာရင်း (online စနစ် မကြာမီ)</p>
+  <h1 class="pg">အဆင့်ဇယား</h1><p class="sub">နေ့စဉ် ပြိုင်ပွဲ အမှတ်များဖြင့် server မှ အစစ်အမှန် အဆင့်ဇယား</p>
   <div class="chips" id="boardTabs"><button class="sel" data-board="week">ဒီအပတ်</button><button data-board="month">တစ်လလုံး</button><button data-board="friends">သူငယ်ချင်းများ</button></div>
   <div id="boardList" style="margin-top:6px"></div>
 </section>
@@ -330,6 +339,7 @@ setTimeout(function(){el.remove()},450);}};})();
   <button class="row" id="soundRow"><span><b>အသံ</b><span>ဂီတနှင့် အသံအကျိုးသက်ရောက်မှု</span></span><span class="sc" id="soundState">ဖွင့်ထား</span></button>
   <button class="row" id="notifRow"><span><b>အကြောင်းကြားစာ</b><span>သူငယ်ချင်း တောင်းဆိုမှု · စိန်ခေါ်မှု သတိပေးရန်</span></span><span class="sc" id="notifState">ဖွင့်ထား</span></button>
   <div class="row"><span><b>ဘာသာစကား</b><span>မြန်မာ</span></span><span class="sc">›</span></div>
+  <button class="row" id="privacyRow"><span><b>ကိုယ်ရေးအချက်အလက်နှင့် စည်းကမ်းများ</b><span>Privacy · စည်းကမ်း · coin အကြောင်း</span></span><span class="sc">›</span></button>
   <button class="guestbtn" id="logoutBtn">ထွက်မယ် (တိုးတက်မှု သိမ်းထားမည်)</button>
 </section>
 
@@ -342,20 +352,20 @@ setTimeout(function(){el.remove()},450);}};})();
 </nav>
 <div class="toast" id="toast"></div>
 </div>
-<script src="data/questions.js?v=30"></script>
-<script src="assets/js/images.js?v=30"></script>
+<script src="data/questions.js?v=31"></script>
+<script src="assets/js/images.js?v=31"></script>
 <script>document.querySelectorAll("[data-img]").forEach(function(el){var s=window.SQ_IMG&&SQ_IMG[el.getAttribute("data-img")];if(s)el.src=s;});</script>
-<script src="assets/js/motion-player.js?v=30"></script>
-<script src="assets/js/preview.js?v=30"></script>
-<script src="assets/js/config.js?v=30"></script>
-<script src="assets/js/pay-config.js?v=30"></script>
-<script src="assets/js/bgm.js?v=30"></script>
-<script src="assets/js/app.js?v=30"></script>
-<script src="assets/js/account.js?v=30"></script>
-<script src="assets/js/friends.js?v=30"></script>
-<script src="assets/js/pay.js?v=30"></script>
-<script src="assets/js/avatar.js?v=30"></script>
-<script src="assets/js/stage-world.js?v=30"></script>
-<script src="assets/js/live.js?v=30"></script>
+<script src="assets/js/motion-player.js?v=31"></script>
+<script src="assets/js/preview.js?v=31"></script>
+<script src="assets/js/config.js?v=31"></script>
+<script src="assets/js/pay-config.js?v=31"></script>
+<script src="assets/js/bgm.js?v=31"></script>
+<script src="assets/js/app.js?v=31"></script>
+<script src="assets/js/account.js?v=31"></script>
+<script src="assets/js/friends.js?v=31"></script>
+<script src="assets/js/pay.js?v=31"></script>
+<script src="assets/js/avatar.js?v=31"></script>
+<script src="assets/js/stage-world.js?v=31"></script>
+<script src="assets/js/live.js?v=31"></script>
 </body>
 </html>

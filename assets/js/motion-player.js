@@ -18,7 +18,7 @@
     if (DATA || dataLoading) return;
     dataLoading = true;
     const sc = document.createElement("script");
-    sc.src = "assets/js/motion.js?v=28";
+    sc.src = "assets/js/motion.js?v=31";
     sc.onload = () => {
       DATA = window.SQ_MOTION || {};
       pendingMounts.splice(0).forEach(m => {
@@ -44,8 +44,8 @@
      celebrate (all chars): 24f @12fps = 2.0s (was 24fps = 1.0s). */
   const TIMING = {
     host: { wave: { fps: 8, pause: 800 }, talk: { fps: 10, pause: 1100 },
-            idle: { fps: 12, pause: 0 }, celebrate: { fps: 12, pause: 400 } },
-    "*": { celebrate: { fps: 12, pause: 300 } }
+            idle: { fps: 8, pause: 0 }, celebrate: { fps: 12, pause: 400 } },
+    "*": { idle: { fps: 8, pause: 0 }, celebrate: { fps: 12, pause: 300 } }
   };
   function timingOf(h) {
     const t = (TIMING[h.charId] || {})[h.seq] || (TIMING["*"] || {})[h.seq];
@@ -82,8 +82,8 @@
     const t = timingOf(h);
     h.frameMs = 1000 / t.fps;
     h.pauseMs = t.pause || 0;
-    if (h.canvas) h.canvas.classList.toggle("sq-breathe",
-      h.charId === "host" && (seq === "idle" || seq === "talk" || seq === "wave"));
+    /* v31: drawn idle breathing/blink — no CSS scale breathing (PNG transform) */
+    if (h.canvas) h.canvas.classList.remove("sq-breathe");
   }
   function draw(h) {
     const entry = sheets[h.charId];
