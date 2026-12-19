@@ -330,6 +330,7 @@
     const tabs = [["orders", "Order များ"], ["users", "ကစားသူများ"],
       ["reports", "မေးခွန်း report"], ["photos", "ပုံ report"],
       ["stats", "စာရင်းအင်း"], ["audit", "Audit log"],
+      ["errors", "Error မှတ်တမ်း"], ["backup", "Backup"],
       ["key", "Key ပြောင်း"]];
     body.innerHTML =
       '<div class="chips adm-tabs">' + tabs.map(([id, label]) =>
@@ -349,6 +350,7 @@
     };
     ({ orders: renderAdmOrders, users: renderAdmUsers, reports: renderAdmReports,
        photos: renderAdmPhotos, stats: renderAdmStats, audit: renderAdmAudit,
+       errors: renderAdmErrors, backup: renderAdmBackup,
        key: renderAdmKey }[adminTab] ||
       renderAdmOrders)();
   }
@@ -424,6 +426,7 @@
         '">Coin ညှိမယ်</button></span></div>').join("")
         : '<p class="sub">မတွေ့ပါ</p>';
       $$("#admUserList [data-adm-adjust]").forEach(b => b.onclick = async () => {
+        if (b.disabled) return; /* v31: double-click double-adjust guard */
         const deltaStr = prompt(b.dataset.admAdjust + " — coin အတိုး/အလျှော့ ပမာဏ " +
           "(ဥပမာ 1000 သို့မဟုတ် -500)");
         if (!deltaStr) return;
@@ -432,6 +435,7 @@
         if (!delta) { toast(ERR.bad_delta); return; }
         const reason = prompt("အကြောင်းရင်း ရိုက်ပါ (audit log မှာ သိမ်းပါမယ်)");
         if (!reason) return;
+        b.disabled = true;
         try {
           const r = await adminApi("admin-coin-adjust", {
             target: b.dataset.admAdjust, delta, reason,
@@ -440,6 +444,7 @@
           toast(r.ok ? "ညှိပြီးပါပြီ — လက်ရှိ ◉ " + mmNum(r.coins) : errText(r));
           $("#admUserSearchBtn").click();
         } catch (e) { toast("ချိတ်ဆက်မှု မအောင်မြင်ပါ"); }
+        finally { b.disabled = false; }
       });
     };
   }
@@ -527,6 +532,46 @@
       (a.reason ? " · " + esc(a.reason) : "") +
       "</span></span></div>").join("")
       : '<p class="sub">Audit log မရှိသေးပါ</p>';
+  }
+  async function renderAdmErrors() {
+    const host = $("#admTabBody"); if (!host) return;
+    let d;
+    try { d = await adminApi("admin-errors", {}); }
+    catch (e) { host.innerHTML = '<p class="sub">ချိတ်ဆက်မှု မအောင်မြင်ပါ</p>'; return; }
+    if (!d.ok) { host.innerHTML = '<p class="sub">' + esc(errText(d)) + "</p>"; return; }
+    host.innerHTML = d.errors.length ? d.errors.map(e =>
+      '<div class="row pay-order"><span style="flex:1;min-width:0"><b>' +
+      esc(e.message) + "</b><span>" + esc(e.source || "-") +
+      (e.line ? ":" + e.line : "") + " · " + esc(e.version || "-") +
+      " · " + esc(e.ua || "-") + " · " + mmNum(e.count) + " ကြိမ် · " +
+      esc(when(e.lastAt)) + "</span></span></div>").join("")
+      : '<p class="sub">Client error မှတ်တမ်း မရှိသေးပါ</p>';
+  }
+  function renderAdmBackup() {
+    const host = $("#admTabBody"); if (!host) return;
+    host.innerHTML =
+      '<div class="sec">Data backup (JSON)</div>' +
+      '<p class="pay-note">Directory data (ကစားသူစာရင်း၊ order၊ report၊ ' +
+      'ပြိုင်ပွဲမှတ်တမ်း၊ audit) ကို JSON ဖိုင်အဖြစ် download လုပ်နိုင်ပါတယ်။ ' +
+      'Admin key/session နှင့် လျှို့ဝှက်များ မပါဝင်ပါ။ ' +
+      'အကောင့်တစ်ခုချင်းစီ၏ coin/profile မှတ်တမ်းသည် သီးခြား သိမ်းထားပြီး ' +
+      'restore နည်းလမ်းကို worker/README.md တွင် ကြည့်ပါ။</p>' +
+      '<button class="bigbtn gold" id="admExportBtn" type="button">Backup JSON download</button>';
+    $("#admExportBtn").onclick = async () => {
+      try {
+        const d = await adminApi("admin-export", {});
+        if (!d.ok) { toast(errText(d)); return; }
+        const blob = new Blob([JSON.stringify(d, null, 2)],
+          { type: "application/json" });
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(blob);
+        a.download = "shwequiz-backup-" +
+          new Date(d.exportedAt).toISOString().slice(0, 10) + ".json";
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+        toast("Backup download စပါပြီ");
+      } catch (e) { toast("ချိတ်ဆက်မှု မအောင်မြင်ပါ"); }
+    };
   }
   function renderAdmKey() {
     const host = $("#admTabBody"); if (!host) return;

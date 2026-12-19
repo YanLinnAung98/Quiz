@@ -145,6 +145,14 @@ function withCors(resp) {
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
+    /* v31: reject oversized bodies before JSON parsing (avatar JSON
+       is the largest legit payload, ~45KB base64). */
+    if (request.method === "POST") {
+      const len = Number(request.headers.get("Content-Length") || 0);
+      if (len > 262144)
+        return withCors(Response.json({ ok: false, error: "body_too_large" },
+          { status: 413 }));
+    }
     if (url.pathname === "/health") {
       return Response.json({ ok: true, game: "shwequiz-live", room: "main",
         account: !!env.ACCOUNT_STORE, friends: !!env.ACCOUNT_STORE,
@@ -152,7 +160,8 @@ export default {
         privateRooms: true, duel: true, avatar: !!env.ACCOUNT_STORE,
         tournament: !!env.ACCOUNT_STORE, rooms: !!env.ACCOUNT_STORE,
         push: !!env.ACCOUNT_STORE, season: !!env.ACCOUNT_STORE,
-        matchStats: !!env.ACCOUNT_STORE });
+        matchStats: !!env.ACCOUNT_STORE, errorLog: !!env.ACCOUNT_STORE,
+        backupExport: !!env.ACCOUNT_STORE });
     }
     if (url.pathname.startsWith("/account/")) {
       if (request.method === "OPTIONS")
@@ -161,6 +170,12 @@ export default {
         return withCors(Response.json({ ok: false, error: "method" }, { status: 405 }));
       if (!env.ACCOUNT_STORE)
         return withCors(Response.json({ ok: false, error: "account_not_deployed" }, { status: 501 }));
+      /* v31: client error reports go to the directory DO, no account
+         name required (guests included); payload is sanitised there. */
+      if (url.pathname === "/account/client-error") {
+        const id = env.ACCOUNT_STORE.idFromName("directory:main");
+        return withCors(await env.ACCOUNT_STORE.get(id).fetch(request));
+      }
       /* public action allowlist — int- / dir-  internal များကို အပြင်က ခေါ်မရပါ */
       const action = url.pathname.split("/").pop();
       const PUBLIC_ACTIONS = ["register", "login", "recover", "me", "sync", "logout",
@@ -236,7 +251,8 @@ export default {
       const ADMIN_ACTIONS = ["admin-login", "admin-logout", "admin-change-key",
         "admin-orders", "admin-order-approve", "admin-order-reject",
         "admin-user-search", "admin-coin-adjust", "admin-reports",
-        "admin-stats", "admin-audit", "admin-avatar-reports", "admin-avatar-remove"];
+        "admin-stats", "admin-audit", "admin-avatar-reports", "admin-avatar-remove",
+        "admin-errors", "admin-export"];
       if (!ADMIN_ACTIONS.includes(action))
         return withCors(Response.json({ ok: false, error: "unknown_action" }, { status: 404 }));
       /* admin action အားလုံး directory DO ထဲမှာ လုပ်သည် (key/session စစ်ဆေးမှု အပါအဝင်) */

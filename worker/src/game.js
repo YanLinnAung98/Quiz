@@ -322,6 +322,9 @@ export class RoomGame {
   disconnect(conn) {
     const c = this.clients.get(conn.clientId);
     if (!c) return;
+    /* v31: stale socket (duplicate tab took over the seat) must not
+       disconnect the live connection. */
+    if (c.conn && c.conn !== conn) return;
     c.connected = false;
     if (c.role === "spectator") {
       this.clients.delete(c.id); this.guesses.delete(c.id);
@@ -681,6 +684,7 @@ export class RoomGame {
   }
   choose(c, side) {
     if (this.phase !== "question" || !this.alive.has(c.id)) return;
+    if (this.phaseEndsAt && this.now() > this.phaseEndsAt) return;
     if (this.isDuel()) {
       if (![0, 1, 2, 3].includes(side)) return;
       if (this.choices.has(c.id)) return; // first answer locks (speed duel)
@@ -694,6 +698,7 @@ export class RoomGame {
       return;
     }
     if (side !== 0 && side !== 1) return;
+    if (this.choices.get(c.id) === side) return; // no-op tap: no broadcast flood
     this.choices.set(c.id, side); // lock မတိုင်ခင် ပြောင်းနိုင်သည်
     this._emit(c, { type: "myChoice", side, round: this.round });
     // ဘက်ရွေးမှု position ကို အားလုံးမြင်ရသည် (chat/guess/အဖြေသာ ဝှက်ထားသည်)
@@ -905,6 +910,12 @@ export class RoomGame {
   /* ---------- message router ---------- */
   handle(conn, msg) {
     if (!msg || typeof msg.type !== "string") return null;
+    /* v31: per-connection flood cap (60 msgs / 10s; chat has its own
+       slow-mode). Bots call methods directly, not via handle(). */
+    const nowMs = this.now();
+    conn._rl = (conn._rl || []).filter(at => at > nowMs - 10000);
+    if (conn._rl.length >= 60) return null;
+    conn._rl.push(nowMs);
     if (msg.type === "join") return this.join(conn, msg);
     const c = this.clients.get(conn.clientId);
     if (!c) return null;

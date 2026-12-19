@@ -88,3 +88,37 @@ window.SQ_CONFIG = { LIVE_WS_URL: "wss://shwequiz-live.<သင့်အကော
 - Panel ဝင်ပြီးရင် "Key ပြောင်း" tab က key အသစ် ပြောင်းနိုင်သည်
   (hash ကို directory DO ထဲ သိမ်းပြီး env hash ထက် ဦးစားပေးသည်)။
 - KBZPay/WavePay နံပါတ်များကို `assets/js/pay-config.js` မှာ ထည့်ပါ။
+
+## Backup / Restore (v31 launch)
+
+Data နေရာများ:
+- **Account တစ်ခုချင်းစီ**: သီးခြား Durable Object (`acct:<nameKey>`) ထဲတွင်
+  profile/coin ledger/PIN hash/recovery hash/session/avatar သိမ်းသည်။
+- **Directory** (`directory:main` DO, key `directory`): ကစားသူစာရင်း (index)၊
+  challenge/invite၊ order များ၊ မေးခွန်း/ပုံ report၊ နေ့စဉ် ပြိုင်ပွဲမှတ်တမ်း၊
+  private room မှတ်တမ်း၊ audit log၊ client error log သိမ်းသည်။
+- **Live room** (`main` / `room:<CODE>` DO): ပွဲအတွင်း အခြေအနေသာ၊
+  ပွဲပြီးလျှင် ရလဒ်ကို account DO များသို့ ပို့သည်။
+
+Backup လုပ်နည်း:
+1. Game ထဲက Admin panel ဝင်ပါ (admin key လိုသည်)။
+2. **Backup** tab → "Backup JSON download" နှိပ်ပါ။ Directory data ကို
+   JSON ဖိုင်အဖြစ် ရပါမည် (admin key/session လျှို့ဝှက်များ မပါဝင်ပါ)။
+3. ဖိုင်ကို လုံခြုံသောနေရာတွင် သိမ်းပါ။ တစ်ပတ်တစ်ခါ လုပ်ရန် အကြံပြုသည်။
+
+Restore မှတ်ချက်:
+- Directory JSON သည် စစ်ဆေးရန်/ပြန်တည်ဆောက်ရန် အထောက်အထားဖြစ်ပြီး
+  တစ်ချက်နှိပ် restore မဟုတ်ပါ။ DO storage ပျက်စီးမှုဖြစ်လျှင်
+  Cloudflare dashboard မှ Durable Object data ကို စစ်ပြီး၊ လိုအပ်ပါက
+  backup JSON မှ directory record ကို script ဖြင့် ပြန်ထည့်ရပါမည်။
+- Account တစ်ခုချင်းစီ၏ coin/profile သည် သီးခြား DO များတွင် ရှိသောကြောင့်
+  directory backup တစ်ခုတည်းဖြင့် account အားလုံး ပြန်မရနိုင်ပါ။
+  အရေးကြီးသော ကာကွယ်မှုမှာ Cloudflare account ကိုယ်တိုင် လုံခြုံအောင်
+  ထားခြင်းနှင့် admin key ကို မမျှဝေခြင်း ဖြစ်သည်။
+
+## Client error log (v31)
+
+Client မှ error ဖြစ်လျှင် အမည်/ကိုယ်ရေးအချက်အလက် မပါဘဲ
+error အမည်/ဖိုင်/line/version ကိုသာ `/account/client-error` သို့ ပို့သည်။
+Directory DO တွင် အများဆုံး ၁၀၀ ခု၊ dedupe + counter ဖြင့် သိမ်းပြီး
+Admin panel → **Error မှတ်တမ်း** tab တွင် ကြည့်နိုင်သည်။

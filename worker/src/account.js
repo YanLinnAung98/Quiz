@@ -41,7 +41,7 @@ export const ACCT_CFG = {
   // coin ledger ကန့်သတ်ချက် — sync တစ်ကြိမ်နဲ့ တစ်နာရီအတွင်း စုစုပေါင်း
   coinGainPerSync: 6000,        // live ဆု အများဆုံး ◉၅,၀၀၀ + solo/daily
   coinLossPerSync: 5000,
-  coinGainPerHour: 20000,
+  coinGainPerHour: 12000,
   coinLossPerHour: 20000,
   migrationCoinCap: 20000,      // guest -> account ပထမဆုံး တင်သွင်းမှု cap
   migrationXpCap: 20000,
@@ -444,14 +444,20 @@ export function clampSync(prev, next, ledger, now) {
   if (next.answeredTotal < next.correctTotal) next.answeredTotal = next.correctTotal;
   /* lifeline တစ်ကြိမ် +၆ ထက်မပို (ဆိုင် တစ်ခါဝယ် +၃) */
   ["fifty", "time"].forEach(k => {
-    if (next.lifelines[k] - prev.lifelines[k] > 6) {
+    const gain = next.lifelines[k] - prev.lifelines[k];
+    if (gain > 0 && delta >= 0) {
+      next.lifelines[k] = prev.lifelines[k]; clamped.push("lifelines." + k);
+    } else if (gain > 6) {
       next.lifelines[k] = prev.lifelines[k] + 6; clamped.push("lifelines." + k);
     }
   });
   /* owned ပစ္စည်း တစ်ကြိမ် အသစ် ၃ ခုထက်မပို */
   const ownCap = (nextList, prevList, field) => {
     const added = nextList.filter(x => !prevList.includes(x));
-    if (added.length > 3) {
+    if (added.length && delta >= 0) {
+      next[field] = prevList.slice();
+      clamped.push(field);
+    } else if (added.length > 3) {
       next[field] = prevList.concat(added.slice(0, 3));
       clamped.push(field);
     }
@@ -598,7 +604,18 @@ export class AccountCore {
   _nameMismatch(rec, body) {
     return rec && body && body.name && nameKey(body.name) !== rec.nameKey;
   }
-  async _save(rec) { await this.storage.put("account", rec); }
+  /* v31 launch: optimistic concurrency. Every record carries _v;
+     a save based on a stale copy throws SQ_CONFLICT and handle()
+     retries the whole action on fresh state. This closes parallel
+     register overwrite + parallel wrong-PIN lockout bypass. */
+  async _save(rec) {
+    const cur = await this.storage.get("account");
+    if ((cur ? cur._v || 0 : 0) !== (rec._v || 0)) {
+      const e = new Error("sq_conflict"); e.code = "SQ_CONFLICT"; throw e;
+    }
+    rec._v = (rec._v || 0) + 1;
+    await this.storage.put("account", rec);
+  }
 
   async _hashSecret(secret) {
     const salt = hex(randomBytes(16, this.rng));
@@ -1412,13 +1429,21 @@ export class AccountCore {
     if (!d.admin || typeof d.admin !== "object")
       d.admin = { sessions: [], fails: 0, lockUntil: 0, keyHash: null };
     if (!Array.isArray(d.admin.sessions)) d.admin.sessions = [];
+    if (!Array.isArray(d.clientErrors)) d.clientErrors = [];
     return d;
   }
   _audit(d, action, detail) {
     d.audit.push({ id: this._genId("AU-"), at: this.now(), action, ...detail });
     if (d.audit.length > 500) d.audit = d.audit.slice(-500);
   }
-  async _dirSave(d) { await this.storage.put("directory", d); }
+  async _dirSave(d) {
+    const cur = await this.storage.get("directory");
+    if ((cur ? cur._v || 0 : 0) !== (d._v || 0)) {
+      const e = new Error("sq_conflict"); e.code = "SQ_CONFLICT"; throw e;
+    }
+    d._v = (d._v || 0) + 1;
+    await this.storage.put("directory", d);
+  }
   _challengeView(c, myKey) {
     const me = c.players[myKey];
     const oppKey = Object.keys(c.players).find(k => k !== myKey);
@@ -1945,6 +1970,12 @@ export class AccountCore {
   async dirRoomCreate(body) {
     const d = await this._dirLoad();
     const now = this.now();
+    /* v31: unauthenticated room-create flood cap (120/hour global) */
+    if (!Array.isArray(d.roomCreateLog)) d.roomCreateLog = [];
+    d.roomCreateLog = d.roomCreateLog.filter(at => at > now - 3600 * 1000);
+    if (d.roomCreateLog.length >= 120)
+      return { status: 429, error: "room_create_rate_limit" };
+    d.roomCreateLog.push(now);
     Object.keys(d.rooms).forEach(k => { if (d.rooms[k].expiresAt < now) delete d.rooms[k]; });
     if (Object.keys(d.rooms).length >= 500)
       return { status: 429, error: "rooms_full" };
@@ -2035,6 +2066,60 @@ export class AccountCore {
     this._audit(d, "avatar-removed", { target: r.name || targetKey });
     await this._dirSave(d);
     return { status: 200, ok: true, hadAvatar: !!r.hadAvatar, name: r.name };
+  }
+
+  /* ---------- v31 launch: client error log (directory DO) ----------
+     No PII: message/source/line/version/UA-family only, truncated,
+     deduped with a counter, capped at 100 entries, global rate cap
+     so a broken client cannot burn free-plan quota. */
+  async dirClientError(body) {
+    const d = await this._dirLoad();
+    const now = this.now();
+    const hourAgo = now - 3600 * 1000;
+    const recent = d.clientErrors.reduce((n, e) =>
+      n + (e.lastAt > hourAgo ? Math.min(e.count, 20) : 0), 0);
+    if (recent >= 240) return { status: 429, error: "error_rate_limit" };
+    const clean = (v, n) => String(v == null ? "" : v)
+      .replace(/[\u0000-\u001f\u007f]/g, " ").slice(0, n);
+    const msg = clean(body && body.message, 220) || "unknown";
+    const src = clean(body && body.source, 120);
+    const line = Math.max(0, Math.min(99999, parseInt(body && body.line, 10) || 0));
+    const ver = clean(body && body.version, 16);
+    const ua = clean(body && body.ua, 60);
+    const key = msg + "|" + src + "|" + line;
+    let entry = d.clientErrors.find(e => e.key === key);
+    if (entry) { entry.count++; entry.lastAt = now; entry.version = ver; }
+    else {
+      entry = { key, message: msg, source: src, line, version: ver, ua,
+        count: 1, firstAt: now, lastAt: now };
+      d.clientErrors.push(entry);
+    }
+    d.clientErrors.sort((a, b) => b.lastAt - a.lastAt);
+    d.clientErrors = d.clientErrors.slice(0, 100);
+    await this._dirSave(d);
+    return { status: 200, ok: true };
+  }
+  async adminErrors(body) {
+    const { d, err } = await this._adminGate(body); if (err) return err;
+    return { status: 200, errors: d.clientErrors.map(e => ({
+      message: e.message, source: e.source, line: e.line,
+      version: e.version, ua: e.ua, count: e.count,
+      firstAt: e.firstAt, lastAt: e.lastAt })) };
+  }
+  /* v31 launch: admin-only backup export of directory-held data
+     (index/orders/reports/tournament/rooms/audit). Secrets and live
+     sessions are stripped; per-account records stay in their own DOs
+     (see worker/README.md backup/restore section). */
+  async adminExport(body) {
+    const { d, err } = await this._adminGate(body); if (err) return err;
+    this._audit(d, "backup-export", {});
+    await this._dirSave(d);
+    return { status: 200, exportedAt: this.now(), backup: {
+      index: d.index, challenges: d.challenges, invites: d.invites,
+      orders: d.orders, reportsByUser: d.reportsByUser,
+      avatarReports: d.avatarReports, tournament: d.tournament,
+      rooms: d.rooms, audit: d.audit.slice(-200),
+      clientErrors: d.clientErrors } };
   }
 
   /* ---------- Step 4: orders (directory DO) ---------- */
@@ -2292,6 +2377,15 @@ export class AccountCore {
   }
 
   async handle(action, body) {
+    for (let attempt = 0; ; attempt++) {
+      try { return await this._handleOnce(action, body); }
+      catch (e) {
+        if (!e || e.code !== "SQ_CONFLICT" || attempt >= 6) throw e;
+        await new Promise(r => setTimeout(r, 15 * (attempt + 1)));
+      }
+    }
+  }
+  async _handleOnce(action, body) {
     switch (action) {
       case "register": return this.register(body);
       case "login": return this.login(body);
@@ -2348,6 +2442,9 @@ export class AccountCore {
       case "admin-audit": return this.adminAudit(body);
       case "admin-avatar-reports": return this.adminAvatarReports(body);
       case "admin-avatar-remove": return this.adminAvatarRemove(body);
+      case "admin-errors": return this.adminErrors(body);
+      case "admin-export": return this.adminExport(body);
+      case "client-error": return this.dirClientError(body);
       /* internal DO-to-DO only */
       case "int-check-block": return this.intCheckBlock(body);
       case "int-request-add": return this.intRequestAdd(body);

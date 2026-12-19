@@ -6,7 +6,7 @@ const MM = "၀၁၂၃၄၅၆၇၈၉";
 const mm = n => String(n).replace(/\d/g, d => MM[d]);
 const mmNum = n => mm(Number(n).toLocaleString("en-US"));
 const KEYS = ["က", "ခ", "ဂ", "ဃ"];
-/* v31 launch: lightweight client error reporting. Max 5 reports per
+/* v32 launch: lightweight client error reporting. Max 5 reports per
    session, deduped, no name/PII — message/source/line/version only. */
 (function () {
   const sent = new Set(); let count = 0;
@@ -25,7 +25,7 @@ const KEYS = ["က", "ခ", "ဂ", "ဃ"];
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ message: String(message || "").slice(0, 220),
           source: String(source || "").split("/").pop().slice(0, 80),
-          line: line || 0, version: "v31", ua }) }).catch(() => {});
+          line: line || 0, version: "v32", ua }) }).catch(() => {});
     } catch (e) { /* never break the game for telemetry */ }
   }
   window.addEventListener("error", e =>
@@ -255,7 +255,7 @@ function loadIntroArt() {
     const i = $(sel); if (i && window.SQ_INTRO_IMG) i.src = window.SQ_INTRO_IMG; }); };
   if (window.SQ_INTRO_IMG) { set(); return; }
   if (introArtLoading) return; introArtLoading = true;
-  const s = document.createElement("script"); s.src = "assets/js/intro.js?v=31";
+  const s = document.createElement("script"); s.src = "assets/js/intro.js?v=32";
   s.onload = set; document.head.appendChild(s);
 }
 function applyMotion() {
@@ -621,7 +621,7 @@ function drawTry() {
   if (c) { $("#tryName").textContent = c.name; $("#tryDesc").textContent = c.desc + (S.ownedCosmetics.includes(c.id) ? " · ပိုင်ဆိုင်ထားသည်" : " · ◉ " + mmNum(c.price)); }
 }
 
-/* ---------- အဆင့်ဇယား (v31: server အစစ်၊ နမူနာ မပါ) ----------
+/* ---------- အဆင့်ဇယား (v32: server အစစ်၊ နမူနာ မပါ) ----------
    week = weekly tournament board, month = season board (same
    tournament-board payload as the tournament screen, window.__sqTour),
    friends = honest empty state pointing at the friends screen. */
@@ -644,6 +644,7 @@ function renderBoard() {
   }
   const tour = window.__sqTour || {};
   const data = tour.data;
+  if (!data && window.__sqFetchTour) window.__sqFetchTour(false);
   const board = data && (boardTab === "week" ? data.weekly : data.season);
   if (!board) {
     host.innerHTML = `<div class="count">${tour.status === "error"
@@ -1114,6 +1115,7 @@ window.SQ = { get state() { return S; }, go, startSolo, answer, save, toast, bee
   const tourServer = { status: "idle", data: null, error: "",
                        fetchedAt: 0, fetching: false };
   window.__sqTour = tourServer; /* v18 weekly section reads this */
+  window.__sqFetchTour = () => fetchTourBoard(false);
   const tourSession = () => (window.SQ_ACCOUNT && SQ_ACCOUNT.session) || null;
   const tourApiBase = () => (window.SQ_ACCOUNT && SQ_ACCOUNT.apiBase()) || "";
   async function tourApi(action, body) {
@@ -1193,6 +1195,7 @@ window.SQ = { get state() { return S; }, go, startSolo, answer, save, toast, bee
       tourServer.fetchedAt = Date.now();
     }
     if (current === "tour") renderTour();
+    if (current === "board") renderBoard();
     renderHomeTour();
     if (window.SQ && SQ.v18 && SQ.v18.render) SQ.v18.render();
     return tourServer.data;
@@ -1542,7 +1545,7 @@ window.SQ = { get state() { return S; }, go, startSolo, answer, save, toast, bee
     <div class="row"><span style="flex:1"><b>မြန်မာ</b><span>အင်္ဂလိပ်ဘာသာ မကြာမီ လာပါမယ်</span></span><span class="sc">ရွေးထားသည်</span></div>
     <div class="fair"><b>မှတ်ချက်</b> · ဆက်တင်များကို ဒီဖုန်းထဲမှာသာ သိမ်းထားပါတယ်။ တုန်ခါမှုက ဖုန်း browser က ခွင့်ပြုမှ အလုပ်လုပ်ပါမယ်။</div>`;
   $("#mainNav").before(settingsScr);
-  /* ---------- v31: Privacy + Terms (plain Burmese) ---------- */
+  /* ---------- v32: Privacy + Terms (plain Burmese) ---------- */
   const privacyScr = document.createElement("section");
   privacyScr.className = "screen"; privacyScr.id = "s-privacy";
   privacyScr.innerHTML = `
@@ -1688,12 +1691,12 @@ window.SQ = { get state() { return S; }, go, startSolo, answer, save, toast, bee
         : "ဆု ◉ ၂၀၀ အထိ · ဝင်ကြည့်ပါ";
       return;
     }
-    const att = data.attempt;
-    el.textContent = data.guest || data.sessionExpired
+    const att = data.attempt || {};
+    el.textContent = data.guest || data.sessionExpired || !data.attempt
       ? "ဆု ◉ ၂၀၀ အထိ · အကောင့်ဝင်ပြီး ကစားပါ"
       : att.status === "done"
       ? "ဆု ◉ ၂၀၀ အထိ · ယနေ့ " + mmNum(att.score) + " မှတ် · အဆင့် " +
-        mm(data.daily.me ? data.daily.me.rank : "—") + "/" + mmNum(data.daily.participants)
+        mm(data.daily && data.daily.me ? data.daily.me.rank : "—") + "/" + mmNum(data.daily ? data.daily.participants : 0)
       : att.status === "in_progress"
       ? "ဆု ◉ ၂၀၀ အထိ · ကစားနေဆဲ " + mm(att.idx) + "/၁၀ · ဆက်ကစားပါ"
       : "ဆု ◉ ၂၀၀ အထိ · မကစားရသေးပါ";

@@ -2231,3 +2231,22 @@ body.duel-on #sqFixed{visibility:hidden}
 .season-mission-meta span{color:var(--muted,#9aa3c7);font-size:.82em}
 .season-bar{display:block;height:6px;border-radius:3px;background:rgba(255,255,255,.12);overflow:hidden}
 .season-bar i{display:block;height:100%;background:linear-gradient(90deg,#e8b84b,#ffd982);border-radius:3px}
+
+/* ===== v32 launch responsive fixes (320px / short screens) ===== */
+.v18-week-day{min-width:0;overflow:hidden}
+.v18-week-day b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media (max-width:380px){
+  .v18-week-days{gap:4px}
+  .v18-week-day{font-size:9.5px;padding:6px 1px;border-radius:10px}
+  .v18-week-day b{font-size:10.5px}
+  .tour-hero-meta b{white-space:nowrap}
+  .tour-prize{white-space:nowrap}
+}
+@media (max-height:700px){
+  /* question must stay fully readable on short phones */
+  .fx-qtext{-webkit-line-clamp:3;font-size:14px;line-height:1.4}
+  .fx-reveal{font-size:12.5px;line-height:1.45}
+  .fx-comments{width:min(64%,260px)}
+  .fx-cbody{font-size:11.5px;-webkit-line-clamp:1}
+  .fx-reacts button{width:44px}
+}

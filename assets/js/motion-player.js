@@ -18,7 +18,7 @@
     if (DATA || dataLoading) return;
     dataLoading = true;
     const sc = document.createElement("script");
-    sc.src = "assets/js/motion.js?v=31";
+    sc.src = "assets/js/motion.js?v=32";
     sc.onload = () => {
       DATA = window.SQ_MOTION || {};
       pendingMounts.splice(0).forEach(m => {

@@ -70,7 +70,7 @@ test("guest migration capped, sync clamps coin gain/loss + hourly ledger", async
   const s2 = await h.core.sync({ name: "Ko", token: r.token, profile: p });
   assert.equal(s2.throttled, true);
 
-  /* တစ်နာရီအတွင်း gain cap ၂၀,၀၀၀ */
+  /* တစ်နာရီအတွင်း gain cap ၁၂,၀၀၀ (v31 launch tightening) */
   let coins = s1.profile.coins;
   for (let i = 0; i < 4; i++) {
     h.tick(2000);
@@ -78,7 +78,7 @@ test("guest migration capped, sync clamps coin gain/loss + hourly ledger", async
       profile: { ...s1.profile, coins: coins + 6000 } });
     coins = s.profile.coins;
   }
-  assert.equal(coins, 20000 + 20000);         /* register ledger 20000 က gain မဟုတ်... */
+  assert.equal(coins, 20000 + 12000);         /* register ledger 20000 က gain မဟုတ်... */
 });
 
 test("sync requires valid token; logout revokes session", async () => {
