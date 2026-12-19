@@ -9,7 +9,11 @@
 // အမှန်ဖြစ်ပြီး ဒီမှာက ပြသရန်သာ ဖြစ်သည် — ပြောင်းရင် နှစ်နေရာလုံး
 // ပြောင်းပါ။ Coin ကို ငွေအဖြစ် ပြန်ထုတ်ခြင်း / လွှဲပြောင်းခြင်း မရပါ။
 // ============================================================
+// Yan (2026-12-19): pay ကို ခဏ ပိတ်ထားသည် — မသုံးသေးပါ။
+// ပြန်ဖွင့်ရန် PAY_ENABLED ကို true ပြောင်းပြီး KBZPay/WavePay နံပါတ် ထည့်ပါ။
+window.PAY_ENABLED = false;
 window.SQ_PAY = {
+  enabled: window.PAY_ENABLED,
   kbzpay: { label: "KBZPay", number: "Yan ထည့်ရန်", name: "Yan ထည့်ရန်" },
   wavepay: { label: "WavePay", number: "Yan ထည့်ရန်", name: "Yan ထည့်ရန်" },
   packs: [

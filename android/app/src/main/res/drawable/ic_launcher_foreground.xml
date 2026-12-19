@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Gold question mark + ring on transparent; adaptive-icon foreground (108dp canvas, art inside 72dp safe zone). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:pathData="M54,24 a30,30 0 1,0 0.01,0"
+        android:strokeColor="#d4a017"
+        android:strokeWidth="3"
+        android:fillColor="#00000000" />
+    <path
+        android:pathData="M43,43 C43,35 48,31 54,31 C60.5,31 65,35.5 65,41.5 C65,48 60,50.5 56.5,53.5 C54,55.6 54,57.5 54,62"
+        android:strokeColor="#f5c542"
+        android:strokeWidth="8.5"
+        android:strokeLineCap="round"
+        android:fillColor="#00000000" />
+    <path
+        android:pathData="M54,70.5 m-4.8,0 a4.8,4.8 0 1,0 9.6,0 a4.8,4.8 0 1,0 -9.6,0"
+        android:fillColor="#f5c542" />
+</vector>

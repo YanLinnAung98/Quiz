@@ -219,7 +219,7 @@ function loadIntroArt() {
     const i = $(sel); if (i && window.SQ_INTRO_IMG) i.src = window.SQ_INTRO_IMG; }); };
   if (window.SQ_INTRO_IMG) { set(); return; }
   if (introArtLoading) return; introArtLoading = true;
-  const s = document.createElement("script"); s.src = "assets/js/intro.js?v=25";
+  const s = document.createElement("script"); s.src = "assets/js/intro.js?v=26";
   s.onload = set; document.head.appendChild(s);
 }
 function applyMotion() {
@@ -458,12 +458,22 @@ function renderMissions() {
 /* ---------- ဆိုင် ---------- */
 let tryCosmetic = null;
 function renderShop() {
-  $("#coinPacks").innerHTML = COIN_PACKS.map((p, i) =>
-    `<div class="shopitem ${p.hot ? "hot" : ""}"><div class="amt">◉ ${mmNum(p.amt)}</div><div class="lbl">${p.label}</div><button data-pack="${i}">${p.price}</button></div>`).join("");
-  $$("#coinPacks [data-pack]").forEach(b => b.onclick = () => {
-    if (window.SQ_PAY_UI) SQ_PAY_UI.openPack(+b.dataset.pack);
-    else toast("ငွေပေးချေမှုစနစ် မကြာမီ လာပါမယ်");
-  });
+  const payEnabled = !!(window.SQ_PAY && SQ_PAY.enabled);
+  const payNote = $("#payNote");
+  if (!payEnabled) {
+    /* Yan: payment ခဏပိတ်ထား — coin ထုပ် ဝယ်ခလုတ် မပြဘဲ မကြာမီ note သာ */
+    $("#coinPacks").innerHTML =
+      `<div class="fair" style="grid-column:1/-1;text-align:center"><b>ငွေပေးချေမှု မကြာမီ</b><br>Coin ထုပ်များ ဝယ်ယူမှုကို ခဏ ပိတ်ထားပါတယ် — ကစားပြီး coin စုနိုင်ပါတယ်။</div>`;
+    if (payNote) payNote.style.display = "none";
+  } else {
+    if (payNote) payNote.style.display = "";
+    $("#coinPacks").innerHTML = COIN_PACKS.map((p, i) =>
+      `<div class="shopitem ${p.hot ? "hot" : ""}"><div class="amt">◉ ${mmNum(p.amt)}</div><div class="lbl">${p.label}</div><button data-pack="${i}">${p.price}</button></div>`).join("");
+    $$("#coinPacks [data-pack]").forEach(b => b.onclick = () => {
+      if (window.SQ_PAY_UI) SQ_PAY_UI.openPack(+b.dataset.pack);
+      else toast("ငွေပေးချေမှုစနစ် မကြာမီ လာပါမယ်");
+    });
+  }
   const life = [
     { id: "fifty", name: "၅၀ : ၅၀ ကတ် ×၃", desc: "Solo သာ · အဖြေမှား ၂ ခု ဖယ်ပေးသည်", price: 150, count: S.lifelines.fifty },
     { id: "time", name: "အချိန်တိုးကတ် ×၃", desc: "Solo သာ · အချိန် ၅ စက္ကန့် တိုးပေးသည်", price: 120, count: S.lifelines.time }

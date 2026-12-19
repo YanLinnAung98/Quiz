@@ -103,6 +103,7 @@
   }
 
   function openPack(index) {
+    if (!CFG().enabled) { toast("ငွေပေးချေမှု မကြာမီ — ခဏ ပိတ်ထားပါတယ်"); return; }
     const pack = (CFG().packs || [])[index];
     if (!pack) return;
     if (!session()) {
