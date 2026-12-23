@@ -1,11 +1,19 @@
 # ရွှေဉာဏ်စမ်း (ShweQuiz) — တည်ဆောက်ရေး Plan
 
 > Repo: https://github.com/YanLinnAung98/Quiz
-> အခြေအနေ: Phase ၁ Yan ဖုန်းမှာ OK ပြီး (2026-12-18)။ Phase ၂ online live ပြီး (Cloudflare deploy ပြီး)။ Cinematic motion v1 ကို Yan ဖုန်းမှာ "အကုန်လုံး ထစ်တယ်" ဟု ငြင်းခဲ့သည် (2026-12-18)။ Movie-frame motion: morph ကို Yan က blur/ခေါင်းမူးဟု ငြင်းပြီး demo v2 အနားသတ် အတည်ပြု၊ "24 frame သုံး" ညွှန်ကြားချက်ဖြင့် 24-frame timeline @24fps (Host wave/talk ပုံဆွဲ ၁၆+hold ၈၊ celebrate ပုံဆွဲ ၄–၈ on twos၊ idle/think pose hold) game ထဲ ထည့်ပြီး — Yan ဖုန်းစစ်ဆေးမှု စောင့်ဆိုင်းဆဲ။ Live Show v8 TV studio
-staging Yan အတည်ပြုပြီး game ထဲ ထည့်ပြီး (2026-12-18): ဘုရားပုံ မပါ၊
-lobby စောင့်ဆိုင်းခန်း + profile pose card၊ Host အဝိုင်း platform၊ ပြိုင်ပွဲဝင်
-ကော်ဇောနီပေါ်၊ အဖြေကွက် က/ခ ကော်ဇောနီ ဘေးနှစ်ဖက်၊ world-camera preview —
-Yan ဖုန်းစစ်ဆေးမှု စောင့်ဆိုင်းဆဲ။
+> အခြေအနေ (v34, Week 1 stability): Phase ၁ Yan ဖုန်းမှာ OK ပြီး
+> (2026-12-18)၊ BGM v3 အတည်ပြုပြီး။ Game သည် v33 အထိ live ပြီး
+> (https://yanlinnaung98.github.io/Quiz/)၊ မေးခွန်း ၁,၀၀၀၊ အကောင့်/
+> သူငယ်ချင်း/ပြိုင်ပွဲ (နေ့စဉ်+အပတ်စဉ်+ရာသီ)/ကိုယ်ပိုင်အခန်း/1v1 duel/
+> profile photo ပါဝင်ပြီး ဖြစ်သည်။ **ငွေပေးချေမှု ဆောက်ထားပြီး
+> ပိတ်ထားသည်** (Yan: မသုံးသေးဘူး)။ Live Show stage/motion ကို
+> အကြိမ်ကြိမ် ပြင်ခဲ့သော်လည်း **Yan ဖုန်း နောက်ဆုံး အတည်ပြုချက်
+> မရသေးပါ** — ယခင် version များတွင် motion ထစ်ခြင်း/blur/design
+> မတူခြင်းကို Yan ဖုန်းစမ်းပြီး ငြင်းခဲ့ဖူးသည် (ဥပမာ cinematic
+> motion v1 "အကုန်လုံး ထစ်တယ်", morph blur/ခေါင်းမူး)။ ဒီ file ရဲ့
+> အောက်ပိုင်း section များသည် version အလိုက် သမိုင်းမှတ်တမ်း ဖြစ်ပြီး
+> "push/deploy စောင့်" ဟု ရေးထားသည်များမှာ ထိုအချိန်က အခြေအနေသာ
+> ဖြစ်သည် — လက်ရှိ အမှန်ကို README.md နှင့် §၁၂ တွင် ကြည့်ပါ။
 
 ## ၁။ Game အနှစ်ချုပ်
 
@@ -33,6 +41,10 @@ Live survival show (၁၀ ယောက်၊ အဖြေဘက်ရွေး�
 - တည်ဆောက်မယ့်နေရာ: ဒီ repo (YanLinnAung98/Quiz)
 
 ## ၃။ မဆုံးဖြတ်ရသေးတာများ (Yan ဆုံးဖြတ်ရန်)
+
+> မှတ်ချက် (v34): အောက်ပါအများစုမှာ ဆောက်လုပ်ရင်း ဆုံးဖြတ်ပြီးသား
+> ဖြစ်သည် — နာမည်/အရောင် သုံးနေပြီး၊ အချိန်မရွေး ကစားနိုင် (bot ဖြည့်)၊
+> disconnect entry ပြန်ပေး၊ character ၆ ယောက် သုံးနေပြီး။
 
 1. Game နာမည် "ရွှေဉာဏ်စမ်း / ShweQuiz" နဲ့ indigo+gold အရောင် အတည်ပြုမလား
 2. Survival mode နာမည် "ရှင်သန်ဉာဏ်စမ်း" နဲ့ tap-to-walk ထိန်းချုပ်ပုံ
@@ -81,7 +93,7 @@ Live survival show (၁၀ ယောက်၊ အဖြေဘက်ရွေး�
 - Server URL မထည့်ရသေးခင် "အစမ်းပွဲ (bot များ)" demo ပွဲအပြည့် ကစားနိုင်သည် (online အတု မလုပ်)
 - **ကျန်စစ်ဆေးချက်:** Yan Cloudflare deploy + URL ထည့်၊ ဖုန်း ၂ လုံးဖြင့် တကယ့် online ပွဲ စမ်းကစား
 
-### Phase ၃ — သူငယ်ချင်း + ပြိုင်ပွဲ + ဆိုင်
+### Phase ၃ — သူငယ်ချင်း + ပြိုင်ပွဲ + ဆိုင် (ဆောက်ပြီး live — 16-ယောက် live knockout မပါ)
 - သူငယ်ချင်း ရှာ/ထည့်၊ async challenge အရင်၊ နောက် live 1v1
 - နေ့စဉ်/အပတ်စဉ် async ပြိုင်ပွဲ၊ ၁၆ ယောက် live knockout
 - ဆိုင်: coin ထုပ် (KBZPay/WavePay + admin အတည်ပြု)၊ အကူအညီကတ် (Solo သာ)
@@ -89,7 +101,7 @@ Live survival show (၁၀ ယောက်၊ အဖြေဘက်ရွေး�
 - Leaderboard
 - **စစ်ဆေးချက်:** Yan ဖုန်းစစ် + ငွေပေးချေမှု စမ်းသပ်
 
-### Phase ၄ — ထုတ်ဝေရေး ပြင်ဆင်မှု
+### Phase ၄ — ထုတ်ဝေရေး ပြင်ဆင်မှု (မေးခွန်း ၁,၀၀၀ ပြီး၊ Android wrapper targetSdk 36 — Play Store မတင်ရသေးပါ)
 - မေးခွန်း ၁,၀၀၀+ စစ်ဆေးပြီး ဖြည့်တင်း
 - Room ထပ်တိုးစနစ် (ကြည့်သူ ~၈၀ ကျော်/တန်းစီ ၅ မိနစ်ကျော်ရင်)
 - Android APK wrapper၊ စွမ်းဆောင်ရည်/အပူ/ဘက်ထရီ စစ်
@@ -138,7 +150,7 @@ Live survival show (၁၀ ယောက်၊ အဖြေဘက်ရွေး�
    ဝင်ရမည် — မထည့်ရင် admin login ပိတ်ထားသည်။ ဝင်ပြီးရင်
    panel ထဲက key အသစ် ပြောင်းနိုင်သည်။
    Coin ပြန်ထုတ်/လွှဲ မရပါ (အလှအပအတွက်သာ၊ အနိုင်ဝယ်မရ)။
-5. Step 5 — Android APK
+5. Step 5 — Android APK (wrapper ရှိပြီး၊ targetSdk 36 Week 1; Play Store မတင်ရသေးပါ)
 
 ## ၉။ v27 — Private room + Live 1v1 + performance (2026-12-19, push/deploy စောင့်)
 
@@ -231,3 +243,38 @@ Live survival show (၁၀ ယောက်၊ အဖြေဘက်ရွေး�
   ၆ အပါ)၊ headless ၃၁/၃၁၊ season/profile screenshot 412×915 +
   390×844။ SW cache `shwequiz-v30`။ Payment ဆက်ပိတ်ထားသည်။
   Push/deploy မလုပ်ရသေးပါ — parent လုပ်မည်။ Worker redeploy လိုသည်။
+
+## ၁၂။ v31–v34 နှင့် လက်ရှိ အမှန် (2026-12-23)
+
+- **v31:** idle motion + စင်တက် effect (entrance) ဆိုင်၊ profile pose
+  အဆင့်မြှင့်။ **v32:** client error reporting (server သို့ အများဆုံး
+  ၅ စောင်)၊ Privacy/Terms (မြန်မာဘာသာ ရှင်းရှင်း)၊ အဆင့်ဇယား
+  (#s-board) server အစစ် (နမူနာ ဖယ်ပြီး)၊ PWA install လမ်းညွှန်။
+  **v33:** နေ့စဉ်ပြိုင်ပွဲ podium-first UI (banner ထပ် မရှိ)။
+- **v34 (Week 1 web stability audit):** worker test ၆၆/၆၆ pass။
+  Headless စစ်ဆေးမှု 320×568 / 360×640 / 390×844 / 1280×800 —
+  home၊ Solo ပွဲအပြည့်၊ Live home/lobby/demo bot ပွဲ၊ ပြိုင်ပွဲ
+  နေ့စဉ်/အပတ်စဉ်/ရာသီ tab၊ ဆိုင်၊ profile၊ သူငယ်ချင်း၊ ဆက်တင်
+  toggle (ဂီတ/အသံ/တုန်ခါမှု — အလုပ်လုပ်၊ သိမ်းထား)၊ offline
+  reload + offline Solo။ Console error မရှိ၊ horizontal overflow မရှိ။
+- **v34 ပြင်ဆင်ချက်များ:** (၁) Server ချိတ်မရရင် Live lobby အဆုံးမရှိ
+  ပြန်ချိတ်နေပြီး "စုနေပါတယ်" ဟု လှည့်စားပြနေတာကို ရပ်ပြီး ရှင်းရှင်း
+  ပြောကာ အစမ်းပွဲ (bot) ခလုတ် ပြသည် — entry အသစ်တိုင်း server
+  အစစ်ကို အရင် ပြန်ကြိုးစားသည်။ (၂) အဆင့်ဇယား screen က fetch ကို
+  render တိုင်း ပြန်ခေါ်ပြီး "ဖွင့်နေပါတယ်" မှာ တစ်ဆို့ကာ server ကို
+  အဆက်မပြတ် ခေါ်နေတာကို stale-guard ဖြင့် ပြင်သည်။ (၃) `#live`/
+  `#lobby` deep link က nav/exit မရှိသော stage အသေသို့ ရောက်တာကို
+  Live home သို့ လွှဲသည်။ (၄) အခန်းဝင်ရာတွင် network ပြတ်တာကို
+  "အခန်း မတွေ့ပါ" ဟု မှားပြောတာကို ခွဲခြားပြသည်။ (၅) index.html
+  သူငယ်ချင်း placeholder "မကြာမီ" စာသား အဟောင်းကို အမှန်ပြင်သည်။
+  (၆) ပြိုင်ပွဲ error row ကျဉ်းကြပ်မှုကို wrap ပြင်သည်။
+  Version marker အားလုံး v34 (SW cache `shwequiz-v34`၊ lazy-load
+  `?v=34` အပါအဝင် — ယခင် `?v=32` ကျန်နေတာများ ပြင်ပြီး)။
+- **Android wrapper:** targetSdk 36 / compileSdk 36 / minSdk 26
+  (Week 1)။ Play Store မတင်ရသေးပါ။
+- **စောင့်ဆိုင်းဆဲ / မပါသေးပါ (ရိုးသားစွာ):** Yan ဖုန်း နောက်ဆုံး
+  အတည်ပြုချက် (Live stage/motion အပါအဝင်)၊ ဖုန်း ၂ လုံး online
+  ပွဲ စမ်းသပ်မှု၊ account deletion၊ chat report/block (နောက်
+  week များ)၊ ငွေပေးချေမှု ဖွင့်ရန် Yan ဆုံးဖြတ်ချက် + KBZPay/WavePay
+  နံပါတ် + coin ထုပ် ဈေးနှုန်း အတည်ပြုချက်၊ တကယ့် ဖုန်း Web Push
+  စမ်းသပ်မှု၊ coin အပြည့်အဝ server-authoritative ဖြစ်ရေး။

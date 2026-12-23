@@ -2,8 +2,14 @@
 <resources>
     <style name="Theme.ShweQuiz" parent="Theme.AppCompat.NoActionBar">
         <item name="android:windowBackground">@drawable/splash</item>
+        <!-- Edge-to-edge is enforced at targetSdk 35+; bar colors below only
+             affect older devices / transient bars. No opt-out attribute:
+             windowOptOutEdgeToEdgeEnforcement is disabled at targetSdk 36. -->
         <item name="android:statusBarColor">#0d0b2e</item>
         <item name="android:navigationBarColor">#0d0b2e</item>
         <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
+        <item name="android:enforceNavigationBarContrast">false</item>
+        <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>
     </style>
 </resources>

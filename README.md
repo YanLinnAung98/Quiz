@@ -1,60 +1,64 @@
 # ရွှေဉာဏ်စမ်း (ShweQuiz)
 
-မြန်မာဘာသာ quiz show game — Solo၊ Live survival show၊ သူငယ်ချင်း၊ ပြိုင်ပွဲများ။
+မြန်မာဘာသာ quiz show game — Solo၊ Live survival show၊ သူငယ်ချင်း၊
+နေ့စဉ်/အပတ်စဉ်/ရာသီ ပြိုင်ပွဲ၊ ကိုယ်ပိုင်အခန်း၊ 1v1 duel။
 Free plan ဖြင့် လည်ပတ်ရန် ဒီဇိုင်းဆွဲထားသည်။
+Live: https://yanlinnaung98.github.io/Quiz/ · လက်ရှိ version **v34**
 
-## အခြေအနေ
+## အခြေအနေ (ရိုးသားစွာ)
 
-**Phase ၁ Yan ဖုန်းမှာ OK ပြီး။ Phase ၂ (Live survival show) online live ပြီး**
-(Cloudflare Worker deploy ပြီး၊ `assets/js/config.js` တွင် wss URL ထည့်ပြီး)။
-**Movie-frame motion (Yan အတည်ပြုပြီး၊ 2026-12-18)** — morph motion ကို Yan က
-blur/ခေါင်းမူးသည်ဟု ငြင်းပြီး movie-frame demo v2 အနားသတ်ကို အတည်ပြုကာ
-"24 frame သုံး" ဟု ညွှန်ကြားခဲ့သည်။ Morph/warp လုံးဝ မပါ၊ ဆွဲထားသော frame သာ။
-24-frame timeline @24fps on ones: Host wave/talk = ပုံဆွဲ ၁၆ ပုံ + hold ၈;
-တိုက်ပုံ celebrate = ပုံဆွဲ ၈ ပုံ on twos; ကျန် celebrate = ပုံဆွဲ ၄ ပုံ on twos
-ping-pong x2; idle/think = ပုံဆွဲ ၁ ပုံ hold (မျက်တောင်/အသက်ရှူ မပါ);
-မျက်မှန်ဦး celebrate = pose hold (sheet စောင့်ဆိုင်း)။ Generator:
-`tools/make_motion_movie.py`။ Game ထဲ ထည့်ပြီး Yan ဖုန်းစစ်ဆေးမှု စောင့်ဆိုင်းဆဲ။
-**Live Show v8 TV studio staging (Yan approved, 2026-12-18)** — ဘုရားပုံ မပါ၊
-TV studio ခန်း သက်သက်: lobby စောင့်ဆိုင်းခန်း + မျက်နှာပြင်ကြီး + တံခါးမီးနီ +
-ကိုယ်တစ်ပိုင်း profile pose card များ; studio စင် LED wall၊ Host စင်အလယ်
-အဝိုင်း platform ပေါ်၊ ပြိုင်ပွဲဝင်များ ကော်ဇောနီပေါ်၊ အဖြေကွက် က/ခ ကော်ဇောနီ
-ဘေးနှစ်ဖက် + signal တိုင် (မှန်စိမ်း/မှားနီ)၊ မှားသူ ထွက်၊ ကျန်သူ ကော်ဇောနီ
-အလယ် ပြန်စု၊ champion platform ရှေ့ confetti။ Preview = world-camera
-(wide → Host dolly-in → pull-back၊ စင်+လူ+ပတ်ဝန်းကျင် အတူကြီး/အတူဝေး)။
-Backdrop များ `assets/js/stage.js` တွင် lazy load (live ဝင်မှသာ)။
-Yan ဖုန်းစစ်ဆေးမှု စောင့်ဆိုင်းဆဲ။
-**Live Show v6 (Yan approved preview v5 + BGM v3, 2026-12-18)** — TV stage
-environment အဆင့်မြှင့် (ရွှေတိုင်၊ မီးပုံး၊ အချိတ်အနားသတ်၊ သစ်သားစင်၊ ကော်ဇောနီ၊
-ပန်းအိုး၊ မြူ၊ ပရိသတ်)၊ lobby ကိုယ်တစ်ပိုင်း profile pose card များ၊ signal-light
-တိုင် ၂ တိုင် + မြေကွက်လပ် ၂ ခု (မှန်စိမ်း/မှားနီ)၊ မှားသူ စင်အောက်ဆင်းထွက်၊
-ကျန်သူ အလယ်ပြန်စု၊ profile pose/frame/နောက်ခံ ဆိုင်မှာ ဝယ်/တပ် (live ထဲ မဝယ်ရ)၊
-TV show BGM cue များ WebAudio synthesis (`assets/js/bgm.js`၊ mute ခလုတ်ပါ)။
-Yan ဖုန်းစစ်ဆေးမှု စောင့်ဆိုင်းဆဲ။
-သူငယ်ချင်း / ပြိုင်ပွဲ / ငွေပေးချေမှုတို့သည် Phase ၃ အတွက် "မကြာမီ" ဖြစ်သည်။
+- **Phase ၁ (Solo အခြေခံ) Yan ဖုန်းမှာ OK ပြီး။ BGM v3 အတည်ပြုပြီး။**
+- Live Show stage/motion ကို အကြိမ်ကြိမ် ပြင်ဆင်ခဲ့သော်လည်း
+  **Yan ဖုန်းမှာ နောက်ဆုံး အတည်ပြုချက် မရသေးပါ** — ယခင် version များမှာ
+  motion ထစ်ခြင်း၊ blur၊ design နဲ့ မတူခြင်းတို့ကို Yan က ဖုန်းစမ်းပြီး
+  ငြင်းခဲ့ဖူးသည်။ လက်ရှိ build ကို Yan ဖုန်းစစ်ဆေးမှု စောင့်ဆိုင်းဆဲ ဖြစ်သည်။
+- **ဖုန်း ၂ လုံးဖြင့် တကယ့် online ပွဲ စမ်းကစားမှု မလုပ်ရသေးပါ။**
+- **ငွေပေးချေမှု ဆောက်ထားပြီး ပိတ်ထားသည်** (`assets/js/pay-config.js` မှာ
+  `PAY_ENABLED = false`၊ Yan: "pay ကို ခဏ ပိတ်ထားလိုက် မသုံးသေးဘူး")။
+  Coin ထုပ် ဈေးနှုန်းများ Yan အတည်ပြုထားခြင်း မရှိသေးပါ။
+- Host မှာ လူနာမည် လုံးဝ မပါပါ။ Live Show သည် TV studio သက်သက် —
+  ဘုရားပုံ/စေတီ မပါပါ။
+- Android wrapper (`android/`) — targetSdk 36 / compileSdk 36 / minSdk 26
+  (Week 1). **Play Store မတင်ရသေးပါ။**
+- Account ဖျက်ခြင်း (account deletion) နှင့် chat report/block —
+  **မပါသေးပါ၊ နောက် week များအတွက်** စီစဉ်ထားသည်။
 
-## Phase ၁ ပါဝင်မှုများ
+## ပါဝင်မှုများ
 
-- Guest အရင် ဝင်ကစား၊ အမည်သိမ်း၊ တိုးတက်မှု localStorage တွင် သိမ်း
-- Solo quiz: အမျိုးအစား ၆ မျိုး၊ ခက်ခဲမှုအဆင့်၊ မေးခွန်း ၅/၁၀ ခု၊ အချိန်ကန့်သတ်၊
-  အဖြေရှင်းလင်းချက်၊ မေးခွန်းမှား report၊ ၅၀:၅၀ နှင့် အချိန်တိုး အကူအညီကတ် (Solo သာ)
-- မေးခွန်း ၂၀၀ ခု (Batch ၁+၂+၃) (အဖြေစစ်ပြီး၊ ရှင်းပြချက်ပါ) — `data/questions.js`
-- Chibi character ၆ ယောက် ရွေးချယ်မှု + Host ပုံများ (transparent WebP)
-- နေ့စဉ်ဆု (Asia/Yangon ရက်စွဲ၊ ဆက်တိုက်ရက်) + နေ့စဉ်တာဝန်များ
-- ဆိုင်: အကူအညီကတ် ဝယ်ယူ၊ character အလှဆင်ပစ္စည်း စမ်းဝတ်/ဝယ်/လဲဝတ်
-  (အလှအပအတွက်သာ)၊ coin ထုပ်များ "မကြာမီ"
-- အဆင့်ဇယား နမူနာစာရင်း + ကိုယ့်အကောင်းဆုံးမှတ်
-- PWA: manifest + service worker (offline Solo) + icon
-
-## Phase ၂ ပါဝင်မှုများ (Live survival show)
-
-- Server: `worker/` — Cloudflare Worker + Durable Object room တစ်ခု၊
-  တန်းစီ/ready/lobby/အကျော့/ထွက်/revive/champion၊ chat slow-mode၊
-  ကြည့်သူ ခန့်မှန်း % နှင့် reaction၊ anti-cheat (အဖြေ/chat/guess lock မတိုင်ခင် ဝှက်)
-- Client: lobby stage (spotlight host ဝင်လာပုံ၊ podium ၁၀ ခု)၊ arena ဘက်ရွေး၊
-  ကြည့်သူ panel၊ champion + confetti၊ ဝင်ကြေး/ဆု coin စနစ်
-- Server URL မရှိသေးရင် "အစမ်းပွဲ (bot များ)" demo — ရှင်းရှင်းလင်းလင်း တပ်ထားပြီး
-  online အတု မလုပ်ပါ
+- **Solo quiz** — အမျိုးအစားရွေး၊ ခက်ခဲမှုအဆင့်၊ မေးခွန်း ၅/၁၀ ခု၊
+  အချိန်ကန့်သတ်၊ ရှင်းပြချက်၊ မေးခွန်းမှား report၊ ၅၀:၅၀ နှင့်
+  အချိန်တိုး အကူအညီကတ် (Solo သာ)။ **Offline ကစားနိုင်သည်** (PWA cache)။
+- **မေးခွန်း ၁,၀၀၀ ခု** — `data/questions.js` (အဖြေစစ်ပြီး၊ ရှင်းပြချက်ပါ)။
+- **အကောင့်** — အမည် + PIN register/login၊ recovery code၊ guest အရင်
+  ကစားပြီး နောက်မှ အကောင့်ဖွင့်ရင် တိုးတက်မှု တင်သွင်းပေးသည်။
+  Coin/XP/ပစ္စည်းများ server မှာ သိမ်းသည် (Cloudflare Worker)။
+- **Live survival show** — ကစားသူ ၁၀ ယောက် (လူမပြည့်ရင် bot ဖြည့်)၊
+  က/ခ ဘက်ရွေး၊ မှားရင်ထွက်၊ revive၊ champion ဆု၊ ကြည့်သူ ခန့်မှန်း %၊
+  chat (slow-mode)၊ reaction။ Server က referee — အဖြေမှန်ကို
+  lock မတိုင်ခင် client ကို မပို့ပါ။ Server ချိတ်မရရင် ရှင်းရှင်းလင်းလင်း
+  တပ်ထားသော "အစမ်းပွဲ (bot များ)" demo ကစားနိုင်သည် (online အတု မလုပ်ပါ)။
+- **သူငယ်ချင်း** — အမည်ရှာ၊ friend request လက်ခံ/ငြင်း၊ block/unblock၊
+  အချိန်မတူဘဲ စိန်ခေါ်ပြိုင် (async challenge၊ မေးခွန်း ၁၀ ခု အတူတူ၊
+  server အမှတ်တွက်)၊ Live ဖိတ်ခေါ် code/link။
+- **ကိုယ်ပိုင်အခန်း + 1v1 duel** — code/link ဖြင့် သီးခြားအခန်း၊ host က
+  ပွဲစ ဆုံးဖြတ်၊ bot ဖြည့် toggle၊ ဝင်ကြေး/ဆု မရှိ။ Duel: မေးခွန်း ၁၀ ခု၊
+  အဖြေ ၄ ခု၊ မြန်နှုန်း bonus။
+- **ပြိုင်ပွဲ (server အစစ်၊ နမူနာ မပါ)** — နေ့စဉ် (Asia/Yangon ရက်အလိုက်
+  လူတိုင်း မေးခွန်း ၁၀ ခု အတူတူ၊ တစ်ရက် တစ်ကြိမ်၊ ဆု အဖြေမှန် × ◉၂၀)၊
+  အပတ်စဉ် (တနင်္လာ–တနင်္ဂနွေ စုပေါင်း)၊ ရာသီ (တစ်လတာ စုပေါင်း +
+  season missions + badge tier)။ ဧည့်သည် အဆင့်ဇယား ကြည့်နိုင်ပြီး
+  ကစားဖို့ အကောင့် လိုသည်။
+- **Profile** — character ၆ ယောက် ရွေးချယ်မှု၊ **profile photo တင်နိုင်**
+  (256×256 JPEG၊ report/admin ဖယ်ရှားစနစ်ပါ)၊ stats၊ achievement
+  တံဆိပ်များ၊ ဆက်တင်များ (ဂီတ/အသံ/တုန်ခါမှု toggle — သိမ်းထားသည်)။
+- **ဆိုင်** — အကူအညီကတ်၊ Live Show profile pose/frame/နောက်ခံ၊
+  စင်တက် effect၊ character အလှဆင်ပစ္စည်း (အလှအပအတွက်သာ၊
+  live ပွဲထဲမှာ မဝယ်ရ၊ အသာစီး မရပါ)။ Coin ထုပ်များ — ငွေပေးချေမှု
+  ပိတ်ထားသောကြောင့် ဝယ်မရသေးပါ။
+- **နေ့စဉ်ဆု + တာဝန်များ**၊ Web Push အကြောင်းကြားစာ (browser/PWA သာ၊
+  Android WebView မှာ မရပါ — တကယ့် ဖုန်း push စမ်းသပ်မှု မလုပ်ရသေးပါ)။
+- **PWA** — manifest + service worker (shell cache `shwequiz-v34`၊
+  offline Solo) + icon။
 
 ## ဖွင့်ကြည့်ရန်
 
@@ -65,21 +69,31 @@ python3 -m http.server 8000
 # browser မှာ http://localhost:8000 ဖွင့်ပါ
 ```
 
-GitHub Pages တွင် root ကနေ တိုက်ရိုက် ထုတ်ဝေနိုင်သည်။
+GitHub Pages တွင် root ကနေ တိုက်ရိုက် ထုတ်ဝေသည်။
+Server: `worker/` — Cloudflare Worker + Durable Object
+(deploy အဆင့်ဆင့်ကို `worker/README.md` တွင် ကြည့်ပါ)။
+Worker test: `node worker/test/*.test.mjs` (ဖိုင်တစ်ခုချင်း run ပါ)။
 
 ## ဖိုင်ဖွဲ့စည်းပုံ
 
 - `index.html` — screen အားလုံး
-- `assets/css/app.css` — indigo stage + gold/teal/purple/pink design
-- `assets/js/app.js` — game logic (vanilla JS)
-- `data/questions.js` — မေးခွန်းဘဏ်
-- `assets/img/` — Host/character cutout များနှင့် icon
+- `assets/css/app.css` — indigo stage + gold design
+- `assets/js/app.js` — Solo/profile/ဆိုင်/ပြိုင်ပွဲ client
+- `assets/js/live.js` — Live show client (online + bot demo)
+- `assets/js/account.js` / `friends.js` / `pay.js` / `avatar.js` —
+  အကောင့် / သူငယ်ချင်း / ငွေပေးချေမှု (ပိတ်ထား) / profile photo
+- `assets/js/config.js` — Live server URL · `assets/js/pay-config.js` — pay ဆက်တင်
+- `data/questions.js` — မေးခွန်းဘဏ် ၁,၀၀၀
+- `worker/` — Cloudflare Worker server + unit tests (`worker/test/`)
+- `android/` — Android wrapper (targetSdk 36)
 - `sw.js`, `manifest.webmanifest` — PWA
-- `PLAN.md` — တည်ဆောက်ရေး အစီအစဉ် · `docs/FREE_PLAN.md` — free plan ချွေတာရေး
-- `design/` — အတည်ပြု template နှင့် preview sequence demo
+- `PLAN.md` — တည်ဆောက်ရေး အစီအစဉ်နှင့် version မှတ်တမ်း
 
 ## ကန့်သတ်ချက်များ (ရိုးသားစွာ)
 
-- တကယ့် online သည် Cloudflare deploy + URL ထည့်ပြီးမှ အလုပ်လုပ်မည် (မထည့်ရသေးခင် bot demo သာ)၊ friends/tournament/payment Phase ၃
-- Character များသည် static pose ပုံများသာ — frame-animation sprite နောက်မှ
-- အကောင့်စနစ် မပါသေး၊ တိုးတက်မှုသည် ဒီဖုန်း browser ထဲတွင်သာ သိမ်းသည်
+- Coin အချို့ client-authoritative ဖြစ်နေသေးသည် (sync clamp + ledger
+  cap ဖြင့် ကန့်သတ်ထားသော်လည်း အပြည့်အဝ server-authoritative မဟုတ်သေးပါ)။
+- Live room state သည် Durable Object memory ထဲမှာ ရှိသည်။
+- Chat report/block နှင့် account deletion မပါသေးပါ (နောက် week များ)။
+- Motion သည် ဆွဲထားသော frame များ (movie-frame) ဖြစ်ပြီး
+  ပုံဆွဲအရေအတွက် အကန့်အသတ် ရှိသည် — Yan ဖုန်း အတည်ပြုချက် စောင့်ဆဲ။

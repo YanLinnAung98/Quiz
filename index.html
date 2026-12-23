@@ -15,10 +15,10 @@
 <meta name="twitter:card" content="summary">
 <meta name="twitter:title" content="ရွှေဉာဏ်စမ်း · ShweQuiz">
 <meta name="twitter:description" content="မြန်မာဘာသာ quiz show game — Solo၊ Live show၊ 1v1၊ နေ့စဉ် ပြိုင်ပွဲ။">
-<link rel="manifest" href="manifest.webmanifest?v=33">
-<link rel="icon" type="image/svg+xml" href="assets/img/icon.svg?v=33">
-<link rel="apple-touch-icon" href="assets/img/icon.svg?v=33">
-<link rel="stylesheet" href="assets/css/app.css?v=33">
+<link rel="manifest" href="manifest.webmanifest?v=34">
+<link rel="icon" type="image/svg+xml" href="assets/img/icon.svg?v=34">
+<link rel="apple-touch-icon" href="assets/img/icon.svg?v=34">
+<link rel="stylesheet" href="assets/css/app.css?v=34">
 </head>
 <body>
 <div id="sqLoading" role="status" aria-label="ဖွင့်နေပါတယ်">
@@ -184,6 +184,7 @@ setTimeout(function(){el.remove()},450);}};})();
   </div>
   <div class="count" id="lvStatus">ပွဲ ပြင်ဆင်နေပါတယ်…</div>
   <button class="bigbtn gold" id="lvReadyBtn" style="margin-top:12px;display:none">အဆင်သင့်ဖြစ်ပြီ</button>
+  <button class="bigbtn gold" id="lvDemoBtn" style="margin-top:12px;display:none">အစမ်းပွဲ (bot များ) ကစားမယ်</button>
   <div class="hbtns lv-actions">
     <button class="watchb" id="lvWatchBtn">ကြည့်သူအဖြစ် ကြည့်မယ်</button>
     <button class="watchb" id="lvLeaveBtn">တန်းစီက ထွက်မယ်</button>
@@ -256,16 +257,12 @@ setTimeout(function(){el.remove()},450);}};})();
   <div class="fair" id="lvPlayerNote" style="display:none"><b>တရားမျှတမှု</b> · ကစားနေဆဲမှာ chat နဲ့ ခန့်မှန်း % ကို အဖြေပိတ်ပြီးမှသာ ပြပါမယ်။</div>
 </section>
 
-<!-- သူငယ်ချင်း (Phase ၃) -->
+<!-- သူငယ်ချင်း (friends.js က အပြည့်အစုံ render လုပ်သည်) -->
 <section class="screen" id="s-friends">
-  <h1 class="pg">သူငယ်ချင်းများ<span class="soon-tag">မကြာမီ</span></h1>
-  <p class="sub">အမည် သို့မဟုတ် ID နဲ့ ရှာပြီး စိန်ခေါ်တဲ့စနစ် မကြာမီ လာပါမယ်။ အခုတော့ ကိုယ့်အခန်းကုဒ်ကို မှတ်ထားပါ။</p>
+  <h1 class="pg">သူငယ်ချင်းများ</h1>
+  <p class="sub">အမည်ရှာပြီး သူငယ်ချင်းထည့်၊ စိန်ခေါ်ပြိုင်ဖို့ အကောင့် လိုပါတယ်။ ဖွင့်နေပါတယ်…</p>
   <div class="search"><input id="friendSearch" placeholder="အမည် / ID ရိုက်ရှာပါ"><button id="friendSearchBtn">ရှာမယ်</button></div>
   <div class="roomcode"><b id="roomCode">QZ-0000</b><span>ကျွန်တော့်အခန်းကုဒ် · သူငယ်ချင်းကို ပို့ပေးရန်</span></div>
-  <div class="sec">မကြာမီ ရလာမယ့်အရာများ</div>
-  <div class="row"><span><b>သူငယ်ချင်း ရှာဖွေ/ထည့်သွင်းခြင်း</b><span>အကောင့်စနစ်နဲ့အတူ လာမည်</span></span><span class="sc">မကြာမီ</span></div>
-  <div class="row"><span><b>စိန်ခေါ်မှု ပို့ခြင်း</b><span>အားတဲ့အချိန် ပြန်ဖြေနိုင်တဲ့ ပုံစံ အရင်</span></span><span class="sc">မကြာမီ</span></div>
-  <div class="row"><span><b>တိုက်ရိုက် ၁ ယောက် ၁ ယောက် ပွဲ</b><span>နောက်အဆင့်မှာ ထည့်မည်</span></span><span class="sc">မကြာမီ</span></div>
   <button class="bigbtn" data-go="solo" style="margin-top:16px">တစ်ယောက်တည်း ကစားမယ်</button>
 </section>
 
@@ -352,20 +349,20 @@ setTimeout(function(){el.remove()},450);}};})();
 </nav>
 <div class="toast" id="toast"></div>
 </div>
-<script src="data/questions.js?v=33"></script>
-<script src="assets/js/images.js?v=33"></script>
+<script src="data/questions.js?v=34"></script>
+<script src="assets/js/images.js?v=34"></script>
 <script>document.querySelectorAll("[data-img]").forEach(function(el){var s=window.SQ_IMG&&SQ_IMG[el.getAttribute("data-img")];if(s)el.src=s;});</script>
-<script src="assets/js/motion-player.js?v=33"></script>
-<script src="assets/js/preview.js?v=33"></script>
-<script src="assets/js/config.js?v=33"></script>
-<script src="assets/js/pay-config.js?v=33"></script>
-<script src="assets/js/bgm.js?v=33"></script>
-<script src="assets/js/app.js?v=33"></script>
-<script src="assets/js/account.js?v=33"></script>
-<script src="assets/js/friends.js?v=33"></script>
-<script src="assets/js/pay.js?v=33"></script>
-<script src="assets/js/avatar.js?v=33"></script>
-<script src="assets/js/stage-world.js?v=33"></script>
-<script src="assets/js/live.js?v=33"></script>
+<script src="assets/js/motion-player.js?v=34"></script>
+<script src="assets/js/preview.js?v=34"></script>
+<script src="assets/js/config.js?v=34"></script>
+<script src="assets/js/pay-config.js?v=34"></script>
+<script src="assets/js/bgm.js?v=34"></script>
+<script src="assets/js/app.js?v=34"></script>
+<script src="assets/js/account.js?v=34"></script>
+<script src="assets/js/friends.js?v=34"></script>
+<script src="assets/js/pay.js?v=34"></script>
+<script src="assets/js/avatar.js?v=34"></script>
+<script src="assets/js/stage-world.js?v=34"></script>
+<script src="assets/js/live.js?v=34"></script>
 </body>
 </html>

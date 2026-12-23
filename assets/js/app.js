@@ -25,7 +25,7 @@ const KEYS = ["က", "ခ", "ဂ", "ဃ"];
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ message: String(message || "").slice(0, 220),
           source: String(source || "").split("/").pop().slice(0, 80),
-          line: line || 0, version: "v33", ua }) }).catch(() => {});
+          line: line || 0, version: "v34", ua }) }).catch(() => {});
     } catch (e) { /* never break the game for telemetry */ }
   }
   window.addEventListener("error", e =>
@@ -255,7 +255,7 @@ function loadIntroArt() {
     const i = $(sel); if (i && window.SQ_INTRO_IMG) i.src = window.SQ_INTRO_IMG; }); };
   if (window.SQ_INTRO_IMG) { set(); return; }
   if (introArtLoading) return; introArtLoading = true;
-  const s = document.createElement("script"); s.src = "assets/js/intro.js?v=32";
+  const s = document.createElement("script"); s.src = "assets/js/intro.js?v=34";
   s.onload = set; document.head.appendChild(s);
 }
 function applyMotion() {
@@ -644,7 +644,12 @@ function renderBoard() {
   }
   const tour = window.__sqTour || {};
   const data = tour.data;
-  if (!data && window.__sqFetchTour) window.__sqFetchTour(false);
+  /* v34: only fetch when idle/stale — fetching unconditionally here
+     re-triggered itself on every render, latching the board on
+     "loading" and hammering the server while it was unreachable. */
+  if (!data && window.__sqFetchTour && !tour.fetching &&
+      (tour.status === "idle" || Date.now() - (tour.fetchedAt || 0) > 30000))
+    window.__sqFetchTour(false);
   const board = data && (boardTab === "week" ? data.weekly : data.season);
   if (!board) {
     host.innerHTML = `<div class="count">${tour.status === "error"
@@ -733,14 +738,18 @@ $("#notifRow").onclick = async () => {
     toast("အကြောင်းကြားစာ ဖွင့်လို့ မရပါ — internet စစ်ပြီး ထပ်ကြိုးစားပါ");
   } finally { row.disabled = false; }
 };
-$("#friendSearchBtn").onclick = () => toast("သူငယ်ချင်း ရှာဖွေမှုစနစ် မကြာမီ လာပါမယ်");
+$("#friendSearchBtn").onclick = () => toast("သူငယ်ချင်း ရှာဖွေမှုအတွက် အကောင့် ဝင်ပါ");
 
 /* ---------- စတင် ---------- */
 save(); renderAll();
 const startScreen = (location.hash || "").replace("#", "");
 window.SQ_START_SCREEN = startScreen;
 if (window.__sqLoadDone) requestAnimationFrame(() => window.__sqLoadDone());
-go(["home", "solo", "livehome", "lobby", "live", "friends", "tour", "shop", "daily", "board", "profile", "login"].includes(startScreen) ? startScreen : "login");
+/* v34: #lobby/#live deep links used to land on an inactive stage with
+   no nav and no exit — route them to the live home instead. */
+go(["home", "solo", "livehome", "friends", "tour", "shop", "daily", "board", "profile", "login"].includes(startScreen)
+  ? startScreen
+  : (startScreen === "lobby" || startScreen === "live" ? "livehome" : "login"));
 /* v12 update flow: GitHub Pages caches index.html/sw.js for 600s, so bypass
    the HTTP cache for the worker script, check for a new worker on load and
    whenever the tab is shown again, and reload once when a new worker takes

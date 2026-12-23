@@ -20,6 +20,7 @@
     chat: [], reactions: { clap: 0, heart: 0, wow: 0, laugh: 0 },
     champion: null, phaseEndsAt: null, myId: null, matchId: 0,
     enteredMatch: null, hostEnteredFor: null, connected: false,
+    everConnected: false, connFailed: false,
     revealAt: 0, regroup: false,
     /* v18 live-show drama state */
     duel: false, roundIntroAt: 0, roundIntroRound: 0,
@@ -43,7 +44,7 @@
     if (window.SQ_STAGE) { applyStageBg(); return; }
     if (stageLoading) return; stageLoading = true;
     const sc = document.createElement("script");
-    sc.src = "assets/js/stage.js?v=32";
+    sc.src = "assets/js/stage.js?v=34";
     sc.onload = () => { applyStageBg(); if (V.active) render(); };
     document.head.appendChild(sc);
   }
@@ -226,7 +227,7 @@
     if (!msg || !msg.type) return;
     switch (msg.type) {
       case "welcome":
-        V.myId = msg.id; V.role = msg.role; V.connected = true;
+        V.myId = msg.id; V.role = msg.role; V.connected = true; V.everConnected = true;
         if (msg.room) V.room = { ...V.room, ...msg.room };
         if (msg.token) try { localStorage.setItem("sq-live-token", msg.token); } catch (e) {}
         if (V.phase === "idle") setHostLine(msg.role === "queue" ? "queue" : "welcome");
@@ -397,6 +398,8 @@
       $("#lvCards").innerHTML = seats.map((p, i) => cardHtml(p, i)).join("");
       if (window.SQMotion) SQMotion.syncContainer($("#lvCards"));
     }
+    const demoBtn = $("#lvDemoBtn");
+    if (demoBtn) demoBtn.style.display = V.connFailed ? "block" : "none";
     const readyBtn = $("#lvReadyBtn");
     const showReady = !V.room.private && V.role === "player" && (V.phase === "ready" || V.phase === "idle") && !(me() && me().ready);
     readyBtn.style.display = showReady ? "block" : "none";
@@ -417,6 +420,8 @@
         " · ကုဒ် <b>" + esc(V.room.code || "") + "</b><br>" +
         (V.room.isHost ? "သူငယ်ချင်းတွေ ဝင်လာရင် ပွဲစခလုတ် နှိပ်ပါ" : "Host ပွဲစရန် စောင့်နေပါတယ်") +
         " · ကစားသူ " + mm(V.players.length) + " ယောက်";
+    } else if (V.phase === "idle" && V.connFailed) {
+      html = "Server နဲ့ ချိတ်ဆက်လို့ မရပါ — internet စစ်ပါ။<br>အောက်က အစမ်းပွဲ (bot များ) ကို ကစားနိုင်ပါတယ်၊ သို့မဟုတ် တန်းစီက ထွက်ပြီး ထပ်ကြိုးစားပါ။";
     } else if (V.phase === "idle") {
       html = V.role === "queue"
         ? `တန်းစီနေပါတယ် · အဆင့် <b>${mm(V.queuePos || 1)}</b> / ${mm(V.queueLength)}`
@@ -723,7 +728,10 @@
   }
   function render() {
     renderLobby(); renderLive();
-    if (V.active && window.SQWorld && window.SQ_STAGE) SQWorld.update(V, worldHelpers());
+    /* v34: while server-unreachable, keep the stage overlay hidden so
+       the lobby error state + demo button stay visible */
+    if (V.active && V.connFailed && window.SQWorld && SQWorld.hide) SQWorld.hide();
+    else if (V.active && window.SQWorld && window.SQ_STAGE) SQWorld.update(V, worldHelpers());
     renderDuel(); renderHostPanel();
   }
   /* ---------- v27 private-room host panel (legacy lobby DOM) ---------- */
@@ -923,6 +931,19 @@
       if (ws !== sock) return;
       ws = null;
       V.connected = false;
+      if (V.active && V.mode === "online" && !V.everConnected && wsRetry >= 2) {
+        /* v34: server unreachable from the start — stop the endless
+           retry loop, say so plainly, offer the bot demo instead. */
+        V.connFailed = true;
+        SQ.toast("Server နဲ့ ချိတ်မရပါ — အစမ်းပွဲ (bot) ကစားနိုင်ပါတယ်");
+        /* drop the stage overlay so the lobby status + demo button
+           underneath are actually visible/tappable */
+        if (window.SQWorld && SQWorld.hide) SQWorld.hide();
+        render();
+        const db = $("#lvDemoBtn");
+        if (db) db.scrollIntoView({ block: "center" });
+        return;
+      }
       if (V.active && V.mode === "online") {
         SQ.toast("ချိတ်ဆက်မှု ပြတ်သွားပါတယ် — ပြန်ချိတ်နေပါတယ်");
         wsRetry++;
@@ -1293,6 +1314,10 @@
   function enterLive(intent, opts) {
     intent = intent || "play";
     opts = opts || {};
+    /* v34: every fresh entry retries the real server first, even if a
+       previous entry fell back to the bot demo. */
+    if (ONLINE_URL) V.mode = "online";
+    V.everConnected = false; V.connFailed = false; wsRetry = 0;
     V.room = opts.room
       ? { code: String(opts.room).toUpperCase(), private: true,
           mode: opts.mode === "duel" ? "duel" : "survival",
@@ -1422,7 +1447,9 @@
     const code = (input ? input.value : "").trim().toUpperCase();
     if (!/^[A-Z0-9]{4,8}$/.test(code)) { SQ.toast("အခန်းကုဒ် မှန်မှန်ကန်ကန် ရိုက်ပါ"); return; }
     try { await joinReservedRoom(code, watch); }
-    catch (e) { SQ.toast("အခန်း မတွေ့ပါ — ကုဒ် မှန်မမှန် စစ်ပါ (သက်တမ်း ၆ နာရီ)"); }
+    catch (e) { SQ.toast(e && e.message === "room_not_found"
+      ? "အခန်း မတွေ့ပါ — ကုဒ် မှန်မမှန် စစ်ပါ (သက်တမ်း ၆ နာရီ)"
+      : "Server နဲ့ ချိတ်မရပါ — internet စစ်ပြီး ထပ်ကြိုးစားပါ"); }
   };
   const joinBtn = $("#joinRoomBtn"); if (joinBtn) joinBtn.onclick = () => joinByCode(false);
   const joinWatchBtn = $("#joinRoomWatchBtn"); if (joinWatchBtn) joinWatchBtn.onclick = () => joinByCode(true);
@@ -1433,6 +1460,16 @@
     SQ.beep(880, 0.12);
   };
   $("#lvWatchBtn").onclick = () => enterLive(V.role === "spectator" ? "play" : "watch");
+  const demoBtnEl = $("#lvDemoBtn");
+  if (demoBtnEl) demoBtnEl.onclick = () => {
+    /* v34 offline fallback: clearly-labelled bot demo, never fake online */
+    V.mode = "demo"; V.connFailed = false;
+    if (wsRetryTimer) { clearTimeout(wsRetryTimer); wsRetryTimer = null; }
+    if (ws) { const old = ws; ws = null; try { old.close(); } catch (e) {} }
+    V.phase = "idle"; V.players = [];
+    startDemo(V.intent);
+    render();
+  };
   $("#lvLeaveBtn").onclick = () => {
     if (window.SQWorld && SQWorld.requestExit) SQWorld.requestExit();
     else exitLive();
