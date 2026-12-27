@@ -278,3 +278,17 @@ Live survival show (၁၀ ယောက်၊ အဖြေဘက်ရွေး�
   week များ)၊ ငွေပေးချေမှု ဖွင့်ရန် Yan ဆုံးဖြတ်ချက် + KBZPay/WavePay
   နံပါတ် + coin ထုပ် ဈေးနှုန်း အတည်ပြုချက်၊ တကယ့် ဖုန်း Web Push
   စမ်းသပ်မှု၊ coin အပြည့်အဝ server-authoritative ဖြစ်ရေး။
+
+## ၁၃။ v35 Professional Phase 1 (Weeks 2–4, 2026-12-27)
+
+- Onboarding (ကျော်နိုင်/ပြန်ကြည့်နိုင်) + ချက်ချင်းကစား (ပထမပွဲ လွယ် ၅ ခု)။
+  Home: install banner ထပ် ဖယ်၊ howsteps/showtime ထပ် ဖယ်၍
+  countdown တစ်ကြောင်းသာ။ Offline bar + board/weekly/season
+  error retry ခလုတ်များ။ Settings: animation လျှော့မှု toggle
+  (motion-player ရပ် + CSS + prefers-reduced-motion)၊ Live reminder
+  opt-in (Notification permission; ည ၇:၄၅ Yangon၊ app ဖွင့်ထားစဉ်သာ —
+  server scheduled push မဟုတ်သေး)။ Design system: ရွှေ ဆု/အဓိကသာ၊
+  အစိမ်း/အနီ အမှန်/အမှားသာ ✓/✗ ပါ (Solo/ပြိုင်ပွဲ/Live/duel)၊
+  စာကိုယ် ကြီးမြှင့်၊ touch ≥48px။ Daily challenge strip ရှင်းလင်း။
+  Bot BOT တပ် lobby/arena/ချန်ပီယံ/duel ရလဒ်အထိ။ Share link အားလုံး။
+  Worker မပြောင်း (test ၆၆/၆၆)၊ redeploy မလို။ Yan ဖုန်း verdict စောင့်ဆဲ။

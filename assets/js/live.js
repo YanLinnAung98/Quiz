@@ -167,6 +167,7 @@
     try { if (navigator.vibrate) navigator.vibrate(pattern); } catch (e) {}
   };
   const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const champIsBot = () => !!(V.champion && (V.champion.winnerBot || (V.players || []).some(p => p.id === V.champion.winnerId && p.bot)));
   const charImg = id => (SQ.CHARACTERS.find(c => c.id === id) || SQ.CHARACTERS[0]).img;
   const me = () => V.players.find(p => p.id === V.myId) || null;
   const iAmAlive = () => { const m = me(); return !!(m && m.alive && V.role === "player"); };
@@ -431,7 +432,7 @@
     } else if (V.phase === "lobby") {
       html = `ပွဲ စတော့မယ် · ဆု ◉ ${mmNum(V.prize)}<br><b>${mm(sec == null ? 8 : sec)} စက္ကန့်</b>`;
     } else if (V.phase === "champion") {
-      html = `ချန်ပီယံ <b>${esc(V.champion ? V.champion.winnerName : "")}</b> · နောက်ပွဲ မကြာမီ`;
+      html = `ချန်ပီယံ <b>${esc(V.champion ? V.champion.winnerName : "")}${champIsBot() ? '<span class="bot-tag">BOT</span>' : ""}</b> · နောက်ပွဲ မကြာမီ`;
     } else {
       html = `ပွဲ ကစားနေပါတယ် · အကျော့ <b>${mm(V.round)}</b> · ကျန်သူ ${mm(V.aliveCount)} ယောက်`;
     }
@@ -563,7 +564,7 @@
       rv.style.display = "block";
       rv.innerHTML = V.reveal.revive
         ? "<b>အားလုံး မှားသွားပါတယ်</b> · မည်သူမျှ မထွက်ရပါ — revive round ဆက်ကစားပါမယ်"
-        : `<b>အဖြေမှန် · ${V.reveal.correct === 0 ? "က" : "ခ"} ဘက်</b> · ထွက်သူ ${mm((V.reveal.eliminated || []).length)} ယောက် · ကျန်သူ ${mm(V.aliveCount)} ယောက်` +
+        : `<b>✓ အဖြေမှန် · ${V.reveal.correct === 0 ? "က" : "ခ"} ဘက်</b> · ထွက်သူ ${mm((V.reveal.eliminated || []).length)} ယောက် · ကျန်သူ ${mm(V.aliveCount)} ယောက်` +
           (V.reveal.explanation ? `<br><span>${esc(V.reveal.explanation)}</span>` : "");
     } else rv.style.display = "none";
     // champion panel
@@ -578,7 +579,7 @@
             SQMotion.setChar($("#lvChampImg"), winner.char || "taikpon", "celebrate");
         }
       }
-      $("#lvChampName").textContent = (V.champion.winnerName || "ချန်ပီယံ") + (V.champion.winnerId === V.myId ? " — ကျွန်တော် ချန်ပီယံ" : " ချန်ပီယံ");
+      $("#lvChampName").innerHTML = esc(V.champion.winnerName || "ချန်ပီယံ") + (champIsBot() ? '<span class="bot-tag">BOT</span>' : "") + (V.champion.winnerId === V.myId ? " — ကျွန်တော် ချန်ပီယံ" : " ချန်ပီယံ");
       $("#lvChampSub").textContent = "ဆု ◉ " + mmNum(V.champion.prize) + " · အကျော့ " + mm(V.round) + " ခုအပြီး";
     } else champ.style.display = "none";
     // spectator vs player panels (anti-cheat UI)
@@ -673,7 +674,7 @@
       choose: side => { const b = side === 0 ? $("#lvSideL") : $("#lvSideR"); if (b && !b.disabled) b.click(); },
       revealHtml: () => $("#lvReveal") ? $("#lvReveal").innerHTML : "",
       champHtml: () => `<div class="fx18-rays" aria-hidden="true"></div>
-        <div class="winname">${esc(V.champion.winnerName || "ချန်ပီယံ")}${V.champion.winnerId === V.myId ? " — ကျွန်တော် ချန်ပီယံ" : " ချန်ပီယံ"}</div>
+        <div class="winname">${esc(V.champion.winnerName || "ချန်ပီယံ")}${champIsBot() ? '<span class="bot-tag">BOT</span>' : ""}${V.champion.winnerId === V.myId ? " — ကျွန်တော် ချန်ပီယံ" : " ချန်ပီယံ"}</div>
         <div class="winsub">ဆု ◉ <span id="fx18PrizeCount" data-prize="${V.champion.prize || 0}">၀</span> · အကျော့ ${mm(V.round)} ခုအပြီး</div>
         <button class="bigbtn gold" id="wAgain">နောက်ပွဲ တန်းစီမယ်</button>
         <button class="guestbtn fx18-sharebtn" id="wShare" type="button">မျှဝေမယ်</button>
@@ -818,7 +819,7 @@
     } else if (V.phase === "champion" && V.champion) {
       const c = V.champion;
       body = `<div class="duel-result">
-        <div class="winname">${c.draw ? "သရေကျပါတယ်" : esc(c.winnerName || "") + (c.winnerId === V.myId ? " — ကျွန်တော် အနိုင်ရ" : " အနိုင်ရ")}</div>
+        <div class="winname">${c.draw ? "သရေကျပါတယ်" : esc(c.winnerName || "") + (champIsBot() ? '<span class="bot-tag">BOT</span>' : "") + (c.winnerId === V.myId ? " — ကျွန်တော် အနိုင်ရ" : " အနိုင်ရ")}</div>
         <div class="winsub">${p1 ? esc(p1.name) + " " + mmNum(V.scores[p1.id] || 0) : ""} · ${p2 ? esc(p2.name) + " " + mmNum(V.scores[p2.id] || 0) : ""}</div>
         ${V.room.isHost ? `<button type="button" class="bigbtn gold" id="duelRematch">နောက်တစ်ပွဲ ထပ်ကစားမယ်</button>` : `<p>Host နောက်ပွဲ စရန် စောင့်ပါ…</p>`}
         <button type="button" class="guestbtn" id="duelHome">Live ပင်မသို့ ပြန်မယ်</button>
@@ -834,7 +835,7 @@
         <div class="duel-choices">${q.choices.map((choice, i) => `
           <button type="button" class="duel-choice ${V.myChoice === i ? "sel" : ""} ${revealed && V.reveal.correct === i ? "correct" : ""} ${revealed && V.myChoice === i && V.reveal.correct !== i ? "wrong" : ""}"
             data-duel-choice="${i}" ${can ? "" : "disabled"}>
-            <b>${["က", "ခ", "ဂ", "ဃ"][i]}</b><span>${esc(choice)}</span></button>`).join("")}
+            <b>${["က", "ခ", "ဂ", "ဃ"][i]}</b><span>${esc(choice)}</span>${revealed && V.reveal.correct === i ? '<span class="ans-mark">✓</span>' : revealed && V.myChoice === i ? '<span class="ans-mark">✗</span>' : ""}</button>`).join("")}
         </div>
         ${revealed && V.reveal.explanation ? `<div class="duel-explain">${esc(V.reveal.explanation)}</div>` : ""}
         ${V.phase === "question" && V.myChoice != null ? `<div class="duel-explain">ဖြေပြီးပါပြီ — ပြိုင်ဘက် ဖြေရန် စောင့်ပါ</div>` : ""}
@@ -890,7 +891,7 @@
       if (num) num.textContent = mm(sec == null ? 0 : sec) + " စက္ကန့်";
       if (fill) {
         fill.style.transform = "scaleX(" + Math.min(1, leftMs / total) + ")";
-        fill.style.background = sec <= 3 ? "#e23a5a" : "linear-gradient(90deg,#f6c453,#e05a8a)";
+        fill.style.background = sec <= 3 ? "#f59e0b" : "linear-gradient(90deg,#f6c453,#e05a8a)";
       }
     } else if (num) {
       num.textContent = V.phase === "reveal" ? "အဖြေ ဖွင့်ပြနေသည်" : V.phase === "champion" ? "ပွဲပြီးပါပြီ" : "စောင့်ပါ";

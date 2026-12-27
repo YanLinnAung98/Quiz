@@ -3,7 +3,7 @@
 မြန်မာဘာသာ quiz show game — Solo၊ Live survival show၊ သူငယ်ချင်း၊
 နေ့စဉ်/အပတ်စဉ်/ရာသီ ပြိုင်ပွဲ၊ ကိုယ်ပိုင်အခန်း၊ 1v1 duel။
 Free plan ဖြင့် လည်ပတ်ရန် ဒီဇိုင်းဆွဲထားသည်။
-Live: https://yanlinnaung98.github.io/Quiz/ · လက်ရှိ version **v34**
+Live: https://yanlinnaung98.github.io/Quiz/ · လက်ရှိ version **v35**
 
 ## အခြေအနေ (ရိုးသားစွာ)
 
@@ -57,7 +57,19 @@ Live: https://yanlinnaung98.github.io/Quiz/ · လက်ရှိ version **v34*
   ပိတ်ထားသောကြောင့် ဝယ်မရသေးပါ။
 - **နေ့စဉ်ဆု + တာဝန်များ**၊ Web Push အကြောင်းကြားစာ (browser/PWA သာ၊
   Android WebView မှာ မရပါ — တကယ့် ဖုန်း push စမ်းသပ်မှု မလုပ်ရသေးပါ)။
-- **PWA** — manifest + service worker (shell cache `shwequiz-v34`၊
+- **v35 (Professional Phase 1, Weeks 2–4)** — ကစားသူသစ် လမ်းညွှန်
+  (ကျော်နိုင်၊ ပြန်ကြည့်နိုင်) + "ချက်ချင်းကစား" အဓိကခလုတ် (ပထမပွဲ
+  မေးခွန်းလွယ် ၅ ခု)၊ Home သပ်ရပ်မှု (install banner ထပ် ဖယ်ပြီး)၊
+  offline bar + နေရာတိုင်း ထပ်ကြိုးစားခလုတ်၊ ဆက်တင် animation
+  လျှော့မှု toggle (prefers-reduced-motion ပါ လေးစား)၊ design system
+  (ရွှေ = ဆု/အဓိကသာ၊ အစိမ်း/အနီ = အမှန်/အမှားသာ ✓/✗ ပါ၊ ထိရမယ့်နေရာ
+  ≥48px)၊ ဒီနေ့ စိန်ခေါ်ပွဲ ရှင်းလင်းချက် strip၊ Live Show နေ့တိုင်း
+  ည ၈:၀၀ (Asia/Yangon) countdown + သတိပေးချက် opt-in (အချိန်ဇယားက
+  အသိပေးရန်သာ — တန်းစီ အချိန်မရွေး ဖွင့်ထားသည်; သတိပေးချက်က
+  app ဖွင့်ထားစဉ်သာ၊ server scheduled push မဟုတ်သေးပါ)၊ bot ကို
+  lobby/arena/ရလဒ် အားလုံးမှာ BOT တပ်ထားသည်၊ share စာသားတိုင်း
+  app link ပါသည်။ **Yan ဖုန်း အတည်ပြုချက် မရသေးပါ။**
+- **PWA** — manifest + service worker (shell cache `shwequiz-v35`၊
   offline Solo) + icon။
 
 ## ဖွင့်ကြည့်ရန်

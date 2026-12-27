@@ -15,10 +15,10 @@
 <meta name="twitter:card" content="summary">
 <meta name="twitter:title" content="ရွှေဉာဏ်စမ်း · ShweQuiz">
 <meta name="twitter:description" content="မြန်မာဘာသာ quiz show game — Solo၊ Live show၊ 1v1၊ နေ့စဉ် ပြိုင်ပွဲ။">
-<link rel="manifest" href="manifest.webmanifest?v=34">
-<link rel="icon" type="image/svg+xml" href="assets/img/icon.svg?v=34">
-<link rel="apple-touch-icon" href="assets/img/icon.svg?v=34">
-<link rel="stylesheet" href="assets/css/app.css?v=34">
+<link rel="manifest" href="manifest.webmanifest?v=35">
+<link rel="icon" type="image/svg+xml" href="assets/img/icon.svg?v=35">
+<link rel="apple-touch-icon" href="assets/img/icon.svg?v=35">
+<link rel="stylesheet" href="assets/css/app.css?v=35">
 </head>
 <body>
 <div id="sqLoading" role="status" aria-label="ဖွင့်နေပါတယ်">
@@ -63,11 +63,11 @@ setTimeout(function(){el.remove()},450);}};})();
     <div><div class="pname" id="homeName">ဧည့်သည်</div><div class="psub" id="homeSub">အဆင့် ၁</div></div>
     <div class="pill" id="homeCoins">◉ ၀</div></div>
   <div class="logo"><div class="t1">SHWE QUIZ</div><div class="t2">ရွှေဉာဏ်စမ်း</div><div class="t3">မြန်မြန်ဖြေ · မှန်မှန်ဖြေ · ချန်ပီယံဖြစ်</div></div>
+  <button class="playnow" id="playNowBtn" type="button"><span class="playnow-t">▶ ချက်ချင်းကစား</span><span class="playnow-s" id="playNowSub">မေးခွန်း ၁၀ ခု · ချက်ချင်း စမယ်</span></button>
   <div class="hero">
     <img id="liveIntroImg" class="introimg" alt="Host က ကစားနည်း ရှင်းပြနေသည်">
     <div class="speech" style="margin-top:10px"><b>ရှင်သန်ဉာဏ်စမ်း LIVE</b><span class="soon-tag" id="homeLiveTag">Online</span><br>ကစားသူ ၁၀ ယောက် (လူမပြည့်ရင် bot ဖြည့်ပေးမယ်)၊ ဆု ◉ ၅,၀၀၀ အထိ။</div>
-    <div class="howsteps"><span><b>၁</b> မေးခွန်းဖြေ</span><span><b>၂</b> က/ခ ဘက်ရွေး</span><span><b>၃</b> နောက်ဆုံးကျန်သူ အနိုင်ရ</span></div>
-    <div class="showtime"><span>အချိန်မရွေး ကစားနိုင်</span><span class="next">လူမပြည့်ရင် bot ဖြည့်</span><span>မေးခွန်း ၁,၀၀၀</span></div>
+    <div class="schedline" data-sched></div>
     <div class="hbtns"><button class="join" data-live="play">တန်းစီဝင်မယ်</button><button class="watchb" data-live="watch">Live ကြည့်မယ်</button></div>
   </div>
   <button class="mode m1" data-go="solo"><span class="ic"><svg width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-6 8-6s8 2 8 6"/></svg></span><span><h3>တစ်ယောက်တည်း</h3><p>အမျိုးအစားရွေး · မေးခွန်း ၁၀ ခု · offline ရသည်</p></span><span class="go">›</span></button>
@@ -81,6 +81,9 @@ setTimeout(function(){el.remove()},450);}};})();
   <div class="top"><span class="live">LIVE</span><div><div class="pname">ရှင်သန်ဉာဏ်စမ်း</div><div class="psub">Live Show · ကစားသူ ၁၀ ယောက်</div></div><div class="pill" id="lhCoins">◉ ၀</div></div>
   <p class="sub" style="margin-top:12px">မေးခွန်းတစ်ခုချင်းမှာ မှန်တယ်ထင်တဲ့ဘက် (က / ခ) ကို ရွေးရပ်ပါ။ မှားတဲ့ဘက် ထွက်ရပြီး နောက်ဆုံးကျန်သူက ဆုရပါမယ်။</p>
   <div class="banner"><div><b>ဝင်ကြေး ◉ ၁၀၀ · ဆု ကစားသူ × ◉ ၅၀၀</b><span>ပွဲစမှ ဝင်ကြေး နှုတ်ပါမယ် · လူမပြည့်ရင် bot ဖြည့်ပေးမယ် · ကြည့်သူအဖြစ် ကြည့်ရင် ဝင်ကြေး မလိုပါ၊ အဖြေ ခန့်မှန်းကစားနိုင်ပါတယ်</span></div></div>
+  <div class="schedbox"><div class="schedline" data-sched></div>
+  <button class="remindbtn" id="liveRemindBtn" type="button">ည ၈ နာရီ ပွဲအတွက် သတိပေးချက် ဖွင့်မယ်</button>
+  <p class="sub" style="margin:8px 0 0">အချိန်ဇယားက အသိပေးရန်သာ ဖြစ်ပါတယ် — အချိန်မရွေး တန်းစီဝင်နိုင်ပါတယ်၊ ပိတ်ထားခြင်း မရှိပါ။</p></div>
   <button class="bigbtn gold" data-live="play" style="margin-top:14px">တန်းစီဝင်မယ်</button>
   <div class="hbtns lh-btns"><button class="watchb" data-live="watch">Live ကြည့်မယ်</button><button class="watchb" data-go="home">ပြန်ထွက်</button></div>
   <div class="sec">ကိုယ်ပိုင်အခန်း · သူငယ်ချင်းနဲ့ ကစားမယ်</div>
@@ -349,20 +352,20 @@ setTimeout(function(){el.remove()},450);}};})();
 </nav>
 <div class="toast" id="toast"></div>
 </div>
-<script src="data/questions.js?v=34"></script>
-<script src="assets/js/images.js?v=34"></script>
+<script src="data/questions.js?v=35"></script>
+<script src="assets/js/images.js?v=35"></script>
 <script>document.querySelectorAll("[data-img]").forEach(function(el){var s=window.SQ_IMG&&SQ_IMG[el.getAttribute("data-img")];if(s)el.src=s;});</script>
-<script src="assets/js/motion-player.js?v=34"></script>
-<script src="assets/js/preview.js?v=34"></script>
-<script src="assets/js/config.js?v=34"></script>
-<script src="assets/js/pay-config.js?v=34"></script>
-<script src="assets/js/bgm.js?v=34"></script>
-<script src="assets/js/app.js?v=34"></script>
-<script src="assets/js/account.js?v=34"></script>
-<script src="assets/js/friends.js?v=34"></script>
-<script src="assets/js/pay.js?v=34"></script>
-<script src="assets/js/avatar.js?v=34"></script>
-<script src="assets/js/stage-world.js?v=34"></script>
-<script src="assets/js/live.js?v=34"></script>
+<script src="assets/js/motion-player.js?v=35"></script>
+<script src="assets/js/preview.js?v=35"></script>
+<script src="assets/js/config.js?v=35"></script>
+<script src="assets/js/pay-config.js?v=35"></script>
+<script src="assets/js/bgm.js?v=35"></script>
+<script src="assets/js/app.js?v=35"></script>
+<script src="assets/js/account.js?v=35"></script>
+<script src="assets/js/friends.js?v=35"></script>
+<script src="assets/js/pay.js?v=35"></script>
+<script src="assets/js/avatar.js?v=35"></script>
+<script src="assets/js/stage-world.js?v=35"></script>
+<script src="assets/js/live.js?v=35"></script>
 </body>
 </html>

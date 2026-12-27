@@ -25,7 +25,7 @@ const KEYS = ["က", "ခ", "ဂ", "ဃ"];
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ message: String(message || "").slice(0, 220),
           source: String(source || "").split("/").pop().slice(0, 80),
-          line: line || 0, version: "v34", ua }) }).catch(() => {});
+          line: line || 0, version: "v35", ua }) }).catch(() => {});
     } catch (e) { /* never break the game for telemetry */ }
   }
   window.addEventListener("error", e =>
@@ -255,7 +255,7 @@ function loadIntroArt() {
     const i = $(sel); if (i && window.SQ_INTRO_IMG) i.src = window.SQ_INTRO_IMG; }); };
   if (window.SQ_INTRO_IMG) { set(); return; }
   if (introArtLoading) return; introArtLoading = true;
-  const s = document.createElement("script"); s.src = "assets/js/intro.js?v=34";
+  const s = document.createElement("script"); s.src = "assets/js/intro.js?v=35";
   s.onload = set; document.head.appendChild(s);
 }
 function applyMotion() {
@@ -350,7 +350,7 @@ function showQuestion() {
 function drawTimer() {
   const pct = quiz.timeTotal ? quiz.timeLeft / quiz.timeTotal * 100 : 0;
   const t = $("#quizTimer");
-  t.style.background = `conic-gradient(${quiz.timeLeft <= 5 ? "#e23a5a" : "#f6c453"} ${pct}%,rgba(255,255,255,.12) 0)`;
+  t.style.background = `conic-gradient(${quiz.timeLeft <= 5 ? "#f59e0b" : "#f6c453"} ${pct}%,rgba(255,255,255,.12) 0)`;
   $("#quizTimerNum").textContent = mm(Math.ceil(quiz.timeLeft));
 }
 function updateLifelines() {
@@ -368,8 +368,8 @@ function answer(i) {
   const btns = $$("#quizAns button");
   btns.forEach((b, bi) => {
     b.disabled = true;
-    if (bi === q.answerIdx) b.classList.add("right");
-    else if (bi === i) b.classList.add("wrong");
+    if (bi === q.answerIdx) { b.classList.add("right"); b.insertAdjacentHTML("beforeend", '<span class="ans-mark" aria-label="အဖြေမှန်">✓</span>'); }
+    else if (bi === i) { b.classList.add("wrong"); b.insertAdjacentHTML("beforeend", '<span class="ans-mark" aria-label="အဖြေမှား">✗</span>'); }
   });
   /* Step 2: online challenge အဖြေများကို server အမှတ်တွက်ရန် မှတ်သည် */
   quiz.answers = quiz.answers || [];
@@ -379,10 +379,10 @@ function answer(i) {
   if (i === q.answerIdx) {
     const gained = 100 + Math.round(Math.min(quiz.timeLeft, quiz.baseTotal || quiz.timeTotal)) * 10;
     quiz.score += gained; quiz.correct++;
-    fb.textContent = "မှန်ပါတယ်။ +" + mmNum(gained) + " မှတ်"; fb.className = "";
+    fb.textContent = "✓ မှန်ပါတယ်။ +" + mmNum(gained) + " မှတ်"; fb.className = "";
     beep(880, 0.18); haptic(35);
   } else {
-    fb.textContent = i < 0 ? "အချိန်ကုန်သွားပါပြီ။ အဖြေမှန်ကို အစိမ်းရောင် ပြထားပါတယ်။" : "မှားပါတယ်။ အဖြေမှန်ကို အစိမ်းရောင် ပြထားပါတယ်။";
+    fb.textContent = i < 0 ? "✗ အချိန်ကုန်သွားပါပြီ။ အဖြေမှန်မှာ ✓ ပြထားပါတယ်။" : "✗ မှားပါတယ်။ အဖြေမှန်မှာ ✓ ပြထားပါတယ်။";
     fb.className = "bad"; beep(220, 0.25); haptic([70, 40, 70]);
   }
   $("#quizScore").textContent = mmNum(quiz.score) + " မှတ်";
@@ -653,7 +653,7 @@ function renderBoard() {
   const board = data && (boardTab === "week" ? data.weekly : data.season);
   if (!board) {
     host.innerHTML = `<div class="count">${tour.status === "error"
-      ? "အဆင့်ဇယား ဖွင့်မရသေးပါ — internet စစ်ပြီး ပြိုင်ပွဲ စာမျက်နှာကို တစ်ခါ ဖွင့်ကြည့်ပါ။"
+      ? "အဆင့်ဇယား ဖွင့်မရသေးပါ — internet စစ်ပါ။<br><button class=\"retrybtn\" data-sq-retry-tour type=\"button\">ထပ်ကြိုးစားမယ်</button>"
       : "အဆင့်ဇယား ဖွင့်နေပါတယ်… (ပြိုင်ပွဲ စာမျက်နှာမှ အချက်အလက် ယူသည်)"}</div>` + meRow;
     return;
   }
@@ -1048,12 +1048,12 @@ window.SQ = { get state() { return S; }, go, startSolo, answer, save, toast, bee
       const c = F.challenges[+b.dataset.fxShareCh]; if (!c) return;
       shareText("ရွှေဉာဏ်စမ်း စိန်ခေါ်မှု\nကုဒ်: " + c.code + "\n" + S.name + " ရမှတ်: " +
         c.myScore + " မှတ် (" + c.myCorrect + "/10 မှန်)\n" +
-        "ဒီကုဒ်ကို သူငယ်ချင်းများ စာမျက်နှာမှာ ရိုက်ထည့်ပြီး မေးခွန်းအတူတူ ဖြေကာ အမှတ် နှိုင်းယှဉ်ပါ။");
+        "ဒီကုဒ်ကို သူငယ်ချင်းများ စာမျက်နှာမှာ ရိုက်ထည့်ပြီး မေးခွန်းအတူတူ ဖြေကာ အမှတ် နှိုင်းယှဉ်ပါ။\nhttps://yanlinnaung98.github.io/Quiz/");
     });
   }
   $("#fxCopyCode").onclick = () => copyText(F.friendCode);
   $("#fxShareCode").onclick = () => shareText(
-    "ရွှေဉာဏ်စမ်း မှာ ကျွန်တော့်ကို သူငယ်ချင်း ထည့်ပါ။\nအမည်: " + S.name + "\nသူငယ်ချင်းကုဒ်: " + F.friendCode);
+    "ရွှေဉာဏ်စမ်း မှာ ကျွန်တော့်ကို သူငယ်ချင်း ထည့်ပါ။\nအမည်: " + S.name + "\nသူငယ်ချင်းကုဒ်: " + F.friendCode + "\nhttps://yanlinnaung98.github.io/Quiz/");
   $("#fxAddFriend").onclick = () => {
     const name = $("#fxFriendName").value.trim();
     const code = $("#fxFriendCode").value.trim().toUpperCase();
@@ -1443,16 +1443,17 @@ window.SQ = { get state() { return S; }, go, startSolo, answer, save, toast, bee
     $("#quizAns").innerHTML = reveal.choices.map((c, i) => {
       const cls = c === reveal.correctChoice ? "right"
         : c === reveal.yourChoice ? "wrong" : "";
-      return `<button data-tour-ans="${i}" class="${cls}" disabled><span class="k">${KEYS[i]}</span>${esc(c)}</button>`;
+      const mark = cls === "right" ? '<span class="ans-mark">✓</span>' : cls === "wrong" ? '<span class="ans-mark">✗</span>' : "";
+      return `<button data-tour-ans="${i}" class="${cls}" disabled><span class="k">${KEYS[i]}</span>${esc(c)}${mark}</button>`;
     }).join("");
     const fb = $("#fb");
     if (reveal.wasCorrect) {
-      fb.textContent = "မှန်ပါတယ်။ +" + mmNum(reveal.points) + " မှတ်";
+      fb.textContent = "✓ မှန်ပါတယ်။ +" + mmNum(reveal.points) + " မှတ်";
       fb.className = ""; beep(880, 0.18); buzz(35, true);
     } else {
       fb.textContent = reveal.timedOut
-        ? "အချိန်ကုန်သွားပါပြီ။ အဖြေမှန်ကို အစိမ်းရောင် ပြထားပါတယ်။"
-        : "မှားပါတယ်။ အဖြေမှန်ကို အစိမ်းရောင် ပြထားပါတယ်။";
+        ? "✗ အချိန်ကုန်သွားပါပြီ။ အဖြေမှန်မှာ ✓ ပြထားပါတယ်။"
+        : "✗ မှားပါတယ်။ အဖြေမှန်မှာ ✓ ပြထားပါတယ်။";
       fb.className = "bad"; beep(220, 0.25); buzz([70, 40, 70], true);
     }
     $("#quizExplainText").textContent = reveal.explanation;
@@ -1677,7 +1678,7 @@ window.SQ = { get state() { return S; }, go, startSolo, answer, save, toast, bee
   liveShare.textContent = "ရလဒ်ကို မျှဝေမယ်";
   liveShare.onclick = () => shareText("ရွှေဉာဏ်စမ်း ရှင်သန်ဉာဏ်စမ်း LIVE\n" +
     ($("#lvChampName").textContent || "ချန်ပီယံ") + " · " + ($("#lvChampSub").textContent || "") +
-    "\nသူငယ်ချင်းကုဒ်: " + F.friendCode);
+    "\nသူငယ်ချင်းကုဒ်: " + F.friendCode + "\nhttps://yanlinnaung98.github.io/Quiz/");
   const againBtn = $("#lvAgainBtn");
   if (againBtn) againBtn.before(liveShare);
 
@@ -2011,7 +2012,7 @@ window.SQ = { get state() { return S; }, go, startSolo, answer, save, toast, bee
     const subFn = r => "အဖြေမှန် " + mm(r.correct) + " · ကစားပြီး " + mm(r.days || 0) + " ရက်";
     let body;
     if (!data && tour.status === "error") {
-      body = `<div class="count tour-empty">အပတ်စဉ် အဆင့်ဇယား ဖွင့်မရသေးပါ — internet စစ်ပါ။</div>`;
+      body = `<div class="count tour-empty">အပတ်စဉ် အဆင့်ဇယား ဖွင့်မရသေးပါ — internet စစ်ပါ။<br><button class="retrybtn" data-sq-retry-tour type="button">ထပ်ကြိုးစားမယ်</button></div>`;
     } else if (!data) {
       body = `<div class="count tour-empty">အပတ်စဉ် အဆင့်ဇယား ဖွင့်နေပါတယ်…</div>`;
     } else if (!rows.length) {
@@ -2096,7 +2097,7 @@ window.SQ = { get state() { return S; }, go, startSolo, answer, save, toast, bee
     let boardHtml;
     if (!data) {
       boardHtml = `<div class="count tour-empty">${tour.status === "error"
-        ? "ရာသီ အဆင့်ဇယား ဖွင့်မရသေးပါ — internet စစ်ပါ။"
+        ? 'ရာသီ အဆင့်ဇယား ဖွင့်မရသေးပါ — internet စစ်ပါ။<br><button class="retrybtn" data-sq-retry-tour type="button">ထပ်ကြိုးစားမယ်</button>' 
         : "ရာသီ အဆင့်ဇယား ဖွင့်နေပါတယ်…"}</div>`;
     } else if (!rows.length) {
       boardHtml = `<div class="count tour-empty">ဒီရာသီ ဘယ်သူမှ ပြိုင်ပွဲ မကစားရသေးပါ။</div>`;
@@ -2362,7 +2363,7 @@ window.SQ = { get state() { return S; }, go, startSolo, answer, save, toast, bee
     return offlineNote + `<p class="sub v18-note">install လုပ်ရန် browser menu ထဲက «Install app / ပင်မမျက်နှာပြင်သို့ ထည့်ရန်» ကို ရွေးပါ။ browser က ခွင့်ပြုမှ install ခလုတ် ဒီမှာ ပေါ်လာပါမယ်။</p>`;
   }
   function renderInstall() {
-    [homeInstallBox, settingsInstallBox].forEach(box => {
+    [settingsInstallBox].forEach(box => {
       if (!box.isConnected) return;
       box.innerHTML = (box === settingsInstallBox ? `<div class="sec">app install နှင့် offline</div>` : "") + installHtml();
       $$("[data-v18-install]", box).forEach(b => b.onclick = async () => {
@@ -2501,4 +2502,252 @@ window.SQ = { get state() { return S; }, go, startSolo, answer, save, toast, bee
   save();
   renderV18();
   checkAchievements(); /* retroactive badges (wins/streak/correct already earned) */
+})();
+
+/* ============================================================
+   v35 Professional Phase 1 (Weeks 2–4) — onboarding + play-now,
+   tidy Home, offline/error retry, settings animation toggle,
+   design-system pass (CSS), daily-challenge clarity strip,
+   Live schedule countdown (20:00 Asia/Yangon, informational
+   only — queue stays open) + reminder opt-in.
+   ============================================================ */
+(function () {
+  const F = S.feat;
+  F.settings = Object.assign({ music: true, sfx: true, vibrate: true }, F.settings || {});
+  const mqReduce = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)");
+  if (typeof F.settings.reduceMotion !== "boolean")
+    F.settings.reduceMotion = !!(mqReduce && mqReduce.matches);
+  if (typeof F.onboarded !== "boolean") F.onboarded = (S.games || 0) > 0;
+  if (typeof F.liveReminder !== "boolean") F.liveReminder = false;
+  save();
+
+  /* ---------- reduce animation (in-app + OS preference) ---------- */
+  function applyReduceMotion() {
+    const on = !!F.settings.reduceMotion || !!(mqReduce && mqReduce.matches);
+    document.body.classList.toggle("sq-reduce-motion", on);
+    const st = $("#fxSetAnimState");
+    if (st) st.textContent = F.settings.reduceMotion ? "လျှော့ထားသည်" : "ပုံမှန်";
+    const row = $("#fxSetAnim");
+    if (row) row.classList.toggle("fx-on", !!F.settings.reduceMotion);
+  }
+  if (mqReduce && mqReduce.addEventListener)
+    mqReduce.addEventListener("change", applyReduceMotion);
+
+  /* ---------- play now (first game without reading) ---------- */
+  function playNow() {
+    soloCat = "all";
+    if ((S.games || 0) === 0) { soloDiff = "easy"; soloCount = 5; }
+    else { soloDiff = "medium"; soloCount = 10; }
+    $$("#soloDiff button").forEach(x => x.classList.toggle("sel", x.dataset.diff === soloDiff));
+    $$("#soloCount button").forEach(x => x.classList.toggle("sel", +x.dataset.count === soloCount));
+    catButtons($("#soloCats"), true);
+    startSolo();
+  }
+  const playNowBtn = $("#playNowBtn");
+  if (playNowBtn) playNowBtn.onclick = playNow;
+  const playNowSub = $("#playNowSub");
+  if (playNowSub && (S.games || 0) === 0)
+    playNowSub.textContent = "ပထမပွဲ · မေးခွန်းလွယ် ၅ ခု · ချက်ချင်း စမယ်";
+
+  /* ---------- onboarding (short, skippable, replayable) ---------- */
+  const ob = document.createElement("div");
+  ob.id = "sqOnboard"; ob.hidden = true;
+  ob.setAttribute("role", "dialog"); ob.setAttribute("aria-label", "ကစားနည်း လမ်းညွှန်");
+  ob.innerHTML = `
+    <div class="ob-card">
+      <button class="ob-skip" id="obSkip" type="button">ကျော်မယ် ✕</button>
+      <div class="ob-logo">ရွှေဉာဏ်စမ်း</div>
+      <h2 class="ob-title">ကြိုဆိုပါတယ်</h2>
+      <div class="ob-steps">
+        <div class="ob-step"><b>၁</b><span>မေးခွန်းကို ဖတ်ပါ</span></div>
+        <div class="ob-step"><b>၂</b><span>အဖြေ ၄ ခုထဲက မှန်တာကို နှိပ်ပါ<br>မြန်မြန်မှန်ရင် အမှတ်ပိုရမယ်</span></div>
+        <div class="ob-step"><b>၃</b><span>✓ အဖြေမှန် · ✗ အဖြေမှား<br>ဆု coin နဲ့ အဆင့် တက်လာမယ်</span></div>
+      </div>
+      <button class="playnow ob-play" id="obPlay" type="button"><span class="playnow-t">▶ ချက်ချင်းကစား</span><span class="playnow-s">ပထမပွဲ · မေးခွန်းလွယ် ၅ ခု</span></button>
+      <button class="guestbtn" id="obHome" type="button">ပင်မမျက်နှာပြင် ကြည့်မယ်</button>
+      <p class="sub ob-note">Live Show က နေ့တိုင်း ည ၈ နာရီ အထူးပွဲရှိပြီး အချိန်မရွေးလည်း တန်းစီနိုင်ပါတယ်။</p>
+    </div>`;
+  $(".phone").appendChild(ob);
+  let obShown = false;
+  function closeOnboard() {
+    F.onboarded = true; save();
+    ob.hidden = true;
+  }
+  function showOnboard() { ob.hidden = false; obShown = true; }
+  $("#obSkip").onclick = closeOnboard;
+  $("#obHome").onclick = () => { closeOnboard(); go("home"); };
+  $("#obPlay").onclick = () => { closeOnboard(); playNow(); };
+  /* first Home entry for a brand-new player only */
+  const _go35 = go;
+  go = function (name) {
+    _go35(name);
+    if (name === "home" && !F.onboarded && !obShown && (S.games || 0) === 0)
+      showOnboard();
+  };
+  if (window.SQ) SQ.go = go;
+
+  /* ---------- Live schedule countdown (20:00 Asia/Yangon) ----------
+     Informational only: the queue is never locked by this. */
+  function yangonParts(now) {
+    const y = new Date((now || Date.now()) + 6.5 * 3600 * 1000);
+    return { h: y.getUTCHours(), m: y.getUTCMinutes(), s: y.getUTCSeconds() };
+  }
+  function msToShow(now) {
+    const p = yangonParts(now);
+    const into = ((p.h * 60 + p.m) * 60 + p.s) * 1000;
+    const target = 20 * 3600 * 1000;
+    return into < target ? target - into : target + 24 * 3600 * 1000 - into;
+  }
+  function schedText() {
+    const left = msToShow();
+    const h = Math.floor(left / 3600000), m = Math.floor(left % 3600000 / 60000),
+          s = Math.floor(left % 60000 / 1000);
+    const p = yangonParts();
+    const liveWindow = p.h === 20;
+    return liveWindow
+      ? "နေ့တိုင်း ည ၈:၀၀ Live Show အထူးပွဲ · အခု အထူးပွဲချိန် ဖြစ်ပါတယ် — တန်းစီဝင်ပါ"
+      : "နေ့တိုင်း ည ၈:၀၀ Live Show အထူးပွဲ · စရန် " + mm(h) + " နာရီ " +
+        mm(m) + " မိနစ် " + mm(s) + " စက္ကန့် ကျန်";
+  }
+  function renderSched() {
+    $$("[data-sched]").forEach(el => { el.textContent = schedText(); });
+    const sub = $("#playNowSub");
+    if (sub) sub.textContent = (S.games || 0) === 0
+      ? "ပထမပွဲ · မေးခွန်းလွယ် ၅ ခု · ချက်ချင်း စမယ်"
+      : "မေးခွန်း ၁၀ ခု · ချက်ချင်း စမယ်";
+  }
+  renderSched();
+  setInterval(renderSched, 1000);
+
+  /* ---------- reminder opt-in (notification permission flow) ----------
+     Fires 19:45 Yangon while the app/PWA is open. There is no
+     server-side scheduled push yet, so a fully closed app cannot
+     be woken by this reminder — stated plainly in the UI note. */
+  function renderReminder() {
+    const btn = $("#liveRemindBtn");
+    if (btn) btn.textContent = F.liveReminder
+      ? "သတိပေးချက် ဖွင့်ထားပြီ ✓ (ည ၇:၄၅ သတိပေးမယ်) — ပိတ်ရန် နှိပ်ပါ"
+      : "ည ၈ နာရီ ပွဲအတွက် သတိပေးချက် ဖွင့်မယ်";
+    const st = $("#fxSetRemindState");
+    if (st) st.textContent = F.liveReminder ? "ဖွင့်ထား" : "ပိတ်ထား";
+    const row = $("#fxSetRemind");
+    if (row) row.classList.toggle("fx-on", !!F.liveReminder);
+  }
+  async function toggleReminder() {
+    if (F.liveReminder) {
+      F.liveReminder = false; save(); renderReminder();
+      toast("Live Show သတိပေးချက် ပိတ်ထားပါပြီ");
+      return;
+    }
+    if (!("Notification" in window)) {
+      toast("ဒီ browser/app မှာ အကြောင်းကြားစာ မရပါ — countdown ကို ကြည့်ပြီး ဝင်ပါ");
+      return;
+    }
+    let perm = Notification.permission;
+    if (perm === "default") {
+      try { perm = await Notification.requestPermission(); } catch (e) { perm = "denied"; }
+    }
+    if (perm !== "granted") {
+      toast("အကြောင်းကြားစာ ခွင့်ပြုချက် မရပါ — browser settings မှာ ဖွင့်ပါ");
+      return;
+    }
+    F.liveReminder = true; save(); renderReminder();
+    toast("သတိပေးချက် ဖွင့်ထားပါပြီ — ည ၇:၄၅ မှာ သတိပေးပါမယ် (app ဖွင့်ထားစဉ်)");
+  }
+  const remindBtn = $("#liveRemindBtn");
+  if (remindBtn) remindBtn.onclick = toggleReminder;
+  function checkReminder() {
+    if (!F.liveReminder || !("Notification" in window) ||
+        Notification.permission !== "granted") return;
+    const p = yangonParts();
+    const today = yangonToday();
+    if (p.h === 19 && p.m >= 45 && F.liveReminderLast !== today) {
+      F.liveReminderLast = today; save();
+      const title = "ရွှေဉာဏ်စမ်း Live Show";
+      const opts = { body: "ည ၈ နာရီ အထူးပွဲ မကြာမီ စပါမယ် — တန်းစီဝင်ထားပါ",
+                     icon: "assets/img/icon-192.png", tag: "sq-live-reminder" };
+      if (navigator.serviceWorker && navigator.serviceWorker.ready)
+        navigator.serviceWorker.ready
+          .then(reg => reg.showNotification(title, opts))
+          .catch(() => { try { new Notification(title, opts); } catch (e) {} });
+      else { try { new Notification(title, opts); } catch (e) {} }
+      toast("Live Show အထူးပွဲ ည ၈ နာရီ စပါမယ် — တန်းစီဝင်ထားပါ");
+    }
+  }
+  setInterval(checkReminder, 30000);
+  checkReminder();
+
+  /* ---------- settings additions: animation / reminder / replay ---------- */
+  const settingsScr = $("#s-settings");
+  if (settingsScr) {
+    const box = document.createElement("div");
+    box.id = "v35Settings";
+    box.innerHTML = `
+      <div class="sec">ရွေ့လျားမှု</div>
+      <button class="row fx-toggle" id="fxSetAnim"><span style="flex:1"><b>animation လျှော့မယ်</b><span>character လှုပ်ရှားမှုနှင့် effect များ လျှော့ပြီး ဖုန်းအနိမ့်မှာ ချောမွေ့စေမယ်</span></span><span class="sc" id="fxSetAnimState"></span></button>
+      <div class="sec">Live Show</div>
+      <button class="row fx-toggle" id="fxSetRemind"><span style="flex:1"><b>ည ၈ နာရီ ပွဲ သတိပေးချက်</b><span>ည ၇:၄၅ မှာ သတိပေးမယ် · app ဖွင့်ထားစဉ်သာ (server push မဟုတ်သေးပါ)</span></span><span class="sc" id="fxSetRemindState"></span></button>
+      <button class="row" id="fxReplayOnboard"><span style="flex:1"><b>ကစားနည်း လမ်းညွှန် ပြန်ကြည့်မယ်</b><span>ကစားသူသစ် လမ်းညွှန်ကို ပြန်ဖွင့်မယ်</span></span><span class="sc">›</span></button>`;
+    const note = settingsScr.querySelector(".fair");
+    if (note) note.before(box); else settingsScr.appendChild(box);
+    $("#fxSetAnim").onclick = () => {
+      F.settings.reduceMotion = !F.settings.reduceMotion;
+      save(); applyReduceMotion();
+      toast(F.settings.reduceMotion
+        ? "animation လျှော့ထားပါပြီ"
+        : "animation ပုံမှန် ပြန်ဖွင့်ထားပါပြီ");
+      renderAll();
+    };
+    $("#fxSetRemind").onclick = toggleReminder;
+    $("#fxReplayOnboard").onclick = showOnboard;
+  }
+  applyReduceMotion();
+  renderReminder();
+
+  /* ---------- daily challenge clarity strip ---------- */
+  const tourDaily = $("#fxTourDaily");
+  if (tourDaily && !$("#v35DailyStrip")) {
+    const strip = document.createElement("div");
+    strip.id = "v35DailyStrip"; strip.className = "daily-strip";
+    strip.innerHTML = "<b>ဒီနေ့ စိန်ခေါ်ပွဲ</b> · လူတိုင်း မေးခွန်းအတူတူ ၁၀ ခု · တစ်ရက် တစ်ကြိမ်သာ · အမှတ်ကို server က တွက်ပေးမယ်";
+    tourDaily.prepend(strip);
+  }
+
+  /* ---------- global offline bar + retry (no dead-end) ---------- */
+  const bar = document.createElement("div");
+  bar.id = "sqOfflineBar"; bar.hidden = true;
+  bar.innerHTML = `<span>အင်တာနက် ပြတ်နေပါတယ် — Solo / နေ့စဉ်ဆု offline ကစားနိုင်ပါတယ်</span>
+    <button type="button" id="sqOfflineRetry">ထပ်ကြိုးစားမယ်</button>`;
+  $(".phone").appendChild(bar);
+  function renderOffline() { bar.hidden = navigator.onLine; }
+  window.addEventListener("offline", () => {
+    renderOffline();
+    toast("အင်တာနက် ပြတ်သွားပါပြီ — Solo offline ဆက်ကစားနိုင်ပါတယ်");
+  });
+  window.addEventListener("online", () => {
+    renderOffline();
+    toast("အင်တာနက် ပြန်ရပါပြီ");
+    if (window.__sqFetchTour) window.__sqFetchTour();
+    renderAll();
+  });
+  $("#sqOfflineRetry").onclick = () => {
+    renderOffline();
+    if (!navigator.onLine) { toast("အင်တာနက် မရသေးပါ — Solo offline ကစားနိုင်ပါတယ်"); return; }
+    if (window.__sqFetchTour) window.__sqFetchTour();
+    renderAll();
+    toast("ပြန်ချိတ်ဆက်နေပါတယ်…");
+  };
+  renderOffline();
+  /* board / weekly / season error retry buttons */
+  document.addEventListener("click", e => {
+    const b = e.target.closest("[data-sq-retry-tour]");
+    if (!b) return;
+    if (!navigator.onLine) { toast("အင်တာနက် မရသေးပါ — Solo offline ကစားနိုင်ပါတယ်"); return; }
+    b.disabled = true; b.textContent = "ဖွင့်နေပါတယ်…";
+    if (window.__sqFetchTour) window.__sqFetchTour();
+    setTimeout(() => renderAll(), 600);
+  });
+
+  if (window.SQ) SQ.v35 = { playNow, showOnboard, schedText, msToShow,
+    toggleReminder, applyReduceMotion };
 })();

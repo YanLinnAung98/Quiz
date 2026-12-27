@@ -122,6 +122,7 @@
     if (dt > 250) dt = 250; // tab ပြန်ပေါ်လာချိန် frame ခုန်မသွားစေရန်
     if (stats.intervals.length < 600) stats.intervals.push(dt);
     if (document.hidden) return;
+    if (document.body && document.body.classList.contains("sq-reduce-motion")) return;
     let budget = MAX_DRAW_PER_TICK;
     handles.forEach(h => {
       if (!h.canvas.isConnected) { if (io) io.unobserve(h.canvas); handles.delete(h.canvas); return; }
@@ -139,6 +140,8 @@
     opts = opts || {};
     if (!imgEl) return null;
     if (imgEl.classList && imgEl.classList.contains("sq-head-photo")) return null; /* v28 user photo wins */
+    /* v35 reduce-animation: static image only, no drawn-frame loop */
+    if (document.body && document.body.classList.contains("sq-reduce-motion")) return null;
     if (!DATA) { ensureData(); pendingMounts.push({ el: imgEl, charId, seq, opts }); return { pending: true }; }
     if (!DATA[charId]) return null;
     const existing = findHandle(imgEl);
