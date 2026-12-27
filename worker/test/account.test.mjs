@@ -53,16 +53,16 @@ test("guest migration capped, sync clamps coin gain/loss + hourly ledger", async
   const guest = defaultProfile("Ko");
   guest.coins = 999999; guest.xp = 999999; guest.games = 50;
   const r = await h.core.register({ name: "Ko", pin: "1111", profile: guest });
-  assert.equal(r.profile.coins, 20000);       /* migration cap */
-  assert.equal(r.profile.xp, 20000);
+  assert.equal(r.profile.coins, 6000);        /* v36 migration cap */
+  assert.equal(r.profile.xp, 6000);
   assert.equal(r.profile.games, 50);
 
   h.tick(2000);
   const p = { ...r.profile, coins: r.profile.coins + 100000, xp: 0, games: 0 };
   const s1 = await h.core.sync({ name: "Ko", token: r.token, profile: p, why: "test" });
   assert.equal(s1.status, 200);
-  assert.equal(s1.coinDelta, 6000);           /* per-sync gain cap */
-  assert.equal(s1.profile.xp, 20000);         /* monotonic — မလျော့ */
+  assert.equal(s1.coinDelta, 5500);           /* v36 per-sync gain cap */
+  assert.equal(s1.profile.xp, 6000);         /* monotonic — မလျော့ */
   assert.equal(s1.profile.games, 50);
   assert.ok(s1.clamped.includes("coins"));
 
@@ -78,7 +78,7 @@ test("guest migration capped, sync clamps coin gain/loss + hourly ledger", async
       profile: { ...s1.profile, coins: coins + 6000 } });
     coins = s.profile.coins;
   }
-  assert.equal(coins, 20000 + 12000);         /* register ledger 20000 က gain မဟုတ်... */
+  assert.equal(coins, 6000 + 12000);         /* register ledger 20000 က gain မဟုတ်... */
 });
 
 test("sync requires valid token; logout revokes session", async () => {

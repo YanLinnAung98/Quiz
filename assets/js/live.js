@@ -44,7 +44,7 @@
     if (window.SQ_STAGE) { applyStageBg(); return; }
     if (stageLoading) return; stageLoading = true;
     const sc = document.createElement("script");
-    sc.src = "assets/js/stage.js?v=34";
+    sc.src = "assets/js/stage.js?v=36";
     sc.onload = () => { applyStageBg(); if (V.active) render(); };
     document.head.appendChild(sc);
   }
@@ -179,6 +179,7 @@
   function normalizeChat(m) {
     if (!m) return null;
     const out = { from: m.from || "ကြည့်သူ", char: m.char || null,
+      bot: !!m.bot, account: !!m.account,
       text: String(m.text || ""), ts: m.ts || (Date.now() + (++chatSeq)) };
     out.key = chatKey(out);
     return out.text ? out : null;
@@ -216,7 +217,11 @@
     if (msg.winnerId && msg.winnerId === V.myId && V.championPaidFor !== V.mode + "-" + msg.matchId) {
       V.championPaidFor = V.mode + "-" + msg.matchId;
       const S = SQ.state;
+      /* v36: account winner's prize is also credited server-side;
+         the local add keeps the balance right and the server guard
+         prevents any double credit on sync. */
       S.coins += msg.prize; S.xp += 50; S.games++;
+      if (window.SQ_SAFETY) SQ_SAFETY.track("game_finish", "live");
       S.liveWins = (S.liveWins || 0) + 1;
       SQ.save(); SQ.renderAll();
       SQ.beep(1318, 0.35);
@@ -1115,7 +1120,7 @@
         if (D.stopped || !["question", "reveal"].includes(V.phase)) return;
         const bot = bots[Math.floor(Math.random() * bots.length)];
         const text = BOT_CHAT[Math.floor(Math.random() * BOT_CHAT.length)];
-        const msg = { type: "chat", from: bot.name, char: bot.char, text, ts: Date.now() };
+        const msg = { type: "chat", from: bot.name, char: bot.char, text, ts: Date.now(), bot: true };
         /* anti-cheat (online အတိုင်း): ကစားနေဆဲသူ question မှာ chat မမြင်ရ၊
            reveal ရောက်မှ ထိန်းထားတာတွေ တစ်ပြိုင်နက် ပြသည် */
         if (V.phase === "question" && intent === "play" && D.alive.has(myId)) D.heldChat.push(msg);

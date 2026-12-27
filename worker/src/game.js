@@ -68,6 +68,7 @@ export class RoomGame {
     this.questions = opts.questions || QUESTIONS;
     this.botsEnabled = opts.bots !== false;
     this.onMatchResult = opts.onMatchResult || null; /* v30 server stats */
+    this.onPrize = opts.onPrize || null; /* v36 server-credited live prize */
     this.clients = new Map();      // id -> client {id,name,char,cosmetic,role,token,connected,...}
     this.byToken = new Map();      // token -> client id
     this.seats = [];               // player client ids (match forming / playing)
@@ -780,7 +781,18 @@ export class RoomGame {
         else this._queueRefund(c.token, CFG.entryFee, "botChampion");
       }
     }
-    if (winner && !winner.bot && !winner.connected) {
+    /* v36: an account winner's prize is credited server-side
+       (idempotent ref, token-verified in the account DO), online or
+       offline — no client refund queue needed for them. Guests keep
+       the old client-side prize/refund path. */
+    const prizeServerCredited = !!(winner && !winner.bot && winner.account &&
+      !this.isPrivate() && this.prize > 0);
+    if (prizeServerCredited && this.onPrize) {
+      try { this.onPrize({ name: winner.account.name,
+        token: winner.account.token, amount: this.prize,
+        ref: "live-prize:" + this.matchId }); } catch (e) {}
+    }
+    if (winner && !winner.bot && !winner.connected && !prizeServerCredited) {
       /* ချန်ပီယံ offline ဖြစ်နေရင် ဆုကို နောက်ပြန်ဝင်ချိန် ပေးရန် သိမ်းထားသည် */
       this._queueRefund(winner.token, this.prize, "championPrize");
     }
@@ -803,6 +815,7 @@ export class RoomGame {
       winnerId, winnerName: winner ? winner.name : null,
       winnerChar: winner ? winner.char : null, winnerBot: !!(winner && winner.bot),
       prize: this.isPrivate() ? 0 : (winner && winner.bot ? 0 : this.prize),
+      prizeServerCredited,
       rounds: this.round, mode: this.room.mode, draw,
       scores: this.isDuel() ? Object.fromEntries(this.scores) : null
     });
@@ -879,6 +892,7 @@ export class RoomGame {
     if (!clean) return false;
     c.lastChatAt = t;
     const msg = { type: "chat", from: c.name, char: c.char, text: clean, ts: t,
+      bot: !!c.bot, account: !!c.account,
       avatarName: c.avatar ? c.avatar.name : null,
       avatarVersion: c.avatar ? c.avatar.v : 0 };
     this.chatLog.push(msg);

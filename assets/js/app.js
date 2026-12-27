@@ -25,7 +25,7 @@ const KEYS = ["က", "ခ", "ဂ", "ဃ"];
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ message: String(message || "").slice(0, 220),
           source: String(source || "").split("/").pop().slice(0, 80),
-          line: line || 0, version: "v35", ua }) }).catch(() => {});
+          line: line || 0, version: "v36", ua }) }).catch(() => {});
     } catch (e) { /* never break the game for telemetry */ }
   }
   window.addEventListener("error", e =>
@@ -1585,13 +1585,19 @@ window.SQ = { get state() { return S; }, go, startSolo, answer, save, toast, bee
     <div class="sec">Profile ပုံ</div>
     <div class="fair">တင်ထားသော profile ပုံသည် အကောင့်အမည်ဖြင့် <b>အများမြင်နိုင်ပါသည်</b> — lobby၊ အဆင့်ဇယားနှင့် chat တွင် ပေါ်ပါမည်။ မသင့်တော်သောပုံများကို အခြားကစားသူများ report လုပ်နိုင်ပြီး စီမံသူက ဖယ်ရှားနိုင်ပါသည်။ ကိုယ့်ပုံကို အချိန်မရွေး ပြန်ဖျက်နိုင်ပါသည်။</div>
     <div class="sec">Chat နှင့် အပြုအမူ</div>
-    <div class="fair">ဆဲဆိုခြင်း၊ အနှောင့်အယှက်ပေးခြင်း၊ လိမ်လည်ခြင်း မပြုရပါ။ စီမံသူက chat/report မှတ်တမ်းကို စစ်ဆေးပြီး ပုံ/အကောင့်ကို ကန့်သတ်/ဖယ်ရှားနိုင်ပါသည်။</div>
+    <div class="fair">ဆဲဆိုခြင်း၊ အနှောင့်အယှက်ပေးခြင်း၊ လိမ်လည်ခြင်း မပြုရပါ။ Live chat စာတိုင်းမှာ <b>report</b> နှင့် <b>block</b> ခလုတ် ရှိပါတယ် — block ထားသူရဲ့ chat ကိုယ့်မှာ မပေါ်တော့ဘဲ သူက ကိုယ့်ကို ရှာမတွေ့၊ သူငယ်ချင်း တောင်းဆိုမှု ပို့မရတော့ပါ။ Report လုပ်ထားသော စာကို စီမံသူက စစ်ဆေးပြီး ပုံ/အကောင့်ကို ကန့်သတ်/ဖယ်ရှားနိုင်ပါသည်။</div>
+    <div class="sec">အကောင့် ဖျက်ခြင်း</div>
+    <div class="fair">ပရိုဖိုင် → «အကောင့် / data ဖျက်ရန်» မှာ PIN နှင့် DELETE ရိုက်၍ အကောင့်ကို <b>အပြီးဖျက်</b>နိုင်ပါတယ် — coin၊ ပစ္စည်း၊ profile ပုံ၊ သူငယ်ချင်းနှင့် ပြိုင်ပွဲမှတ်တမ်းအားလုံး server က ဖယ်ရှားပြီး ပြန်ယူလို့ မရပါ။ ဧည့်သည်အဖြစ် ကစားရင် ဒီဖုန်းထဲက data ကိုသာ ဖျက်နိုင်ပါတယ်။ Web မှ ဖျက်နည်းကို <a href="delete-account.html">delete-account စာမျက်နှာ</a>မှာ ကြည့်ပါ။</div>
+    <div class="sec">အသုံးပြုမှု စာရင်းအင်း (analytics)</div>
+    <div class="fair">Game ကို တိုးတက်အောင် ပွဲစ၊ ပွဲပြီး၊ ထွက်သွားသည့်နေရာနှင့် error အရေအတွက်ကိုသာ <b>စုစုပေါင်း ကိန်းဂဏန်း</b>အဖြစ် မှတ်ပါတယ်။ အမည်၊ ဖုန်း ID၊ တည်နေရာ လုံးဝ မပါဝင်ဘဲ ဘယ်သူ ကစားသည်ကို ခွဲခြား၍ မရပါ။</div>
     <div class="sec">Coin အကြောင်း</div>
     <div class="fair">◉ coin သည် game အတွင်းသာ သုံးရသော အမှတ်ဖြစ်ပြီး <b>ငွေသားတန်ဖိုး မရှိပါ</b>၊ ပြန်ထုတ်ယူ၍ မရပါ။ လက်ရှိတွင် ငွေပေးချေမှု စနစ် ပိတ်ထားပါသည်။ အလှအပ ပစ္စည်းများသည် ကစားပွဲအနိုင်ရရန် အသာစီး မပေးပါ (pay-to-win မဟုတ်ပါ)။</div>
     <div class="sec">အကောင့် လုံခြုံရေး</div>
     <div class="fair">PIN နှင့် recovery code ကို သူတစ်ပါးအား မပြောပါနှင့်။ Recovery code ပျောက်လျှင် အကောင့် ပြန်ရရန် ခက်ခဲနိုင်ပါသည်။</div>
     <div class="sec">Error မှတ်တမ်း</div>
     <div class="fair">Game ပျက်ယွင်းမှု ပြင်ဆင်ရန် error အမည်/နေရာကိုသာ (ကိုယ်ရေးအချက်အလက် မပါ) server သို့ ပို့နိုင်ပါသည်။</div>
+    <div class="sec">စည်းကမ်းများ အကျဉ်း</div>
+    <div class="fair">အကောင့်တစ်ခုကို လူတစ်ဦးသာ သုံးပါ။ လိမ်လည် coin ရယူခြင်း၊ bot/script ဖြင့် အလိုအလျောက် ကစားခြင်း၊ သူတစ်ပါး အကောင့် ဝင်သုံးခြင်း မပြုရပါ။ စည်းကမ်းဖောက်ရင် coin/ပစ္စည်း ဖယ်ရှားခြင်း သို့မဟုတ် အကောင့် ပိတ်ခြင်းအထိ ဆောင်ရွက်နိုင်ပါတယ်။ မေးခွန်းအဖြေ မှားနေရင် မေးခွန်းအောက်က report ခလုတ်ဖြင့် အသိပေးပါ — စစ်ဆေးပြီး ပြင်/ဖယ်ပေးပါမယ်။</div>
     <div class="fair">ဤစာမျက်နှာသည် ရိုးရှင်းသော ရှင်းလင်းချက်ဖြစ်ပြီး ဥပဒေစာချုပ် မဟုတ်ပါ။ စည်းကမ်းများ ပြောင်းလဲပါက game အတွင်း အသိပေးပါမည်။</div>`;
   $("#mainNav").before(privacyScr);
   const privacyRow = $("#privacyRow");
@@ -2516,7 +2522,9 @@ window.SQ = { get state() { return S; }, go, startSolo, answer, save, toast, bee
   F.settings = Object.assign({ music: true, sfx: true, vibrate: true }, F.settings || {});
   const mqReduce = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)");
   if (typeof F.settings.reduceMotion !== "boolean")
-    F.settings.reduceMotion = !!(mqReduce && mqReduce.matches);
+    /* v36 low-end default: OS reduce-motion or <=2GB device memory */
+    F.settings.reduceMotion = !!(mqReduce && mqReduce.matches) ||
+      !!(navigator.deviceMemory && navigator.deviceMemory <= 2);
   if (typeof F.onboarded !== "boolean") F.onboarded = (S.games || 0) > 0;
   if (typeof F.liveReminder !== "boolean") F.liveReminder = false;
   save();

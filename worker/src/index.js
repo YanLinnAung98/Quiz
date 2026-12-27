@@ -27,6 +27,19 @@ export class QuizRoom {
               outcome: part.outcome })
           })).catch(() => {});
         }
+      },
+      /* v36: live prize credited in the winner's account DO
+         (token-verified, idempotent ref, sync-race guarded) */
+      onPrize: prize => {
+        if (!env.ACCOUNT_STORE) return;
+        const stub = env.ACCOUNT_STORE.get(
+          env.ACCOUNT_STORE.idFromName("acct:" + nameKey(prize.name)));
+        stub.fetch(new Request("https://internal/internal/int-credit", {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ name: prize.name, token: prize.token,
+            amount: prize.amount, ref: prize.ref, why: "live-prize",
+            guardSyncGain: true })
+        })).catch(() => {});
       }
     });
   }
@@ -161,7 +174,10 @@ export default {
         tournament: !!env.ACCOUNT_STORE, rooms: !!env.ACCOUNT_STORE,
         push: !!env.ACCOUNT_STORE, season: !!env.ACCOUNT_STORE,
         matchStats: !!env.ACCOUNT_STORE, errorLog: !!env.ACCOUNT_STORE,
-        backupExport: !!env.ACCOUNT_STORE });
+        backupExport: !!env.ACCOUNT_STORE,
+        accountDelete: !!env.ACCOUNT_STORE, chatReport: !!env.ACCOUNT_STORE,
+        analytics: !!env.ACCOUNT_STORE, questionReview: !!env.ACCOUNT_STORE,
+        version: "v36" });
     }
     if (url.pathname.startsWith("/account/")) {
       if (request.method === "OPTIONS")
@@ -176,6 +192,19 @@ export default {
         const id = env.ACCOUNT_STORE.idFromName("directory:main");
         return withCors(await env.ACCOUNT_STORE.get(id).fetch(request));
       }
+      /* v36 PII-free analytics + public excluded-question list go to
+         the directory DO; no account name required (guests included) */
+      if (url.pathname === "/account/analytics" ||
+          url.pathname === "/account/question-excluded") {
+        const id = env.ACCOUNT_STORE.idFromName("directory:main");
+        if (url.pathname === "/account/question-excluded") {
+          return withCors(await env.ACCOUNT_STORE.get(id).fetch(new Request(
+            "https://internal/internal/dir-question-excluded", {
+              method: "POST", headers: { "Content-Type": "application/json" },
+              body: "{}" })));
+        }
+        return withCors(await env.ACCOUNT_STORE.get(id).fetch(request));
+      }
       /* public action allowlist — int- / dir-  internal များကို အပြင်က ခေါ်မရပါ */
       const action = url.pathname.split("/").pop();
       const PUBLIC_ACTIONS = ["register", "login", "recover", "me", "sync", "logout",
@@ -187,7 +216,8 @@ export default {
         "room-create", "room-lookup",
         "push-config", "push-subscribe", "push-unsubscribe",
         "order-create", "order-submit-slip", "order-cancel", "orders-mine",
-        "avatar-set", "avatar-remove", "avatar-report"];
+        "avatar-set", "avatar-remove", "avatar-report",
+        "account-delete", "chat-report"];
       if (!PUBLIC_ACTIONS.includes(action))
         return withCors(Response.json({ ok: false, error: "unknown_action" }, { status: 404 }));
       let body = {};
@@ -252,7 +282,8 @@ export default {
         "admin-orders", "admin-order-approve", "admin-order-reject",
         "admin-user-search", "admin-coin-adjust", "admin-reports",
         "admin-stats", "admin-audit", "admin-avatar-reports", "admin-avatar-remove",
-        "admin-errors", "admin-export"];
+        "admin-errors", "admin-export", "admin-chat-reports",
+        "admin-chat-report-review", "admin-question-review", "admin-analytics"];
       if (!ADMIN_ACTIONS.includes(action))
         return withCors(Response.json({ ok: false, error: "unknown_action" }, { status: 404 }));
       /* admin action အားလုံး directory DO ထဲမှာ လုပ်သည် (key/session စစ်ဆေးမှု အပါအဝင်) */

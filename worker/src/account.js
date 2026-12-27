@@ -39,12 +39,12 @@ export const ACCT_CFG = {
   loginFailLimit: 5, loginLockMs: 15 * 60 * 1000,
   syncMinIntervalMs: 1500,
   // coin ledger ကန့်သတ်ချက် — sync တစ်ကြိမ်နဲ့ တစ်နာရီအတွင်း စုစုပေါင်း
-  coinGainPerSync: 6000,        // live ဆု အများဆုံး ◉၅,၀၀၀ + solo/daily
+  coinGainPerSync: 5500,        // v36: live ဆု ◉၅,၀၀၀ + badge/mission အပို (server က live ဆုကို တိုက်ရိုက် credit သည်)
   coinLossPerSync: 5000,
   coinGainPerHour: 12000,
   coinLossPerHour: 20000,
-  migrationCoinCap: 20000,      // guest -> account ပထမဆုံး တင်သွင်းမှု cap
-  migrationXpCap: 20000,
+  migrationCoinCap: 6000,       // v36: guest -> account တင်သွင်းမှု cap (လိမ်လည် mint လျှော့ရန်)
+  migrationXpCap: 6000,
   coinsHardCap: 1000000,
   avatarMaxBytes: 32768,        // client targets <=30KB; server hard cap
   avatarSize: 256,
@@ -248,7 +248,8 @@ export function defaultProfile(name) {
     missions: { date: null, games: 0, correct: 0, claimed: [] },
     reported: [], roomCode: "QZ-1000",
     feat: { friendCode: "", friends: [], challenges: [], tournament: {},
-            settings: { music: true, sfx: true, vibrate: true },
+            settings: { music: true, sfx: true, vibrate: true, reduceMotion: false },
+            onboarded: false, liveReminder: false, blockedChat: [],
             matches: 0, wins: 0, liveCounted: [] },
     v18: { weekly: { weekStart: null, totalScore: 0, days: {}, tourDates: [] },
            weeklyPrev: null,
@@ -289,7 +290,15 @@ function sanitizeFeat(f, prev) {
     });
   }
   const st = (f.settings && typeof f.settings === "object") ? f.settings : {};
-  out.settings = { music: st.music !== false, sfx: st.sfx !== false, vibrate: st.vibrate !== false };
+  /* v36: reduceMotion/onboarded/liveReminder/blockedChat must survive
+     sync — dropping them reset the player's settings on every sync. */
+  out.settings = { music: st.music !== false, sfx: st.sfx !== false,
+    vibrate: st.vibrate !== false, reduceMotion: st.reduceMotion === true };
+  out.onboarded = f.onboarded === true;
+  out.liveReminder = f.liveReminder === true;
+  out.blockedChat = Array.isArray(f.blockedChat)
+    ? [...new Set(f.blockedChat.map(x => nameKey(x)).filter(x => x && x.length <= 24))].slice(0, 100)
+    : [];
   out.matches = num(f.matches, 1000000);
   out.wins = num(f.wins, 1000000);
   out.liveCounted = Array.isArray(f.liveCounted)
@@ -766,6 +775,72 @@ export class AccountCore {
       await this._save(rec);
     }
     return { status: 200, ok: true };
+  }
+
+  /* ---------- v36 account deletion (Play policy) ----------
+     Requires a valid session AND the account PIN re-entered, so a
+     borrowed unlocked phone cannot delete the account. Deletes the
+     account record (profile, coins, avatar photo, sessions, push
+     subscriptions) and asks the directory to purge every reference
+     it holds (index, reports, challenges, invites, orders, avatar
+     + chat reports, tournament attempts). Friends' own lists keep
+     only the nameKey; those rows resolve to a nameless fallback and
+     int-friend-remove is sent to each known friend. Audit keeps an
+     anonymised counter only — no name. */
+  async accountDelete(body) {
+    const { rec, err } = await this._authed(body); if (err) return err;
+    if (body && body.confirm !== "DELETE")
+      return { status: 400, error: "confirm_required" };
+    const pin = normalizePin(body && body.pin);
+    const now = this.now();
+    if (rec.lockUntil > now)
+      return { status: 429, error: "locked", retryAfterMs: rec.lockUntil - now };
+    if (!validPin(pin) || !(await this._checkSecret(pin, rec.pin))) {
+      rec.loginFails = (rec.loginFails || 0) + 1;
+      if (rec.loginFails >= ACCT_CFG.loginFailLimit) {
+        rec.lockUntil = now + ACCT_CFG.loginLockMs;
+        rec.loginFails = 0;
+      }
+      await this._save(rec);
+      return { status: 401, error: "wrong_pin" };
+    }
+    const soc = this._social(rec);
+    const peers = [...new Set([...soc.friends, ...soc.incoming, ...soc.outgoing])];
+    if (this.callDirectory) {
+      try { await this.callDirectory("dir-account-purge", { nameKey: rec.nameKey }); }
+      catch (e) { /* directory purge is retried by admin export check; account still deleted */ }
+    }
+    if (this.callAccount) {
+      for (const k of peers.slice(0, 100)) {
+        try { await this.callAccount(k, "int-friend-remove", { fromKey: rec.nameKey }); }
+        catch (e) {}
+      }
+    }
+    await this.storage.delete("account");
+    return { status: 200, ok: true, deleted: true };
+  }
+
+  /* ---------- v36 chat report (account side) ----------
+     Reporter must be signed in (guests can still block locally in
+     the client; a report needs an accountable reporter). The
+     reported message text is stored for admin review, capped and
+     deduped per reporter+message in the directory. */
+  async chatReport(body) {
+    const { rec, err } = await this._authed(body); if (err) return err;
+    const targetKey = nameKey(body && body.target);
+    if (!targetKey || targetKey === rec.nameKey)
+      return { status: 400, error: "bad_target" };
+    if (this._social(rec).blocked.includes(targetKey))
+      return { status: 403, error: "you_blocked" };
+    if (!this.callDirectory)
+      return { status: 501, error: "friends_not_deployed" };
+    const text = String(body && body.text || "")
+      .replace(/[\u0000-\u001f\u007f]/g, " ").replace(/\s+/g, " ").trim().slice(0, 200);
+    const reason = String(body && body.reason || "")
+      .replace(/\s+/g, " ").trim().slice(0, 120);
+    return this.callDirectory("dir-chat-report", {
+      targetKey, targetName: normalizeName(body && body.target),
+      reporterKey: rec.nameKey, reporterName: rec.name, text, reason });
   }
 
   /* ---------- v28 profile photo ---------- */
@@ -1320,11 +1395,33 @@ export class AccountCore {
   async intCredit(body) {
     const rec = await this._load();
     if (!rec) return { status: 404, error: "no_account" };
+    /* v36 live prize: room DO passes the winner's own session token;
+       a credit naming a token must prove it. */
+    if (body && body.token && !(await this._auth(rec, body.token)))
+      return { status: 401, error: "bad_token" };
     const amount = Math.max(0, Math.min(10000, Math.floor(Number(body && body.amount) || 0)));
     const ref = String(body && body.ref || "").slice(0, 64);
     rec.creditedRefs = Array.isArray(rec.creditedRefs) ? rec.creditedRefs : [];
     if (ref && rec.creditedRefs.includes(ref))
       return { status: 200, ok: true, already: true, coins: rec.profile.coins };
+    /* v36 race guard (live prize): the winner's client also adds the
+       prize locally and syncs an absolute balance. If that sync landed
+       first, the prize is already in the balance — crediting again
+       would double it. A sync gain >= amount in the last 2 minutes
+       means "already reflected": record the ref and skip. If the gain
+       was unrelated, the client's next sync still carries the prize
+       (subject to the normal caps), so nothing is lost. */
+    if (body && body.guardSyncGain) {
+      const recentGain = (rec.ledger || [])
+        .filter(e => e.at > this.now() - 120000 && e.delta > 0 &&
+                     !String(e.why || "").startsWith("live-prize"))
+        .reduce((a, e) => a + e.delta, 0);
+      if (recentGain >= amount && amount > 0) {
+        if (ref) { rec.creditedRefs.push(ref); if (rec.creditedRefs.length > 200) rec.creditedRefs = rec.creditedRefs.slice(-200); }
+        await this._save(rec);
+        return { status: 200, ok: true, alreadyReflected: true, coins: rec.profile.coins };
+      }
+    }
     rec.profile.coins = Math.min(ACCT_CFG.coinsHardCap, rec.profile.coins + amount);
     if (ref) { rec.creditedRefs.push(ref); if (rec.creditedRefs.length > 200) rec.creditedRefs = rec.creditedRefs.slice(-200); }
     const now = this.now();
@@ -1430,6 +1527,12 @@ export class AccountCore {
       d.admin = { sessions: [], fails: 0, lockUntil: 0, keyHash: null };
     if (!Array.isArray(d.admin.sessions)) d.admin.sessions = [];
     if (!Array.isArray(d.clientErrors)) d.clientErrors = [];
+    /* v36: chat reports, question-review marks, PII-free analytics */
+    if (!d.chatReports || typeof d.chatReports !== "object") d.chatReports = {};
+    if (!d.questionReview || typeof d.questionReview !== "object") d.questionReview = {};
+    if (!d.analytics || typeof d.analytics !== "object" ||
+        !d.analytics.days || typeof d.analytics.days !== "object")
+      d.analytics = { days: {} };
     return d;
   }
   _audit(d, action, detail) {
@@ -2117,9 +2220,175 @@ export class AccountCore {
     return { status: 200, exportedAt: this.now(), backup: {
       index: d.index, challenges: d.challenges, invites: d.invites,
       orders: d.orders, reportsByUser: d.reportsByUser,
-      avatarReports: d.avatarReports, tournament: d.tournament,
+      avatarReports: d.avatarReports, chatReports: d.chatReports,
+      questionReview: d.questionReview, analytics: d.analytics,
+      tournament: d.tournament,
       rooms: d.rooms, audit: d.audit.slice(-200),
       clientErrors: d.clientErrors } };
+  }
+
+  /* ---------- v36 directory: account purge / chat reports /
+     question review / analytics ---------- */
+  async dirAccountPurge(body) {
+    const d = await this._dirLoad();
+    const key = body && body.nameKey;
+    if (!key) return { status: 400, error: "bad_target" };
+    delete d.index[key];
+    delete d.reportsByUser[key];
+    delete d.avatarReports[key];
+    Object.keys(d.challenges).forEach(id => {
+      if (d.challenges[id].players && d.challenges[id].players[key])
+        delete d.challenges[id];
+    });
+    Object.keys(d.invites).forEach(code => {
+      if (d.invites[code].hostKey === key) delete d.invites[code];
+    });
+    Object.keys(d.orders).forEach(code => {
+      if (d.orders[code].nameKey === key) delete d.orders[code];
+    });
+    Object.keys(d.rooms).forEach(code => {
+      if (d.rooms[code].hostKey === key) delete d.rooms[code];
+    });
+    /* chat reports: drop reports about the user and by the user */
+    Object.keys(d.chatReports).forEach(id => {
+      const r = d.chatReports[id];
+      if (r.targetKey === key) { delete d.chatReports[id]; return; }
+      r.reporters = (r.reporters || []).filter(k => k !== key);
+      r.reasons = (r.reasons || []).filter(x => x.byKey !== key);
+      r.count = r.reporters.length;
+      if (!r.count) delete d.chatReports[id];
+    });
+    /* avatar report reasons naming the user as reporter */
+    Object.values(d.avatarReports).forEach(r => {
+      r.reporters = (r.reporters || []).filter(k => k !== key);
+      r.count = r.reporters.length;
+    });
+    /* tournament attempts (boards rebuild from attempts) */
+    Object.values(d.tournament.days).forEach(day => {
+      if (day.attempts) delete day.attempts[key];
+    });
+    this._audit(d, "account-deleted", {});
+    await this._dirSave(d);
+    return { status: 200, ok: true };
+  }
+  async dirChatReport(body) {
+    const d = await this._dirLoad();
+    const now = this.now();
+    /* rate cap: one reporter, 20 chat reports / hour */
+    const hourAgo = now - 3600 * 1000;
+    let mine = 0;
+    Object.values(d.chatReports).forEach(r => {
+      (r.reasons || []).forEach(x => {
+        if (x.byKey === body.reporterKey && x.at > hourAgo) mine++;
+      });
+    });
+    if (mine >= 20) return { status: 429, error: "report_rate_limit" };
+    const text = String(body.text || "").slice(0, 200);
+    const id = body.targetKey + "|" + text.toLowerCase().slice(0, 80);
+    let entry = d.chatReports[id];
+    if (!entry) {
+      entry = { id, targetKey: body.targetKey, name: body.targetName,
+        text, count: 0, reporters: [], reasons: [],
+        firstAt: now, lastAt: now, status: "open" };
+      d.chatReports[id] = entry;
+    }
+    if (!entry.reporters.includes(body.reporterKey)) {
+      entry.reporters.push(body.reporterKey);
+      entry.count = entry.reporters.length;
+      entry.reasons.push({ by: body.reporterName, byKey: body.reporterKey,
+        reason: body.reason || "", at: now });
+      entry.reasons = entry.reasons.slice(-20);
+    }
+    entry.name = body.targetName || entry.name;
+    entry.lastAt = now;
+    if (entry.status === "dismissed") entry.status = "open";
+    /* bound storage: keep newest 200 report groups */
+    const ids = Object.keys(d.chatReports);
+    if (ids.length > 200) {
+      ids.sort((a, b) => d.chatReports[a].lastAt - d.chatReports[b].lastAt)
+        .slice(0, ids.length - 200).forEach(k => delete d.chatReports[k]);
+    }
+    await this._dirSave(d);
+    return { status: 200, ok: true, count: entry.count };
+  }
+  async adminChatReports(body) {
+    const { d, err } = await this._adminGate(body); if (err) return err;
+    const reports = Object.values(d.chatReports)
+      .sort((a, b) => b.count - a.count || b.lastAt - a.lastAt)
+      .slice(0, 100)
+      .map(r => ({ id: r.id, name: r.name, text: r.text, count: r.count,
+        status: r.status || "open",
+        reporters: r.reporters.map(k => (d.index[k] || {}).name || k).slice(0, 10),
+        reasons: (r.reasons || []).map(x => ({ by: x.by, reason: x.reason, at: x.at })),
+        firstAt: r.firstAt, lastAt: r.lastAt }));
+    return { status: 200, reports,
+      openCount: reports.filter(r => r.status === "open").length };
+  }
+  async adminChatReportReview(body) {
+    const { d, err } = await this._adminGate(body); if (err) return err;
+    const entry = d.chatReports[String(body && body.id || "")];
+    if (!entry) return { status: 404, error: "report_not_found" };
+    const action = body && body.action;
+    if (action === "dismiss") entry.status = "dismissed";
+    else if (action === "reviewed") entry.status = "reviewed";
+    else if (action === "reopen") entry.status = "open";
+    else return { status: 400, error: "bad_action" };
+    this._audit(d, "chat-report-" + entry.status, { target: entry.name });
+    await this._dirSave(d);
+    return { status: 200, ok: true, reviewStatus: entry.status };
+  }
+  /* question report review: exclude = hide from solo/challenge pools
+     client-side via the public excluded list; fixed = reviewed OK.
+     Marks are keyed by question id and survive report counts. */
+  async adminQuestionReview(body) {
+    const { d, err } = await this._adminGate(body); if (err) return err;
+    const id = Math.floor(Number(body && body.id) || 0);
+    if (!id || !QUESTIONS.some(q => q.id === id))
+      return { status: 404, error: "question_not_found" };
+    const action = body && body.action;
+    if (action === "exclude" || action === "fixed")
+      d.questionReview[id] = { status: action, at: this.now() };
+    else if (action === "clear") delete d.questionReview[id];
+    else return { status: 400, error: "bad_action" };
+    this._audit(d, "question-" + action, { target: "#" + id });
+    await this._dirSave(d);
+    return { status: 200, ok: true, id, reviewStatus: action };
+  }
+  async dirQuestionExcluded() {
+    const d = await this._dirLoad();
+    const excluded = Object.entries(d.questionReview)
+      .filter(([, v]) => v.status === "exclude").map(([k]) => Number(k));
+    return { status: 200, excluded };
+  }
+  /* PII-free analytics: aggregate counters per Yangon day only.
+     Event + mode are allowlisted; no name, no device id, no IP is
+     stored. Global hourly cap bounds free-plan abuse. */
+  async dirAnalytics(body) {
+    const EVENTS = ["game_start", "game_finish", "drop_off", "error"];
+    const MODES = ["solo", "live", "duel", "private", "tour", "challenge", "app"];
+    const event = body && body.event, mode = body && body.mode;
+    if (!EVENTS.includes(event) || !MODES.includes(mode))
+      return { status: 400, error: "bad_event" };
+    const d = await this._dirLoad();
+    const today = yangonDateStr(this.now());
+    const day = d.analytics.days[today] ||
+      (d.analytics.days[today] = { total: 0, events: {} });
+    if (day.total >= 20000) return { status: 429, error: "analytics_rate_limit" };
+    const key = event + ":" + mode;
+    day.events[key] = (day.events[key] || 0) + 1;
+    day.total++;
+    const days = Object.keys(d.analytics.days).sort();
+    if (days.length > 62)
+      days.slice(0, days.length - 62).forEach(k => delete d.analytics.days[k]);
+    await this._dirSave(d);
+    return { status: 200, ok: true };
+  }
+  async adminAnalytics(body) {
+    const { d, err } = await this._adminGate(body); if (err) return err;
+    const days = Object.entries(d.analytics.days)
+      .sort((a, b) => b[0].localeCompare(a[0])).slice(0, 31)
+      .map(([date, v]) => ({ date, total: v.total, events: v.events }));
+    return { status: 200, days };
   }
 
   /* ---------- Step 4: orders (directory DO) ---------- */
@@ -2351,8 +2620,11 @@ export class AccountCore {
     const reports = Object.values(counts).sort((a, b) => b.count - a.count).slice(0, 100)
       .map(r => ({ ...r, question: byId[r.id] ? byId[r.id].q : null,
                    category: byId[r.id] ? byId[r.id].category : null,
-                   correct: byId[r.id] ? byId[r.id].correct : null }));
-    return { status: 200, reports };
+                   correct: byId[r.id] ? byId[r.id].correct : null,
+                   review: (d.questionReview[r.id] || {}).status || "open" }));
+    return { status: 200, reports,
+      excludedCount: Object.values(d.questionReview)
+        .filter(v => v.status === "exclude").length };
   }
   async adminStats(body) {
     const { d, err } = await this._adminGate(body); if (err) return err;
@@ -2368,7 +2640,9 @@ export class AccountCore {
       reportedQuestions: new Set([].concat(...Object.values(d.reportsByUser))).size,
       avatars: Object.values(d.index).filter(e => e.avatarVersion).length,
       avatarReports: Object.keys(d.avatarReports).length,
-      challenges: Object.keys(d.challenges).length
+      challenges: Object.keys(d.challenges).length,
+      chatReports: Object.values(d.chatReports).filter(r => r.status === "open").length,
+      excludedQuestions: Object.values(d.questionReview).filter(v => v.status === "exclude").length
     } };
   }
   async adminAudit(body) {
@@ -2393,6 +2667,8 @@ export class AccountCore {
       case "me": return this.me(body);
       case "sync": return this.sync(body);
       case "logout": return this.logout(body);
+      case "account-delete": return this.accountDelete(body);
+      case "chat-report": return this.chatReport(body);
       /* v28 profile photo */
       case "avatar-set": return this.avatarSet(body);
       case "avatar-remove": return this.avatarRemove(body);
@@ -2443,6 +2719,10 @@ export class AccountCore {
       case "admin-avatar-reports": return this.adminAvatarReports(body);
       case "admin-avatar-remove": return this.adminAvatarRemove(body);
       case "admin-errors": return this.adminErrors(body);
+      case "admin-chat-reports": return this.adminChatReports(body);
+      case "admin-chat-report-review": return this.adminChatReportReview(body);
+      case "admin-question-review": return this.adminQuestionReview(body);
+      case "admin-analytics": return this.adminAnalytics(body);
       case "admin-export": return this.adminExport(body);
       case "client-error": return this.dirClientError(body);
       /* internal DO-to-DO only */
@@ -2482,6 +2762,10 @@ export class AccountCore {
       case "dir-room-create": return this.dirRoomCreate(body);
       case "dir-room-lookup": return this.dirRoomLookup(body);
       case "dir-push-config": return this.dirPushConfig(body);
+      case "dir-account-purge": return this.dirAccountPurge(body);
+      case "dir-chat-report": return this.dirChatReport(body);
+      case "dir-question-excluded": return this.dirQuestionExcluded(body);
+      case "analytics": return this.dirAnalytics(body);
       default: return { status: 404, error: "unknown_action" };
     }
   }

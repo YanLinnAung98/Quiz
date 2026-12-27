@@ -329,6 +329,7 @@
     }
     const tabs = [["orders", "Order များ"], ["users", "ကစားသူများ"],
       ["reports", "မေးခွန်း report"], ["photos", "ပုံ report"],
+      ["chat", "Chat report"], ["analytics", "Analytics"],
       ["stats", "စာရင်းအင်း"], ["audit", "Audit log"],
       ["errors", "Error မှတ်တမ်း"], ["backup", "Backup"],
       ["key", "Key ပြောင်း"]];
@@ -349,7 +350,8 @@
       renderAdmin();
     };
     ({ orders: renderAdmOrders, users: renderAdmUsers, reports: renderAdmReports,
-       photos: renderAdmPhotos, stats: renderAdmStats, audit: renderAdmAudit,
+       photos: renderAdmPhotos, chat: renderAdmChat, analytics: renderAdmAnalytics,
+       stats: renderAdmStats, audit: renderAdmAudit,
        errors: renderAdmErrors, backup: renderAdmBackup,
        key: renderAdmKey }[adminTab] ||
       renderAdmOrders)();
@@ -454,14 +456,94 @@
     try { d = await adminApi("admin-reports", {}); }
     catch (e) { host.innerHTML = '<p class="sub">ချိတ်ဆက်မှု မအောင်မြင်ပါ</p>'; return; }
     if (!d.ok) { host.innerHTML = '<p class="sub">' + esc(errText(d)) + "</p>"; return; }
-    host.innerHTML = d.reports.length ? d.reports.map(r =>
+    const reviewMM = { open: "မစစ်ရသေး", exclude: "ဖယ်ထားသည်", fixed: "ပြင်ပြီး/မှန်သည်" };
+    host.innerHTML = '<p class="sub">Report ရှိတဲ့ မေးခွန်း ' + mmNum(d.reports.length) +
+      " ခု · ဖယ်ထားတဲ့ မေးခွန်း " + mmNum(d.excludedCount || 0) +
+      " ခု (ဖယ်ထားရင် ကစားသူများ မေးခွန်းစာရင်းထဲ မပါတော့ပါ)</p>" +
+      (d.reports.length ? d.reports.map(r =>
       '<div class="row pay-order"><span style="flex:1;min-width:0"><b>မေးခွန်း #' +
-      mm(r.id) + " · report " + mmNum(r.count) + " ခု</b><span>" +
+      mm(r.id) + " · report " + mmNum(r.count) + " ခု · " +
+      esc(reviewMM[r.review] || r.review || "မစစ်ရသေး") + "</b><span>" +
       esc(r.question || "(မေးခွန်း မတွေ့ပါ)") +
       (r.correct ? "<br>အဖြေမှန်: " + esc(r.correct) : "") +
       "<br>Report လုပ်သူများ: " + esc(r.reporters.join(", ")) +
-      "</span></span></div>").join("")
-      : '<p class="sub">Report မရှိသေးပါ</p>';
+      '</span></span><span class="fr-btns">' +
+      '<button class="buybtn" data-adm-q-exclude="' + r.id + '">ဖယ်မယ်</button>' +
+      '<button class="buybtn owned" data-adm-q-fixed="' + r.id + '">မှန်သည်</button>' +
+      (r.review && r.review !== "open"
+        ? '<button class="buybtn owned" data-adm-q-clear="' + r.id + '">ပြန်ဖွင့်</button>' : "") +
+      "</span></div>").join("")
+      : '<p class="sub">Report မရှိသေးပါ</p>');
+    const qAct = (sel, action, label) =>
+      $$("#admTabBody [" + sel + "]").forEach(b => b.onclick = async () => {
+        b.disabled = true;
+        try {
+          const r = await adminApi("admin-question-review",
+            { id: Number(b.getAttribute(sel)), action });
+          toast(r.ok ? label : errText(r));
+        } catch (e) { toast("ချိတ်ဆက်မှု မအောင်မြင်ပါ"); }
+        renderAdmReports();
+      });
+    qAct("data-adm-q-exclude", "exclude", "မေးခွန်းကို ဖယ်ထားပါပြီ");
+    qAct("data-adm-q-fixed", "fixed", "စစ်ပြီး မှန်သည်ဟု မှတ်ထားပါပြီ");
+    qAct("data-adm-q-clear", "clear", "ပြန်ဖွင့်ထားပါပြီ");
+  }
+  async function renderAdmChat() {
+    const host = $("#admTabBody"); if (!host) return;
+    let d;
+    try { d = await adminApi("admin-chat-reports", {}); }
+    catch (e) { host.innerHTML = '<p class="sub">ချိတ်ဆက်မှု မအောင်မြင်ပါ</p>'; return; }
+    if (!d.ok) { host.innerHTML = '<p class="sub">' + esc(errText(d)) + "</p>"; return; }
+    const statusMM = { open: "မစစ်ရသေး", reviewed: "စစ်ပြီး", dismissed: "ပယ်ထားသည်" };
+    host.innerHTML = '<p class="sub">Chat report စုစုပေါင်း ' + mmNum(d.reports.length) +
+      " ခု · မစစ်ရသေး " + mmNum(d.openCount || 0) + " ခု</p>" +
+      (d.reports.length ? d.reports.map(r =>
+        '<div class="row pay-order"><span style="flex:1;min-width:0"><b>' +
+        esc(r.name) + " · report " + mmNum(r.count) + " ခု · " +
+        esc(statusMM[r.status] || r.status) + "</b><span>\"" + esc(r.text) + "\"" +
+        "<br>Report လုပ်သူများ: " + esc((r.reporters || []).join(", ")) +
+        ((r.reasons || []).filter(x => x.reason).length
+          ? "<br>" + r.reasons.filter(x => x.reason)
+              .map(x => esc(x.by) + ": " + esc(x.reason)).join("<br>") : "") +
+        '</span></span><span class="fr-btns">' +
+        '<button class="buybtn" data-adm-chat-reviewed="' + esc(r.id) + '">စစ်ပြီး</button>' +
+        '<button class="buybtn owned" data-adm-chat-dismiss="' + esc(r.id) + '">ပယ်မယ်</button>' +
+        "</span></div>").join("")
+        : '<p class="sub">Chat report မရှိသေးပါ</p>');
+    const cAct = (sel, action, label) =>
+      $$("#admTabBody [" + sel + "]").forEach(b => b.onclick = async () => {
+        b.disabled = true;
+        try {
+          const r = await adminApi("admin-chat-report-review",
+            { id: b.getAttribute(sel), action });
+          toast(r.ok ? label : errText(r));
+        } catch (e) { toast("ချိတ်ဆက်မှု မအောင်မြင်ပါ"); }
+        renderAdmChat();
+      });
+    cAct("data-adm-chat-reviewed", "reviewed", "စစ်ပြီး မှတ်ထားပါပြီ");
+    cAct("data-adm-chat-dismiss", "dismiss", "ပယ်ထားပါပြီ");
+  }
+  async function renderAdmAnalytics() {
+    const host = $("#admTabBody"); if (!host) return;
+    let d;
+    try { d = await adminApi("admin-analytics", {}); }
+    catch (e) { host.innerHTML = '<p class="sub">ချိတ်ဆက်မှု မအောင်မြင်ပါ</p>'; return; }
+    if (!d.ok) { host.innerHTML = '<p class="sub">' + esc(errText(d)) + "</p>"; return; }
+    const label = k => ({
+      "game_start:solo": "Solo စတင်", "game_finish:solo": "Solo ပြီး",
+      "drop_off:solo": "Solo ထွက်သွား", "game_start:live": "Live ဝင်",
+      "game_finish:live": "Live ချန်ပီယံ", "game_start:tour": "ပြိုင်ပွဲ ကြည့်",
+      "error:app": "Error"
+    }[k] || k);
+    host.innerHTML = '<p class="sub">ကိုယ်ရေးအချက်အလက် မပါတဲ့ စုစုပေါင်း ကိန်းဂဏန်းများသာ ' +
+      "(အမည်/ဖုန်း ID မမှတ်ပါ) · ရက် ၃၁ ရက်အထိ ပြသည်</p>" +
+      (d.days.length ? d.days.map(day =>
+        '<div class="row pay-order"><span style="flex:1;min-width:0"><b>' +
+        esc(day.date) + " · စုစုပေါင်း " + mmNum(day.total) + "</b><span>" +
+        Object.entries(day.events || {}).sort((a, b) => b[1] - a[1])
+          .map(([k, v]) => esc(label(k)) + " " + mmNum(v)).join(" · ") +
+        "</span></span></div>").join("")
+        : '<p class="sub">Analytics မှတ်တမ်း မရှိသေးပါ</p>');
   }
   async function renderAdmPhotos() {
     const host = $("#admTabBody"); if (!host) return;
@@ -513,7 +595,9 @@
       row("Report ရှိတဲ့ မေးခွန်း", mmNum(s.reportedQuestions)) +
       row("Profile ပုံ တင်ထားသူ", mmNum(s.avatars || 0)) +
       row("ပုံ report", mmNum(s.avatarReports || 0)) +
-      row("Challenge စုစုပေါင်း", mmNum(s.challenges));
+      row("Challenge စုစုပေါင်း", mmNum(s.challenges)) +
+      row("Chat report (မစစ်ရသေး)", mmNum(s.chatReports || 0)) +
+      row("ဖယ်ထားတဲ့ မေးခွန်း", mmNum(s.excludedQuestions || 0));
   }
   async function renderAdmAudit() {
     const host = $("#admTabBody"); if (!host) return;

@@ -3,7 +3,7 @@
 မြန်မာဘာသာ quiz show game — Solo၊ Live survival show၊ သူငယ်ချင်း၊
 နေ့စဉ်/အပတ်စဉ်/ရာသီ ပြိုင်ပွဲ၊ ကိုယ်ပိုင်အခန်း၊ 1v1 duel။
 Free plan ဖြင့် လည်ပတ်ရန် ဒီဇိုင်းဆွဲထားသည်။
-Live: https://yanlinnaung98.github.io/Quiz/ · လက်ရှိ version **v35**
+Live: https://yanlinnaung98.github.io/Quiz/ · လက်ရှိ version **v36**
 
 ## အခြေအနေ (ရိုးသားစွာ)
 
@@ -20,8 +20,16 @@ Live: https://yanlinnaung98.github.io/Quiz/ · လက်ရှိ version **v35*
   ဘုရားပုံ/စေတီ မပါပါ။
 - Android wrapper (`android/`) — targetSdk 36 / compileSdk 36 / minSdk 26
   (Week 1). **Play Store မတင်ရသေးပါ။**
-- Account ဖျက်ခြင်း (account deletion) နှင့် chat report/block —
-  **မပါသေးပါ၊ နောက် week များအတွက်** စီစဉ်ထားသည်။
+- **v36 (Professional Phase 2, Week 5 + Technical)** — အကောင့်ဖျက်ခြင်း
+  (app အတွင်း PIN+DELETE + web `delete-account.html`)၊ chat report/block
+  (admin စစ်ဆေးစာရင်းပါ)၊ privacy policy စာမျက်နှာ (`privacy.html`)၊
+  PII မပါ analytics (စုစုပေါင်း ကိန်းဂဏန်းသာ)၊ မေးခွန်း report စစ်ဆေးမှု
+  (admin က ဖယ်/ပြင် မှတ်နိုင်ပြီး ဖယ်ထားသော မေးခွန်း pool မှ ထွက်သည်)၊
+  Live ဆု server credit၊ sync cap တင်းကျပ်မှု (အသေးစိတ်
+  `docs/SERVER_AUTHORITY.md`)၊ Play Store asset မူကြမ်း
+  (`docs/play-store/`)၊ signed AAB ပြင်ဆင်မှု (keystore က GitHub Secrets
+  မှာသာ — Yan အဆင့်များ သီးခြား ပေးထားသည်)။ **Yan ဖုန်း အတည်ပြုချက်
+  မရသေးပါ။**
 
 ## ပါဝင်မှုများ
 
@@ -69,7 +77,7 @@ Live: https://yanlinnaung98.github.io/Quiz/ · လက်ရှိ version **v35*
   app ဖွင့်ထားစဉ်သာ၊ server scheduled push မဟုတ်သေးပါ)၊ bot ကို
   lobby/arena/ရလဒ် အားလုံးမှာ BOT တပ်ထားသည်၊ share စာသားတိုင်း
   app link ပါသည်။ **Yan ဖုန်း အတည်ပြုချက် မရသေးပါ။**
-- **PWA** — manifest + service worker (shell cache `shwequiz-v35`၊
+- **PWA** — manifest + service worker (shell cache `shwequiz-v36`၊
   offline Solo) + icon။
 
 ## ဖွင့်ကြည့်ရန်
@@ -84,7 +92,7 @@ python3 -m http.server 8000
 GitHub Pages တွင် root ကနေ တိုက်ရိုက် ထုတ်ဝေသည်။
 Server: `worker/` — Cloudflare Worker + Durable Object
 (deploy အဆင့်ဆင့်ကို `worker/README.md` တွင် ကြည့်ပါ)။
-Worker test: `node worker/test/*.test.mjs` (ဖိုင်တစ်ခုချင်း run ပါ)။
+Worker test: `node --test worker/test/*.test.mjs` (73 tests)။
 
 ## ဖိုင်ဖွဲ့စည်းပုံ
 
@@ -106,6 +114,6 @@ Worker test: `node worker/test/*.test.mjs` (ဖိုင်တစ်ခုချ
 - Coin အချို့ client-authoritative ဖြစ်နေသေးသည် (sync clamp + ledger
   cap ဖြင့် ကန့်သတ်ထားသော်လည်း အပြည့်အဝ server-authoritative မဟုတ်သေးပါ)။
 - Live room state သည် Durable Object memory ထဲမှာ ရှိသည်။
-- Chat report/block နှင့် account deletion မပါသေးပါ (နောက် week များ)။
+- Solo coin က client-reported + server clamp သာ ဖြစ်သည် (အပြည့်အဝ server-scored မဟုတ်သေးပါ)။
 - Motion သည် ဆွဲထားသော frame များ (movie-frame) ဖြစ်ပြီး
   ပုံဆွဲအရေအတွက် အကန့်အသတ် ရှိသည် — Yan ဖုန်း အတည်ပြုချက် စောင့်ဆဲ။

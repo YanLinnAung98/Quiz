@@ -2357,3 +2357,13 @@ body.sq-reduce-motion *,body.sq-reduce-motion *::before,body.sq-reduce-motion *:
   .ob-step{font-size:14.5px}
   .schedline{font-size:13px}
 }
+/* v36 safety: chat report/block, account deletion */
+.chat-acts{display:inline-flex;gap:6px;margin-left:6px;vertical-align:middle}
+.chat-act{min-height:32px;padding:4px 9px;border-radius:999px;cursor:pointer;
+  background:rgba(255,255,255,.08);border:1px solid rgba(255,215,130,.45);
+  color:#ffe9ad;font-family:inherit;font-size:12px;font-weight:700}
+.chat-act:active{transform:scale(.96)}
+.bigbtn.danger{background:linear-gradient(180deg,#e05252,#b91c1c);color:#fff;margin-top:14px}
+#sqDeleteBox .field{margin-top:12px;text-align:left}
+a.row{color:inherit}
+@media (max-width:360px){.chat-act{font-size:11.5px;padding:4px 7px}}
